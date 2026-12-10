@@ -143,14 +143,34 @@ public final class DispatcherLoop implements Runnable {
         if (rejectedSessions.contains(sessionId) || !sessionManager.contains(sessionId)) {
             return;
         }
-        if (!gameProgress.phase().acceptsClientMessage(message)) {
-            if (message instanceof ClientMsg.Join
-                    && !playerManager.sessionIds().contains(sessionId)) {
-                rejectedSessions.add(sessionId);
-                sessionManager.reject(sessionId, RejectReason.GAME_STARTED);
-            }
+        if (canProcess(message)) {
+            dispatchClientMessage(sessionId, message, nowMillis);
             return;
         }
+        if (!isJoinMessage(message)) {
+            return;
+        }
+        if (hasJoined(sessionId)) {
+            return;
+        }
+
+        rejectedSessions.add(sessionId);
+        sessionManager.reject(sessionId, RejectReason.GAME_STARTED);
+    }
+
+    private boolean canProcess(ClientMsg message) {
+        return gameProgress.acceptsClientMessage(message);
+    }
+
+    private boolean isJoinMessage(ClientMsg message) {
+        return message instanceof ClientMsg.Join;
+    }
+
+    private boolean hasJoined(long sessionId) {
+        return playerManager.sessionIds().contains(sessionId);
+    }
+
+    private void dispatchClientMessage(long sessionId, ClientMsg message, long nowMillis) {
         switch (message) {
             case ClientMsg.Join join -> join(sessionId, join, nowMillis);
             case ClientMsg.Move move -> playerManager.move(

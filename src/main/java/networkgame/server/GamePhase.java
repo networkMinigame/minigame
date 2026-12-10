@@ -2,7 +2,6 @@ package networkgame.server;
 
 import networkgame.protocol.ClientMsg;
 
-/** 서버 진행 단계별로 처리할 요청을 정의한다. */
 enum GamePhase {
     LOBBY,
     PLAYING,

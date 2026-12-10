@@ -1,6 +1,8 @@
 package networkgame.server;
 
-/** 진행 상태를 관리한다. 변경은 DispatcherLoop 스레드에서 수행한다. */
+import networkgame.protocol.ClientMsg;
+
+/** 진행 단계는 DispatcherLoop 스레드에서만 변경한다. */
 final class GameProgress {
     private GamePhase phase = GamePhase.LOBBY;
 
@@ -8,7 +10,11 @@ final class GameProgress {
         return phase;
     }
 
-    /** 로비에서만 시작한다. 이미 시작했다면 false를 반환한다. */
+    boolean acceptsClientMessage(ClientMsg message) {
+        return phase.acceptsClientMessage(message);
+    }
+
+    /** 이번 호출로 경기를 시작한 경우에만 true를 반환한다. */
     boolean startGameFromLobby() {
         if (phase != GamePhase.LOBBY) {
             return false;
