@@ -111,7 +111,7 @@ public final class DispatcherLoop implements Runnable {
         Event event;
         while ((event = sessionManager.pollEvent()) != null) {
             switch (event) {
-                case Event.Received(long sessionId, ClientMsg message) -> handle(sessionId, message, nowMillis);
+                case Event.Received(long sessionId, ClientMsg message) -> processClientMessage(sessionId, message, nowMillis);
                 case Event.Leave(long sessionId) -> leave(sessionId);
             }
         }
@@ -138,9 +138,17 @@ public final class DispatcherLoop implements Runnable {
         }
     }
 
-    /** 입장과 PONG을 처리한다. 다른 메시지는 후속 기능에서 처리한다. */
-    private void handle(long sessionId, ClientMsg message, long nowMillis) {
+
+    private void processClientMessage(long sessionId, ClientMsg message, long nowMillis) {
         if (rejectedSessions.contains(sessionId) || !sessionManager.contains(sessionId)) {
+            return;
+        }
+        if (!gameProgress.phase().acceptsClientMessage(message)) {
+            if (message instanceof ClientMsg.Join
+                    && !playerManager.sessionIds().contains(sessionId)) {
+                rejectedSessions.add(sessionId);
+                sessionManager.reject(sessionId, RejectReason.GAME_STARTED);
+            }
             return;
         }
         switch (message) {
@@ -194,9 +202,6 @@ public final class DispatcherLoop implements Runnable {
         log.info("로비 입장 sessionId={} playerId={}", sessionId, player.id());
         lastResponseMillisBySession.put(sessionId, nowMillis);
         sessionManager.send(sessionId, new ServerMsg.Welcome(player.id(), playerManager.players()));
-        if (gameProgress.phase() == GamePhase.PLAYING) {
-            sessionManager.send(sessionId, new ServerMsg.Start());
-        }
         var joined = new ServerMsg.Joined(player);
         for (long recipient : playerManager.sessionIds()) {
             if (recipient != sessionId) {

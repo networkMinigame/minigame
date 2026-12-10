@@ -1,0 +1,144 @@
+package networkgame.server;
+
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.MessageCodec;
+import networkgame.protocol.ServerMsg;
+import networkgame.protocol.RejectReason;
+import networkgame.util.Utf8LineReader;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+import java.io.IOException;
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.assertj.core.api.Assertions.assertThat;
+
+@Timeout(15)
+class StartedConnectionTest {
+    @Test
+    @DisplayName("START 직후 소켓을 닫으면 남은 참가자가 LEFT를 받는다")
+    void notifiesRemainingPlayerAfterDisconnect() throws Exception {
+        // given
+        try (StartedServer game = new StartedServer()) {
+            // when
+            game.first.close();
+            ServerMsg.Left left = receive(game.second, game.secondInput, ServerMsg.Left.class);
+
+            // then
+            assertThat(left.id()).isEqualTo(game.firstPlayerId);
+        }
+    }
+
+    @Test
+    @DisplayName("START 직후 연결이 끊겨도 서버는 새 입장을 거절하고 연결을 닫는다")
+    void acceptsJoinAfterDisconnect() throws Exception {
+        // given
+        try (StartedServer game = new StartedServer()) {
+            game.first.close();
+            receive(game.second, game.secondInput, ServerMsg.Left.class);
+            try (Socket newcomer = new Socket("127.0.0.1", game.port)) {
+                newcomer.setSoTimeout(3_000);
+                Utf8LineReader input = new Utf8LineReader(newcomer.getInputStream());
+
+                // when
+                send(newcomer, new ClientMsg.Join("별", 2));
+                ServerMsg.Reject reject = receive(newcomer, input, ServerMsg.Reject.class);
+                String nextLine = input.readLine();
+
+                // then
+                assertThat(reject.reason()).isEqualTo(RejectReason.GAME_STARTED);
+                assertThat(nextLine).isNull();
+            }
+        }
+    }
+
+    private static void send(Socket socket, ClientMsg message) throws IOException {
+        socket.getOutputStream().write((MessageCodec.encode(message) + "\n").getBytes(UTF_8));
+        socket.getOutputStream().flush();
+    }
+
+    private static <T extends ServerMsg> T receive(
+            Socket socket, Utf8LineReader input, Class<T> expected) throws IOException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        while (System.nanoTime() < deadline) {
+            String line = input.readLine();
+            if (line == null) {
+                throw new IOException("기대한 응답 전에 연결 종료: " + expected.getSimpleName());
+            }
+            ServerMsg message = MessageCodec.decodeServer(line);
+            if (message instanceof ServerMsg.Ping ping) {
+                send(socket, new ClientMsg.Pong(ping.t()));
+            } else if (expected.isInstance(message)) {
+                return expected.cast(message);
+            } else {
+                throw new IOException("예상하지 않은 응답: " + message);
+            }
+        }
+        throw new IOException("응답 시간 초과: " + expected.getSimpleName());
+    }
+
+    private static final class StartedServer implements AutoCloseable {
+        private final Server server = new Server(0);
+        private final ExecutorService executor = Executors.newSingleThreadExecutor();
+        private final List<Socket> sockets = new ArrayList<>();
+        private final Future<?> running;
+        private final int port;
+        private Socket first;
+        private Socket second;
+        private Utf8LineReader secondInput;
+        private int firstPlayerId;
+
+        private StartedServer() throws Exception {
+            running = executor.submit(() -> { server.start(); return null; });
+            try {
+                port = server.awaitListening();
+                first = connect();
+                Utf8LineReader firstInput = new Utf8LineReader(first.getInputStream());
+                send(first, new ClientMsg.Join("모카", 0));
+                firstPlayerId = receive(first, firstInput, ServerMsg.Welcome.class).id();
+                second = connect();
+                secondInput = new Utf8LineReader(second.getInputStream());
+                send(second, new ClientMsg.Join("구름", 1));
+                receive(second, secondInput, ServerMsg.Welcome.class);
+                receive(first, firstInput, ServerMsg.Joined.class);
+                send(first, new ClientMsg.StartRequest());
+                receive(first, firstInput, ServerMsg.Start.class);
+                receive(second, secondInput, ServerMsg.Start.class);
+            } catch (Exception error) {
+                close();
+                throw error;
+            }
+        }
+
+        private Socket connect() throws IOException {
+            Socket socket = new Socket("127.0.0.1", port);
+            sockets.add(socket);
+            socket.setSoTimeout(3_000);
+            return socket;
+        }
+
+        @Override
+        public void close() throws Exception {
+            try {
+                for (Socket socket : sockets) {
+                    socket.close();
+                }
+            } finally {
+                server.close();
+                try {
+                    running.get(3, TimeUnit.SECONDS);
+                } finally {
+                    executor.shutdownNow();
+                }
+            }
+        }
+    }
+}

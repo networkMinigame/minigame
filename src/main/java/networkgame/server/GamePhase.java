@@ -1,11 +1,21 @@
 package networkgame.server;
 
-/** 서버의 게임 진행 단계. 단계 변경은 DispatcherLoop 스레드에서 수행한다. */
+import networkgame.protocol.ClientMsg;
+
+/** 서버 진행 단계별로 처리할 요청을 정의한다. */
 enum GamePhase {
-    /** 입장과 게임 시작을 기다리는 단계. */
     LOBBY,
-    /** 미니게임을 진행하는 단계. */
     PLAYING,
-    /** 경기 결과를 표시하는 단계. 실제 전환은 종료 판정 구현에서 연결한다. */
-    RESULT
+    RESULT;
+
+    boolean acceptsClientMessage(ClientMsg message) {
+        return switch (message) {
+            case ClientMsg.Join join -> this == LOBBY;
+            case ClientMsg.Pong pong -> true;
+            case ClientMsg.Move move -> this != RESULT;
+            case ClientMsg.StartRequest startRequest -> this == LOBBY;
+            case ClientMsg.Ready ready -> false;
+            case ClientMsg.Chat chat -> false;
+        };
+    }
 }
