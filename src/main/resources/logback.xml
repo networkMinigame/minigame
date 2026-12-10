@@ -16,6 +16,7 @@
         </encoder>
     </appender>
 
+    <logger name="networkgame" level="${networkgame.log.level:-INHERITED}"/>
     <logger name="networkgame.client.network" level="${NETWORK_LOG_LEVEL:-INHERITED}"/>
     <logger name="networkgame.server.session" level="${NETWORK_LOG_LEVEL:-INHERITED}"/>
     <root level="INFO">
