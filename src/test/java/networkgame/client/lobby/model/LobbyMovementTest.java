@@ -73,16 +73,19 @@ class LobbyMovementTest {
     }
 
     @Test
-    @DisplayName("대각선 이동이 흙길 밖으로 나가면 옆으로도 움직이지 않는다")
-    void stopsAtDirtBoundary() {
+    @DisplayName("오른쪽 가장자리에서 오른쪽 위를 누르면 위로 계속 걷는다")
+    void moveUpAlongRightEdge() {
         // given
         LobbyMovement movement = new LobbyMovement(LobbyWalkArea.standard());
-        Player player = new Player(1, "모카", 0, 836, 294, Direction.DOWN, true);
+        Player player = new Player(1, "모카", 0, 1620, 500, Direction.DOWN, false);
+        double expectedY = player.y() - LobbyMovement.STEP / Math.sqrt(2);
 
         // when
         Player next = movement.next(player, EnumSet.of(Direction.UP, Direction.RIGHT));
 
         // then
-        assertThat(next).isEqualTo(new Player(1, "모카", 0, 836, 294, Direction.RIGHT, false));
+        assertThat(next.x()).isEqualTo(player.x());
+        assertThat(next.y()).isCloseTo(expectedY, within(1e-9));
+        assertThat(next.walking()).isTrue();
     }
 }

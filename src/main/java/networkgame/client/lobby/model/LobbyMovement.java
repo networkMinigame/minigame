@@ -22,7 +22,8 @@ public final class LobbyMovement {
     /**
      * 한 프레임 뒤의 플레이어를 계산한다.
      * <p>키를 다 뗐거나 반대 방향을 같이 눌렀으면 그 자리에서 바라보던 방향 그대로 멈춘다.
-     * 이동 선분이 흙길을 벗어나면 그 자리에 선 채로 입력한 방향을 본다.
+     *
+     * 지도 가장자리에서 대각선 키를 누르면 이동 가능한 축을 따라 움직인다.
      *
      * @param pressed 지금 눌려 있는 방향키
      * @return 한 프레임 뒤의 플레이어. 바뀐 게 없으면 {@code player}와 같은 값
@@ -33,11 +34,9 @@ public final class LobbyMovement {
             return player.stop();
         }
         double step = STEP / offset.length();
-        double x = player.x() + offset.dx() * step;
-        double y = player.y() + offset.dy() * step;
-        if (!walkArea.canMove(player.x(), player.y(), x, y)) {
-            return player.moveTo(player.x(), player.y(), offset.facing());
-        }
+        double x = walkArea.clampX(player.x() + offset.dx() * step);
+        double y = walkArea.clampY(player.y() + offset.dy() * step);
+
         return player.moveTo(x, y, offset.facing());
     }
 
