@@ -1,0 +1,35 @@
+{
+  "background": "train/carriage.png",
+  "world": { "width": 2688, "height": 720 },
+  "camera": { "width": 1280, "height": 720 },
+  "door": {
+    "backdrop": "train/doorway.png",
+    "panel": "train/door-panel.png",
+    "x": 3, "y": 178, "width": 151, "height": 366,
+    "closedOffsetX": 0, "openOffsetX": -135
+  },
+  "player": {
+    "spriteSize": 147,
+    "entryFootX": 91, "entryFootY": 676,
+    "bagSize": 88, "bagOffsetY": 51,
+    "bagOffsetXFacingRight": -7, "bagOffsetXFacingLeft": 64,
+    "bagsBySeat": ["train/pack-red.png", "train/pack-blue.png", "train/pack-green.png", "train/pack-purple.png"]
+  },
+  "counter": { "up": "train/counter-up.png", "down": "train/counter-down.png" },
+  "passengers": [
+    {"pose": "characters/round-cats/player2/player2_idle_left_01.png", "moving": false, "footX": 134, "footY": 605, "size": 121},
+    {"pose": "characters/round-cats/player5/player5_idle_right_01.png", "moving": false, "footX": 343, "footY": 642, "size": 129},
+    {"pose": "characters/round-cats/player2/player2_idle_up_01.png", "moving": false, "footX": 615, "footY": 582, "size": 115},
+    {"pose": "characters/round-cats/player4/player4_idle_left_01.png", "moving": false, "footX": 752, "footY": 615, "size": 123},
+    {"pose": "characters/round-cats/player3/player3_run_right_04.png", "moving": true, "footX": 901, "footY": 682, "size": 139},
+    {"pose": "characters/round-cats/player2/player2_idle_up_01.png", "moving": false, "footX": 1142, "footY": 568, "size": 112},
+    {"pose": "characters/round-cats/player3/player3_idle_right_01.png", "moving": false, "footX": 1313, "footY": 620, "size": 124},
+    {"pose": "characters/round-cats/player4/player4_idle_left_01.png", "moving": false, "footX": 1525, "footY": 655, "size": 133},
+    {"pose": "characters/round-cats/player5/player5_idle_right_01.png", "moving": false, "footX": 1664, "footY": 591, "size": 117},
+    {"pose": "characters/round-cats/player2/player2_idle_left_01.png", "moving": false, "footX": 1920, "footY": 630, "size": 127},
+    {"pose": "characters/round-cats/player5/player5_run_left_04.png", "moving": true, "footX": 2091, "footY": 684, "size": 140},
+    {"pose": "characters/round-cats/player2/player2_idle_up_01.png", "moving": false, "footX": 2215, "footY": 590, "size": 117},
+    {"pose": "characters/round-cats/player4/player4_idle_down_01.png", "moving": false, "footX": 2443, "footY": 612, "size": 122},
+    {"pose": "characters/round-cats/player2/player2_idle_left_01.png", "moving": false, "footX": 2605, "footY": 651, "size": 132}
+  ]
+}
