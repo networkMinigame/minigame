@@ -52,5 +52,10 @@ public sealed interface ServerMsg {
 
     /** 전원 준비가 끝나 게임을 시작한다. */
     @JsonTypeName("START")
-    record Start() implements ServerMsg {}
+    record Start() implements ServerMsg {
+    }
+
+    @JsonTypeName("LOAD_GAME")
+    record LoadGame(long loadingId) implements ServerMsg {
+    }
 }

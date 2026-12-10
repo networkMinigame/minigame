@@ -94,6 +94,21 @@ class MessageCodecTest {
             assertThat(line).isEqualTo(json("{'type':'READY','ready':true}"));
             assertThat(decoded).isEqualTo(ready);
         }
+
+        @Test
+        @DisplayName("LOAD_COMPLETE를 JSON으로 보냈다가 읽으면 로딩 회차가 유지된다")
+        void roundTripsLoadComplete() {
+            // given
+            ClientMsg loadComplete = new ClientMsg.LoadComplete(42L);
+
+            // when
+            String line = MessageCodec.encode(loadComplete);
+            ClientMsg decoded = MessageCodec.decodeClient(line);
+
+            // then
+            assertThat(line).isEqualTo(json("{'type':'LOAD_COMPLETE','loadingId':42}"));
+            assertThat(decoded).isEqualTo(loadComplete);
+        }
     }
 
     @Nested
@@ -241,6 +256,21 @@ class MessageCodecTest {
             // then
             assertThat(line).isEqualTo(json("{'type':'READY_STATE','readyIds':[0,1]}"));
             assertThat(decoded).isEqualTo(readyState);
+        }
+
+        @Test
+        @DisplayName("LOAD_GAME을 JSON으로 보냈다가 읽으면 로딩 회차가 유지된다")
+        void roundTripsLoadGame() {
+            // given
+            ServerMsg loadGame = new ServerMsg.LoadGame(42L);
+
+            // when
+            String line = MessageCodec.encode(loadGame);
+            ServerMsg decoded = MessageCodec.decodeServer(line);
+
+            // then
+            assertThat(line).isEqualTo(json("{'type':'LOAD_GAME','loadingId':42}"));
+            assertThat(decoded).isEqualTo(loadGame);
         }
 
         @Test
