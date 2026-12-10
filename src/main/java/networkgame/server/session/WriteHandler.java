@@ -8,11 +8,15 @@ import java.io.IOException;
 import java.net.Socket;
 import java.util.concurrent.BlockingQueue;
 
+import networkgame.util.MessageLog;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import static java.nio.charset.StandardCharsets.*;
-import static networkgame.util.Log.log;
 
 /** 세션의 응답 큐에서 메시지를 꺼내 소켓으로 보내는 Writer 작업이다. */
 public class WriteHandler extends SessionHandler {
+    private static final Logger log = LoggerFactory.getLogger(WriteHandler.class);
 
     private final BlockingQueue<ServerMsg> sendQueue;
 
@@ -45,7 +49,7 @@ public class WriteHandler extends SessionHandler {
             out.write(outputMessage.getBytes(UTF_8));
             out.write('\n');
             out.flush();
-            log(outputMessage);
+            log.atLevel(MessageLog.level(serverMsg)).log("송신 {}", outputMessage);
             if (serverMsg instanceof ServerMsg.Reject) {
                 return; // SessionHandler의 finally에서 전송 완료 후 연결을 닫는다.
             }

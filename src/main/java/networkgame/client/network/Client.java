@@ -11,9 +11,11 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-import static networkgame.util.Log.log;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class Client {
+    private static final Logger log = LoggerFactory.getLogger(Client.class);
 
     private final Socket socket;
     private final String host;
@@ -40,7 +42,7 @@ public class Client {
         }
         this.writeHandler = new Thread(new WriteHandler(this, socket, sendQueue), "writeHandler");
 
-        log("서버 연결 " + host + ":" + port);
+        log.info("서버 연결 {}:{}", host, port);
     }
 
     /**
@@ -79,13 +81,13 @@ public class Client {
         try {
             socket.close();
         } catch (IOException e) {
-            log("소켓 닫기 실패 " + e.getMessage());
+            log.warn("소켓 닫기 실패", e);
         }
 
         // sendQueue.take()에서 기다리는 Writer는 소켓을 닫아도 안 깨어나서 interrupt로 깨운다.
         writeHandler.interrupt();
 
-        log("서버 연결 종료");
+        log.info("서버 연결 종료");
         onDisconnected.run();
     }
 }

@@ -4,7 +4,6 @@ import com.formdev.flatlaf.FlatLightLaf;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.concurrent.atomic.AtomicReference;
-import static networkgame.util.Log.log;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
@@ -13,11 +12,14 @@ import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.client.network.Client;
 import networkgame.lobby.LobbyWalkArea;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 클라이언트 실행 진입점. 로비 그림을 읽고 서버에 연결한 뒤 로비 창을 띄운다.
  */
 public class ClientMain {
+    private static final Logger log = LoggerFactory.getLogger(ClientMain.class);
     private static final String HOST = "localhost";
     private static final int PORT = 12345;
     private static final int CHARACTER_INDEX = 0;
@@ -31,10 +33,10 @@ public class ClientMain {
             });
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
-            log("이름 입력 중단 " + error);
+            log.warn("이름 입력 중단", error);
             return;
         } catch (InvocationTargetException error) {
-            log("이름 입력 실패 " + error.getCause());
+            log.error("이름 입력 실패", error.getCause());
             return;
         }
         String playerName = enteredName.get();
@@ -54,7 +56,7 @@ public class ClientMain {
         try {
             client = new Client(HOST, PORT);
         } catch (IOException e) {
-            log("서버 연결 실패 " + HOST + ":" + PORT + " " + e);
+            log.warn("서버 연결 실패 {}:{}", HOST, PORT, e);
             showError("서버 연결", "연결 실패");
             return;
         }

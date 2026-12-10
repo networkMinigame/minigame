@@ -23,7 +23,8 @@ import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
 
-import static networkgame.util.Log.log;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 로비 창 하나를 띄우고, 정해진 주기마다 내 고양이를 옮기고 다시 그린다.
@@ -31,6 +32,7 @@ import static networkgame.util.Log.log;
  * 서버 메시지도 {@code invokeLater}로 EDT에 넘겨 받아서 {@link LobbyState}를 락 없이 바꾼다.
  */
 public final class LobbyController {
+    private static final Logger log = LoggerFactory.getLogger(LobbyController.class);
     // 약 60fps.
     private static final int FRAME_MILLIS = 16;
 
@@ -237,10 +239,10 @@ public final class LobbyController {
                     window.dispose();
                 } catch (InterruptedException error) {
                     Thread.currentThread().interrupt();
-                    log("재연결 실패 " + error);
+                    log.warn("재연결 중단", error);
                     showReconnectOptions("연결 실패");
                 } catch (ExecutionException error) {
-                    log("재연결 실패 " + error.getCause());
+                    log.warn("재연결 실패", error.getCause());
                     if (window.isDisplayable()) {
                         showReconnectOptions("연결 실패");
                     }

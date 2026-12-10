@@ -1,5 +1,6 @@
 package networkgame.server.session;
 
+import networkgame.protocol.ClientMsg;
 import networkgame.protocol.MessageCodec;
 import tools.jackson.core.JacksonException;
 
@@ -7,10 +8,13 @@ import networkgame.util.Utf8LineReader;
 import java.io.IOException;
 import java.net.Socket;
 
-import static networkgame.util.Log.log;
+import networkgame.util.MessageLog;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** 세션의 소켓에서 클라이언트 메시지를 읽는 Reader 작업이다. */
 public class ReadHandler extends SessionHandler {
+    private static final Logger log = LoggerFactory.getLogger(ReadHandler.class);
 
     /**
      * 세션에 대한 Reader를 구성한다.
@@ -38,12 +42,14 @@ public class ReadHandler extends SessionHandler {
                     continue;
                 }
                 try {
-                    session.receive(MessageCodec.decodeClient(line));
+                    ClientMsg message = MessageCodec.decodeClient(line);
+                    log.atLevel(MessageLog.level(message)).log("수신 {}", line);
+                    session.receive(message);
                 } catch (JacksonException e) {
-                    log("잘못된 클라이언트 메시지 " + e.getOriginalMessage());
+                    log.warn("잘못된 클라이언트 메시지", e);
                 }
             }
-            log("클라이언트가 연결을 닫음");
+            log.debug("클라이언트가 연결을 닫음");
         } finally {
             // 같은 Reader가 마지막 메시지 뒤에 LEAVE를 넣어 순서를 보장한다.
             session.readerFinished();

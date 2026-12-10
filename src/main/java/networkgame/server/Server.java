@@ -9,10 +9,12 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static networkgame.util.Log.log;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** TCP 연결을 받고 서버 전체의 시작과 종료를 관리한다. */
 public class Server {
+    private static final Logger log = LoggerFactory.getLogger(Server.class);
     private static final long SHUTDOWN_NANOS = Duration.ofSeconds(3).toNanos();
     private final int port;
     private final Object lifecycle = new Object();
@@ -45,6 +47,7 @@ public class Server {
                 }
                 started = true;
                 listener = new ServerSocket(port);
+                log.info("서버 수신 시작 port={}", listener.getLocalPort());
                 dispatcherLoop = new DispatcherLoop(sessionManager);
                 loopThread = Thread.ofPlatform().name("dispatcher-loop").start(dispatcherLoop);
                 listening.countDown();
@@ -80,6 +83,9 @@ public class Server {
                     }
                 }
             }
+        } catch (IOException e) {
+            log.error("서버 수신 실패 port={}", port, e);
+            throw e;
         } finally {
             close();
         }
@@ -129,14 +135,14 @@ public class Server {
                 }
             } catch (IOException | RuntimeException e) {
                 success = false;
-                log("리스너 종료 실패 " + e.getMessage());
+                log.error("리스너 종료 실패", e);
             }
 
             try {
                 success = sessionManager.closeAll() && success;
             } catch (RuntimeException e) {
                 success = false;
-                log("세션 전체 종료 실패 " + e.getMessage());
+                log.error("세션 전체 종료 실패", e);
             }
 
             try {
@@ -149,7 +155,7 @@ public class Server {
                         }
                         if (loop.isAlive()) {
                             success = false;
-                            log("DispatcherLoop 종료 시간 초과");
+                            log.error("DispatcherLoop 종료 시간 초과");
                         }
                     }
                 }
@@ -158,11 +164,15 @@ public class Server {
                 Thread.currentThread().interrupt();
             } catch (RuntimeException e) {
                 success = false;
-                log("DispatcherLoop 종료 실패 " + e.getMessage());
+                log.error("DispatcherLoop 종료 실패", e);
             }
         } finally {
             listening.countDown();
-            log(success ? "서버 종료 요청 처리 완료" : "서버 종료 중 실패 또는 시간 초과");
+            if (success) {
+                log.info("서버 종료 요청 처리 완료");
+            } else {
+                log.error("서버 종료 중 실패 또는 시간 초과");
+            }
         }
     }
 }

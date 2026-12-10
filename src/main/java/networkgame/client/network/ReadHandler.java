@@ -9,10 +9,14 @@ import java.io.IOException;
 import java.net.Socket;
 import java.util.function.Consumer;
 
+import networkgame.util.MessageLog;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import static networkgame.protocol.MessageCodec.decodeServer;
-import static networkgame.util.Log.log;
 
 class ReadHandler implements Runnable {
+    private static final Logger log = LoggerFactory.getLogger(ReadHandler.class);
 
     private final Client client;
     private final Socket socket;
@@ -31,7 +35,9 @@ class ReadHandler implements Runnable {
         try {
             handle();
         } catch (IOException e) {
-            log("연결 끊김 " + e.getMessage());
+            if (!socket.isClosed()) {
+                log.warn("연결 끊김", e);
+            }
         } finally {
             client.close();
         }
@@ -46,20 +52,20 @@ class ReadHandler implements Runnable {
             if (inputMessage.isBlank()) {
                 continue;
             }
-            log(inputMessage);
 
             try {
                 ServerMsg serverMsg = decodeServer(inputMessage);
+                log.atLevel(MessageLog.level(serverMsg)).log("수신 {}", inputMessage);
                 if (serverMsg instanceof ServerMsg.Ping(long t)) {
                     client.send(new ClientMsg.Pong(t));
                 } else {
                     onMessage.accept(serverMsg);
                 }
             } catch (JacksonException e) { // RuntimeException
-                log("잘못된 서버 메시지 " + e.getOriginalMessage()); // 이 줄만 버리고 계속 읽음
+                log.warn("잘못된 서버 메시지", e); // 이 줄만 버리고 계속 읽음
             }
         }
 
-        log("서버가 연결을 닫음");
+        log.debug("서버가 연결을 닫음");
     }
 }

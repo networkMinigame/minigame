@@ -10,10 +10,13 @@ import networkgame.server.session.Session;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
-import static networkgame.util.Log.log;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** JOIN 전 연결까지 추적하며 응답 전달과 전체 종료를 담당한다. */
 public final class SessionManager {
+    private static final Logger log = LoggerFactory.getLogger(SessionManager.class);
+
     /** 수신 메시지와 연결 종료를 동일한 큐에 담는 서버 내부 이벤트다. */
     sealed interface Event {
         record Received(long sessionId, ClientMsg message) implements Event {}
@@ -86,12 +89,12 @@ public final class SessionManager {
      */
     boolean closeAll() {
         boolean success = true;
-        for (Session session : List.copyOf(sessions.values())) {
+        for (var entry : List.copyOf(sessions.entrySet())) {
             try {
-                session.close();
+                entry.getValue().close();
             } catch (RuntimeException e) {
                 success = false;
-                log("세션 종료 실패 " + session + " " + e.getMessage());
+                log.warn("세션 종료 실패 sessionId={}", entry.getKey(), e);
             }
         }
         return success;

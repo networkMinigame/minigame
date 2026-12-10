@@ -14,10 +14,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.Map;
 
-import static networkgame.util.Log.log;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** 한 스레드에서 로비 요청을 처리하고 세션별 응답을 보낸다. */
 public final class DispatcherLoop implements Runnable {
+    private static final Logger log = LoggerFactory.getLogger(DispatcherLoop.class);
     private static final long TICK_MILLIS = 33;
     private static final long PING_INTERVAL_MILLIS = 3_000;
     private static final long RESPONSE_TIMEOUT_MILLIS = 10_000;
@@ -48,6 +50,9 @@ public final class DispatcherLoop implements Runnable {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        } catch (RuntimeException e) {
+            log.error("서버 요청 처리 중단", e);
+            throw e;
         }
     }
 
@@ -72,10 +77,11 @@ public final class DispatcherLoop implements Runnable {
         for (long sessionId : List.copyOf(lastResponseMillisBySession.keySet())) {
             long lastResponse = lastResponseMillisBySession.get(sessionId);
             if (nowMillis - lastResponse >= RESPONSE_TIMEOUT_MILLIS) {
+                log.warn("응답 시간 초과 sessionId={}", sessionId);
                 try {
                     sessionManager.closeSession(sessionId);
                 } catch (RuntimeException error) {
-                    log("타임아웃" + " 세션 종료 실패 " + sessionId + " " + error.getMessage());
+                    log.warn("타임아웃 세션 종료 실패 sessionId={}", sessionId, error);
                 } finally {
                     leave(sessionId);
                 }
@@ -125,6 +131,7 @@ public final class DispatcherLoop implements Runnable {
             return;
         }
 
+        log.info("로비 퇴장 sessionId={} playerId={}", sessionId, departed.id());
         ServerMsg.Left left = new ServerMsg.Left(departed.id());
         for (long recipient : playerManager.sessionIds()) {
             sessionManager.send(recipient, left);
@@ -184,6 +191,7 @@ public final class DispatcherLoop implements Runnable {
             return;
         }
 
+        log.info("로비 입장 sessionId={} playerId={}", sessionId, player.id());
         lastResponseMillisBySession.put(sessionId, nowMillis);
         sessionManager.send(sessionId, new ServerMsg.Welcome(player.id(), playerManager.players()));
         if (started) {

@@ -10,10 +10,12 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static networkgame.util.Log.log;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** 클라이언트 연결 하나의 소켓, Reader·Writer 스레드, 응답 큐를 관리한다. */
 public class Session {
+    private static final Logger log = LoggerFactory.getLogger(Session.class);
 
     private final Socket socket;
     private final long sessionId;
@@ -42,6 +44,7 @@ public class Session {
     /** 관리자에 자신을 등록한 뒤 Reader와 Writer를 한 번 시작한다. */
     public void start() {
         sessionManager.register(sessionId, this);
+        log.info("세션 연결 sessionId={} 원격={}", sessionId, socket.getRemoteSocketAddress());
         writeThread.start();
         readThread.start();
     }
@@ -74,12 +77,12 @@ public class Session {
         try {
             socket.close();
         } catch (IOException e) {
-            log("소켓 닫기 실패 " + e.getMessage());
+            log.warn("소켓 닫기 실패", e);
         }
 
         // sendQueue.take()에서 기다리는 Writer는 소켓을 닫아도 안 깨어나서 interrupt로 깨운다.
         writeThread.interrupt();
 
-        log("세션 종료 " + socket.getRemoteSocketAddress());
+        log.info("세션 종료 sessionId={} 원격={}", sessionId, socket.getRemoteSocketAddress());
     }
 }
