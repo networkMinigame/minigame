@@ -22,7 +22,7 @@ public final class LobbyWalkArea {
     }
 
     public boolean contains(double x, double y) {
-        return x >+ MIN_X && x <= MAX_X && y >= MIN_Y && y <= MAX_Y;
+        return x >= MIN_X && x <= MAX_X && y >= MIN_Y && y <= MAX_Y;
     }
 
     /** 이동 범위가 사각형이므로 양 끝 점이 안에 있으면 기 사이도 통과할 수 있다. */

@@ -58,4 +58,21 @@ class LobbyWalkAreaTest {
         // then
         assertThat(allowed).isFalse();
     }
+
+    @Test
+    @DisplayName("왼쪽 끝으로 보정한 좌표까지 이동할 수 있다")
+    void allowsMoveToClampedLeftEdge() {
+        // given
+        LobbyWalkArea standard = LobbyWalkArea.standard();
+        double fromX = 54;
+        double y = 540;
+        double toX = standard.clampX(fromX - 5);
+
+        // when
+        boolean allowed = standard.canMove(fromX, y, toX, y);
+
+        // then
+        assertThat(toX).isEqualTo(52.0);
+        assertThat(allowed).isTrue();
+    }
 }
