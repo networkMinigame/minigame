@@ -27,7 +27,7 @@ public final class DispatcherLoop implements Runnable {
     private final PlayerManager playerManager = new PlayerManager();
     private final SessionManager sessionManager;
     private Long lastPingMillis;
-    private boolean started;
+    private final GameProgress gameProgress = new GameProgress();
     private final Set<Long> rejectedSessions = new HashSet<>();
     // DispatcherLoop 스레드만 접근한다. JOIN 시각을 첫 응답 대기의 기준으로 사용한다.
     private final Map<Long, Long> lastResponseMillisBySession = new HashMap<>();
@@ -194,7 +194,7 @@ public final class DispatcherLoop implements Runnable {
         log.info("로비 입장 sessionId={} playerId={}", sessionId, player.id());
         lastResponseMillisBySession.put(sessionId, nowMillis);
         sessionManager.send(sessionId, new ServerMsg.Welcome(player.id(), playerManager.players()));
-        if (started) {
+        if (gameProgress.phase() == GamePhase.PLAYING) {
             sessionManager.send(sessionId, new ServerMsg.Start());
         }
         var joined = new ServerMsg.Joined(player);
@@ -207,10 +207,12 @@ public final class DispatcherLoop implements Runnable {
 
     /** 입장자의 첫 시작 요청을 승인하고 모든 입장자에게 한 번만 START를 보낸다. */
     private void startGame(long sessionId) {
-        if (started || !playerManager.sessionIds().contains(sessionId)) {
+        if (!playerManager.sessionIds().contains(sessionId)) {
             return;
         }
-        started = true;
+        if (!gameProgress.start()) {
+            return;
+        }
         for (long recipient : playerManager.sessionIds()) {
             sessionManager.send(recipient, new ServerMsg.Start());
         }
