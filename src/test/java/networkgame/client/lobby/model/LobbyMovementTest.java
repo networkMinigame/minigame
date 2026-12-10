@@ -20,7 +20,7 @@ class LobbyMovementTest {
         Player player = new Player(1, "모카", 0, 500, 500, Direction.DOWN, false);
 
         // when
-        Player next = movement.next(player, EnumSet.of(Direction.RIGHT));
+        Player next = movement.moveOneFrame(player, EnumSet.of(Direction.RIGHT));
 
         // then
         assertThat(next).isEqualTo(new Player(1, "모카", 0, 500 + LobbyMovement.STEP, 500, Direction.RIGHT, true));
@@ -34,7 +34,7 @@ class LobbyMovementTest {
         Player player = new Player(1, "모카", 0, 500, 500, Direction.DOWN, false);
 
         // when
-        Player next = movement.next(player, EnumSet.of(Direction.RIGHT, Direction.DOWN));
+        Player next = movement.moveOneFrame(player, EnumSet.of(Direction.RIGHT, Direction.DOWN));
 
         // then
         double distance = Math.hypot(next.x() - player.x(), next.y() - player.y());
@@ -52,7 +52,7 @@ class LobbyMovementTest {
         Player player = new Player(1, "모카", 0, 500, 500, Direction.UP, true);
 
         // when
-        Player next = movement.next(player, EnumSet.of(Direction.LEFT, Direction.RIGHT));
+        Player next = movement.moveOneFrame(player, EnumSet.of(Direction.LEFT, Direction.RIGHT));
 
         // then
         assertThat(next).isEqualTo(new Player(1, "모카", 0, 500, 500, Direction.UP, false));
@@ -66,7 +66,7 @@ class LobbyMovementTest {
         Player player = new Player(1, "모카", 0, 500, 500, Direction.LEFT, true);
 
         // when
-        Player next = movement.next(player, EnumSet.noneOf(Direction.class));
+        Player next = movement.moveOneFrame(player, EnumSet.noneOf(Direction.class));
 
         // then
         assertThat(next).isEqualTo(new Player(1, "모카", 0, 500, 500, Direction.LEFT, false));
@@ -81,7 +81,7 @@ class LobbyMovementTest {
         double expectedY = player.y() - LobbyMovement.STEP / Math.sqrt(2);
 
         // when
-        Player next = movement.next(player, EnumSet.of(Direction.UP, Direction.RIGHT));
+        Player next = movement.moveOneFrame(player, EnumSet.of(Direction.UP, Direction.RIGHT));
 
         // then
         assertThat(next.x()).isEqualTo(player.x());

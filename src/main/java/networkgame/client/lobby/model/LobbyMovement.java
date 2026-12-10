@@ -19,20 +19,16 @@ public final class LobbyMovement {
         this.walkArea = walkArea;
     }
 
-    /**
-     * 한 프레임 뒤의 플레이어를 계산한다.
-     * <p>키를 다 뗐거나 반대 방향을 같이 눌렀으면 그 자리에서 바라보던 방향 그대로 멈춘다.
-     *
-     * 지도 가장자리에서 대각선 키를 누르면 이동 가능한 축을 따라 움직인다.
-     *
-     * @param pressed 지금 눌려 있는 방향키
-     * @return 한 프레임 뒤의 플레이어. 바뀐 게 없으면 {@code player}와 같은 값
-     */
-    public Player next(Player player, Set<Direction> pressed) {
-        Offset offset = Offset.of(pressed);
+    public Player moveOneFrame(Player player, Set<Direction> pressed) {
+        Offset offset = Offset.fromPressedDirections(pressed);
         if (offset.isZero()) {
             return player.stop();
         }
+
+        return moveWithBounds(player, offset);
+    }
+
+    private Player moveWithBounds(Player player, Offset offset) {
         double step = STEP / offset.length();
         double x = walkArea.clampX(player.x() + offset.dx() * step);
         double y = walkArea.clampY(player.y() + offset.dy() * step);
@@ -40,13 +36,12 @@ public final class LobbyMovement {
         return player.moveTo(x, y, offset.facing());
     }
 
-    /** 눌린 방향키들의 이동량 합. 반대 방향을 같이 누르면 서로 지워진다. */
     private record Offset(int dx, int dy) {
 
-        static Offset of(Set<Direction> pressed) {
+        static Offset fromPressedDirections(Set<Direction> pressedDirections) {
             int dx = 0;
             int dy = 0;
-            for (Direction direction : pressed) {
+            for (Direction direction : pressedDirections) {
                 dx += direction.dx();
                 dy += direction.dy();
             }

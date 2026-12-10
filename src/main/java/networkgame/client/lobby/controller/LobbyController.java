@@ -138,7 +138,7 @@ public final class LobbyController {
         if (player == null) {
             return;
         }
-        state.save(movement.next(player, pressed));
+        state.save(movement.moveOneFrame(player, pressed));
     }
 
     private void sendLocalMove() {
