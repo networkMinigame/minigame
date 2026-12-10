@@ -24,6 +24,8 @@ public final class DispatcherLoop implements Runnable {
     private final SessionManager sessionManager;
     private Long lastPingMillis;
     private final GameProgress gameProgress = new GameProgress();
+    private long loadingId;
+    private List<Long> participantSessionIds = List.of();
     private final Set<Long> rejectedSessions = new HashSet<>();
     // DispatcherLoop 스레드만 접근한다. JOIN 시각을 첫 응답 대기의 기준으로 사용한다.
     private final Map<Long, Long> lastResponseMillisBySession = new HashMap<>();
@@ -175,11 +177,30 @@ public final class DispatcherLoop implements Runnable {
                     move.y(),
                     move.direction()
             );
-            case ClientMsg.LoadComplete ignored -> {}
+            case ClientMsg.LoadComplete(long loadingId) -> {
+                completeLoading(sessionId, loadingId);
+            }
             case ClientMsg.StartRequest ignored -> startGame(sessionId);
             case ClientMsg.Ready ignored -> {}
             case ClientMsg.Chat ignored -> {}
             case ClientMsg.Pong ignored -> recordPong(sessionId, nowMillis);
+        }
+    }
+
+    private void completeLoading(long sessionId, long completedLoadingId) {
+        if (completedLoadingId != loadingId) {
+            return;
+        }
+
+        if (gameProgress.recordLoadCompletion(sessionId)) {
+            log.info("게임 시작 loadingId={}", loadingId);
+            sendToParticipants(new ServerMsg.Start());
+        }
+    }
+
+    private void sendToParticipants(ServerMsg message) {
+        for (long sessionId : participantSessionIds) {
+            sessionManager.send(sessionId, message);
         }
     }
 
@@ -227,18 +248,20 @@ public final class DispatcherLoop implements Runnable {
         }
     }
 
-    /** 입장자의 첫 시작 요청을 승인하고 모든 입장자에게 한 번만 START를 보낸다. */
+    /** 시작 요청 시점의 참가자에게 로딩을 요청한다. */
     private void startGame(long sessionId) {
-        if (!playerManager.sessionIds().contains(sessionId)) {
+        List<Long> joinedSessionIds = playerManager.sessionIds();
+        if (!joinedSessionIds.contains(sessionId)) {
             return;
         }
-        if (!gameProgress.startGameFromLobby()) {
+        if (!gameProgress.tryBeginLoading(joinedSessionIds)) {
             return;
         }
-        log.info("게임 시작 sessionId={}", sessionId);
-        for (long recipient : playerManager.sessionIds()) {
-            sessionManager.send(recipient, new ServerMsg.Start());
-        }
+
+        participantSessionIds = joinedSessionIds;
+        loadingId++;
+        log.info("게임 로딩 시작 sessionId={} loadingId={}", sessionId, loadingId);
+        sendToParticipants(new ServerMsg.LoadGame(loadingId));
     }
 
     private void broadcastMoves() {

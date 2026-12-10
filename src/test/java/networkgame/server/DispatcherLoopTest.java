@@ -665,8 +665,8 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("입장자의 시작 요청을 모든 참가자에게 알린다")
-    void startsForAll() {
+    @DisplayName("입장자가 시작을 요청하면 모두에게 같은 회차의 로딩을 요청한다")
+    void requestsLoadingForAllParticipants() {
         // given
         List<ServerMsg> first = connect(100);
         join(100, "모카", 0);
@@ -680,8 +680,77 @@ class DispatcherLoopTest {
         dispatcherLoop.tick(0);
 
         // then
+        assertThat(first).containsExactly(new ServerMsg.LoadGame(1L));
+        assertThat(second).containsExactly(new ServerMsg.LoadGame(1L));
+    }
+
+    @Test
+    @DisplayName("다른 회차의 완료나 같은 참가자의 중복 완료로는 경기를 시작하지 않는다")
+    void waitsForCurrentLoadingRound() {
+        // given
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> second = connect(200);
+        join(200, "구름", 0);
+        sessionManager.receive(100, new ClientMsg.StartRequest());
+        dispatcherLoop.tick(0);
+        first.clear();
+        second.clear();
+
+        // when
+        sessionManager.receive(100, new ClientMsg.LoadComplete(1L));
+        sessionManager.receive(100, new ClientMsg.LoadComplete(1L));
+        sessionManager.receive(200, new ClientMsg.LoadComplete(0L));
+        dispatcherLoop.tick(0);
+
+        // then
+        assertThat(first).isEmpty();
+        assertThat(second).isEmpty();
+    }
+
+    @Test
+    @DisplayName("전원 준비 후 처음 참가한 사람들에게만 경기 시작을 한 번 보낸다")
+    void startsOnceForOriginalParticipants() {
+        // given
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> second = connect(200);
+        join(200, "구름", 0);
+        sessionManager.receive(100, new ClientMsg.StartRequest());
+        dispatcherLoop.tick(0);
+        List<ServerMsg> lateJoiner = connect(300);
+        join(300, "보리", 0);
+        first.clear();
+        second.clear();
+
+        // when
+        sessionManager.receive(100, new ClientMsg.LoadComplete(1L));
+        sessionManager.receive(200, new ClientMsg.LoadComplete(1L));
+        sessionManager.receive(200, new ClientMsg.LoadComplete(1L));
+        dispatcherLoop.tick(0);
+
+        // then
         assertThat(first).containsExactly(new ServerMsg.Start());
         assertThat(second).containsExactly(new ServerMsg.Start());
+        assertThat(lateJoiner).singleElement().isInstanceOf(ServerMsg.Welcome.class);
+    }
+
+    @Test
+    @DisplayName("경기 시작 후 입장한 사람은 로비에서 기다린다")
+    void keepsPlayerJoiningDuringGameInLobby() {
+        // given
+        connect(100);
+        join(100, "모카", 0);
+        sessionManager.receive(100, new ClientMsg.StartRequest());
+        sessionManager.receive(100, new ClientMsg.LoadComplete(1L));
+        dispatcherLoop.tick(0);
+        List<ServerMsg> lateJoiner = connect(200);
+
+        // when
+        join(200, "구름", 0);
+
+        // then
+        assertThat(lateJoiner).singleElement().isInstanceOf(ServerMsg.Welcome.class);
     }
 
     @Test
@@ -702,7 +771,7 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("시작 요청을 반복해도 START를 다시 보내지 않는다")
+    @DisplayName("시작 요청을 반복해도 로딩을 다시 요청하지 않는다")
     void startsOnlyOnce() {
         // given
         List<ServerMsg> first = connect(100);
