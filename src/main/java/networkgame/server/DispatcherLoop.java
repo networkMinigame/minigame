@@ -210,7 +210,7 @@ public final class DispatcherLoop implements Runnable {
         if (!playerManager.sessionIds().contains(sessionId)) {
             return;
         }
-        if (!gameProgress.start()) {
+        if (!gameProgress.startGameFromLobby()) {
             return;
         }
         for (long recipient : playerManager.sessionIds()) {

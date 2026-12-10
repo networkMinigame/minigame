@@ -18,7 +18,7 @@ final class GameProgress {
      *
      * @return 이번 호출로 시작했으면 true, 이미 시작했다면 false
      */
-    boolean start() {
+    boolean startGameFromLobby() {
         if (phase != GamePhase.LOBBY) {
             return false;
         }

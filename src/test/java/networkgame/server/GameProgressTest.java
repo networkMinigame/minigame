@@ -26,7 +26,7 @@ class GameProgressTest {
         GameProgress progress = new GameProgress();
 
         // when
-        boolean started = progress.start();
+        boolean started = progress.startGameFromLobby();
 
         // then
         assertThat(started).isTrue();
@@ -38,10 +38,10 @@ class GameProgressTest {
     void ignoresRepeatedStart() {
         // given
         GameProgress progress = new GameProgress();
-        progress.start();
+        progress.startGameFromLobby();
 
         // when
-        boolean started = progress.start();
+        boolean started = progress.startGameFromLobby();
 
         // then
         assertThat(started).isFalse();
