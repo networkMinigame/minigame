@@ -31,8 +31,12 @@ public final class LobbyAssetLoader {
             catSprites.add(loadCat(character));
         }
         LobbyAssets assets = new LobbyAssets(ResourceImages.read(MAP), catSprites);
-        assets.setArena(ResourceImages.read("map/shoulder-bash-arena-grass-v4.png"));
+        assets.setLoadingBackground(ResourceImages.read("map/loading-noticeboard.png"));
         return assets;
+    }
+
+    public static BufferedImage loadArena() throws IOException {
+        return ResourceImages.read("map/shoulder-bash-arena-grass-v4.png");
     }
 
     private static CatSprites loadCat(int character) throws IOException {

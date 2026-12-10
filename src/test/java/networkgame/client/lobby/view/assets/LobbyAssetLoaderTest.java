@@ -19,6 +19,7 @@ class LobbyAssetLoaderTest {
 
         // then
         assertThat(assets.map()).isNotNull();
+        assertThat(assets.loadingBackground()).isNotNull();
         for (int character = 0; character < catCount; character++) {
             for (Direction direction : Direction.values()) {
                 assertThat(assets.sprite(character, direction, false, 0)).isNotNull();

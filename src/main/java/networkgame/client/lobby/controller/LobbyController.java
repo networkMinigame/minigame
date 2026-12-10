@@ -4,15 +4,18 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import javax.swing.*;
 import networkgame.client.input.ArrowKeys;
+import networkgame.client.loading.view.LoadingView;
 import networkgame.client.lobby.model.LobbyMovement;
 import networkgame.client.lobby.model.LobbyState;
 import networkgame.client.lobby.model.Player;
 import networkgame.client.lobby.view.LobbyView;
+import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.client.network.Client;
 import networkgame.lobby.LobbyWalkArea;
@@ -50,6 +53,10 @@ public final class LobbyController {
     private boolean closing;
     private Timer[] timers;
     private LobbyView lobby;
+    private ArrowKeys keys;
+    private long loadingId;
+    private boolean awaitingStart;
+    private SwingWorker<BufferedImage, Void> loadingWorker;
     private final JButton startButton = new JButton("게임 시작");
 
     /**
@@ -80,7 +87,7 @@ public final class LobbyController {
         startButton.setFocusable(false);
         startButton.addActionListener(event -> client.send(new ClientMsg.StartRequest()));
         configureWindow(content);
-        ArrowKeys keys = new ArrowKeys(window);
+        keys = new ArrowKeys(window);
 
         Timer frameTimer = new Timer(FRAME_MILLIS, event -> updateFrame(keys.pressed(), lobby));
         Timer moveSendTimer = new Timer(MOVED_SEND_MILLIS, event -> sendLocalMove());
@@ -168,14 +175,78 @@ public final class LobbyController {
             // 아래 메시지는 아직 로비에서 처리하지 않는다.
             case ServerMsg.Chat ignored -> {}
             case ServerMsg.ReadyState ignored -> {}
-            case ServerMsg.LoadGame ignored -> {}
-            case ServerMsg.Start ignored -> {
-                startButton.setEnabled(false);
-                startButton.setText("어깨빵 피하기");
-                window.setTitle("미니게임 · 어깨빵 피하기");
-                lobby.showArena();
-            }
+            case ServerMsg.LoadGame(long loadingId) -> prepareGame(loadingId);
+            case ServerMsg.Start ignored -> startPreparedGame();
         }
+    }
+
+    private void prepareGame(long requestedLoadingId) {
+        if (requestedLoadingId <= loadingId) {
+            return;
+        }
+        loadingId = requestedLoadingId;
+        awaitingStart = false;
+        stopTimers();
+        keys.setEnabled(false);
+        moveSender.reset();
+        startButton.setEnabled(false);
+        window.setTitle("미니게임 · 경기 준비 중");
+        window.setContentPane(new LoadingView(assets.loadingBackground()));
+        window.revalidate();
+        window.repaint();
+        long beganAt = nowMillis();
+        log.info("화면 준비 시작 loadingId={}", loadingId);
+        loadingWorker = new SwingWorker<>() {
+            @Override
+            protected BufferedImage doInBackground() throws Exception {
+                return LobbyAssetLoader.loadArena();
+            }
+
+            @Override
+            protected void done() {
+                if (closing || !window.isDisplayable() || requestedLoadingId != loadingId) {
+                    return;
+                }
+                try {
+                    BufferedImage arena = get();
+                    lobby = new LobbyView(state::findAll, assets);
+                    lobby.showArena(arena);
+                    window.setContentPane(lobby);
+                    window.revalidate();
+                    window.repaint();
+                    awaitingStart = true;
+                    client.send(new ClientMsg.LoadComplete(requestedLoadingId));
+                    log.info("화면 준비 완료 loadingId={} elapsedMillis={}", requestedLoadingId, nowMillis() - beganAt);
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    closeOnLoadingFailure(error);
+                } catch (ExecutionException error) {
+                    closeOnLoadingFailure(error.getCause());
+                }
+            }
+        };
+        loadingWorker.execute();
+    }
+
+    private void startPreparedGame() {
+        if (!awaitingStart) {
+            return;
+        }
+        awaitingStart = false;
+        keys.setEnabled(true);
+        window.setTitle("미니게임 · 어깨빵 피하기");
+        for (Timer timer : timers) {
+            timer.start();
+        }
+        log.info("경기 시작 loadingId={}", loadingId);
+    }
+
+    private void closeOnLoadingFailure(Throwable error) {
+        log.error("화면 준비 실패 loadingId={}", loadingId, error);
+        closing = true;
+        client.close();
+        JOptionPane.showMessageDialog(window, "경기 화면을 준비하지 못했습니다.", "로딩 실패", JOptionPane.ERROR_MESSAGE);
+        window.dispose();
     }
 
     private void closeOnReject(RejectReason reason) {
@@ -258,6 +329,9 @@ public final class LobbyController {
 
     /** 연결 종료 후 이동 전송과 화면 갱신을 중단한다. */
     private void stopTimers() {
+        if (loadingWorker != null) {
+            loadingWorker.cancel(true);
+        }
         if (timers != null) {
             for (Timer timer : timers) {
                 timer.stop();

@@ -33,9 +33,8 @@ public sealed interface ClientMsg {
     record StartRequest() implements ClientMsg {}
 
     @JsonTypeName("READY")
-    record Ready(boolean ready) implements ClientMsg {
-    }
+    record Ready(boolean ready) implements ClientMsg {}
 
     @JsonTypeName("LOAD_COMPLETE")
-    record LoadComplete(long loadingId) implements ClientMsg{ }
+    record LoadComplete(long loadingId) implements ClientMsg {}
 }

@@ -9,6 +9,32 @@ import org.junit.jupiter.api.Test;
 
 class GamePhaseTest {
     @Test
+    @DisplayName("LOADING 단계에서 준비 완료를 처리한다")
+    void loadingCompletion() {
+        // given
+        ClientMsg message = new ClientMsg.LoadComplete(1L);
+
+        // when
+        boolean accepted = GamePhase.LOADING.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isTrue();
+    }
+
+    @Test
+    @DisplayName("LOADING 단계에서 이동 요청을 무시한다")
+    void loadingMove() {
+        // given
+        ClientMsg message = new ClientMsg.Move(100, 200, Direction.DOWN);
+
+        // when
+        boolean accepted = GamePhase.LOADING.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isFalse();
+    }
+
+    @Test
     @DisplayName("LOBBY 단계에서 입장 요청을 허용한다")
     void lobbyJoin() {
         // given
@@ -87,7 +113,7 @@ class GamePhaseTest {
     }
 
     @Test
-    @DisplayName("PLAYING 단계에서 입장 요청을 무시한다")
+    @DisplayName("PLAYING 단계에서 로비 입장을 허용한다")
     void playingJoin() {
         // given
         ClientMsg message = new ClientMsg.Join("모카", 0);
@@ -96,7 +122,7 @@ class GamePhaseTest {
         boolean accepted = GamePhase.PLAYING.acceptsClientMessage(message);
 
         // then
-        assertThat(accepted).isFalse();
+        assertThat(accepted).isTrue();
     }
 
     @Test

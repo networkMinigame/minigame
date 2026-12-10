@@ -171,12 +171,7 @@ public final class DispatcherLoop implements Runnable {
     private void dispatchClientMessage(long sessionId, ClientMsg message, long nowMillis) {
         switch (message) {
             case ClientMsg.Join join -> join(sessionId, join, nowMillis);
-            case ClientMsg.Move move -> playerManager.move(
-                    sessionId,
-                    move.x(),
-                    move.y(),
-                    move.direction()
-            );
+            case ClientMsg.Move move -> playerManager.move(sessionId, move.x(), move.y(), move.direction());
             case ClientMsg.LoadComplete(long loadingId) -> {
                 completeLoading(sessionId, loadingId);
             }
@@ -259,6 +254,7 @@ public final class DispatcherLoop implements Runnable {
         }
 
         participantSessionIds = joinedSessionIds;
+        playerManager.clearMoved();
         loadingId++;
         log.info("게임 로딩 시작 sessionId={} loadingId={}", sessionId, loadingId);
         sendToParticipants(new ServerMsg.LoadGame(loadingId));

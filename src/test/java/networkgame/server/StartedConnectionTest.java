@@ -13,7 +13,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.MessageCodec;
-import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
 import networkgame.util.Utf8LineReader;
 import org.junit.jupiter.api.DisplayName;
@@ -37,7 +36,7 @@ class StartedConnectionTest {
     }
 
     @Test
-    @DisplayName("START 직후 연결이 끊겨도 서버는 새 입장을 거절하고 연결을 닫는다")
+    @DisplayName("START 직후 연결이 끊겨도 새 참가자는 로비에 입장한다")
     void acceptsJoinAfterDisconnect() throws Exception {
         // given
         try (StartedServer game = new StartedServer()) {
@@ -49,12 +48,10 @@ class StartedConnectionTest {
 
                 // when
                 send(newcomer, new ClientMsg.Join("별", 2));
-                ServerMsg.Reject reject = receive(newcomer, input, ServerMsg.Reject.class);
-                String nextLine = input.readLine();
+                ServerMsg.Welcome welcome = receive(newcomer, input, ServerMsg.Welcome.class);
 
                 // then
-                assertThat(reject.reason()).isEqualTo(RejectReason.GAME_STARTED);
-                assertThat(nextLine).isNull();
+                assertThat(welcome.players()).hasSize(2);
             }
         }
     }
@@ -113,6 +110,10 @@ class StartedConnectionTest {
                 receive(second, secondInput, ServerMsg.Welcome.class);
                 receive(first, firstInput, ServerMsg.Joined.class);
                 send(first, new ClientMsg.StartRequest());
+                ServerMsg.LoadGame firstLoad = receive(first, firstInput, ServerMsg.LoadGame.class);
+                ServerMsg.LoadGame secondLoad = receive(second, secondInput, ServerMsg.LoadGame.class);
+                send(first, new ClientMsg.LoadComplete(firstLoad.loadingId()));
+                send(second, new ClientMsg.LoadComplete(secondLoad.loadingId()));
                 receive(first, firstInput, ServerMsg.Start.class);
                 receive(second, secondInput, ServerMsg.Start.class);
             } catch (Exception error) {

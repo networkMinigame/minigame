@@ -96,6 +96,7 @@ sequenceDiagram
 | | `MOVE` | x, y, direction (로비 위치와 바라보는 방향) |
 | | `READY` | ready |
 | | `START_REQUEST` | 없음 (MVP: 입장자의 즉시 시작 요청) |
+| | `LOAD_COMPLETE` | loadingId |
 | 서버 → 클라 | `WELCOME` | id (받는 사람의 playerId), players (본인 포함 접속자의 id·name·character·x·y·direction) |
 | | `REJECT` | reason (`FULL`, `NAME_TAKEN`, `GAME_STARTED`) |
 | | `JOINED` | player (`WELCOME`의 players 한 칸과 같은 모양) |
@@ -105,6 +106,7 @@ sequenceDiagram
 | | `MOVED` | id, x, y, direction |
 | | `READY_STATE` | readyIds (준비한 playerId 목록) |
 | | `START` | 없음 |
+| | `LOAD_GAME` | loadingId |
 | 서버 내부 (`receiveQueue`만) | `LEAVE` | 해당 세션의 세션 ID |
 
 - 클라이언트 메시지에는 보낸 사람을 넣지 않는다. 서버 Reader가 받은 소켓으로 붙인다 (`CHAT`의 from도 서버가 채움)
@@ -122,30 +124,31 @@ sequenceDiagram
 
 ## MVP 게임 시작 (#38)
 
-현재 MVP는 전원 준비 대신 입장자 한 명의 게임 시작 버튼으로 시작한다.
-클라이언트가 START_REQUEST를 sendQueue에 넣으면 DispatcherLoop가 입장 여부를 검사하고
-모든 입장자에게 START를 한 번 보낸다.
-시작 후 입장 처리는 [서버 진행 단계별 요청 정책](#서버-진행-단계별-요청-정책)을 따른다.
-클라이언트 EDT는 START 수신 시 경기장 배경과 창 제목을 어깨빵 피하기로 전환한다.
-경기장 그림은 main에서 로비 에셋과 함께 미리 읽으며 EDT에서 파일을 읽지 않는다.
+입장자 한 명이 게임 시작 버튼을 누르면 서버가 그 시점의 참가자를 확정하고
+같은 loadingId의 LOAD_GAME을 보낸다. 이후 입장자는 로비에서 다음 경기를 기다린다.
+클라이언트의 화면 준비 순서는 [GUI 전환 흐름](../v2/sequence.md#경기-화면-준비)을 따른다.
+서버는 현재 회차 참가자 전원의 LOAD_COMPLETE를 받은 뒤 해당 참가자에게 START를 한 번 보낸다.
+참가자 식별은 수신 세션으로 처리한다. 잘못된 회차와 중복 완료는 시작을 발생시키지 않는다.
 
 이 단계는 경기장 진입과 기존 이동 동기화 연결까지다.
 강아지 돌진, 충돌, 목숨, 탈락·승패 판정은 아직 구현하지 않았다.
-전원 준비·최소 2명·READY_STATE는 기존 #38의 원안이며 이번 MVP에서는 적용하지 않는다.
+최소 2명·READY_STATE는 기존 #38의 원안이며 현재 시작 요청에 적용하지 않는다.
+
 
 ## 서버 진행 단계별 요청 정책
 
 GameProgress는 단계 전이만 관리하고 DispatcherLoop는 입장자 확인·요청 전달·응답 전송을 담당한다.
 현재 경기 이동 메시지가 별도로 없으므로 PLAYING에서도 기존 MOVE를 유지한다. 서버 기준 경기 입력으로의 교체는 #74에서 수행한다.
 
-| 요청 | LOBBY | PLAYING | RESULT |
-|---|---|---|---|
-| JOIN | 처리 | GAME_STARTED로 거절 | GAME_STARTED로 거절 |
-| PONG | 처리 | 처리 | 처리 |
-| MOVE | 처리 | 기존 이동 유지 | 무시 |
-| START_REQUEST | 입장자 최초 요청만 승인 | 무시 | 무시 |
-| READY, CHAT | 미구현으로 무시 | 무시 | 무시 |
-| 내부 LEAVE, 시간 초과 | 정리 | 정리 | 정리 |
+| 요청 | LOBBY | LOADING | PLAYING | RESULT |
+|---|---|---|---|---|
+| JOIN | 처리 | 로비 입장 | 로비 입장 | GAME_STARTED로 거절 |
+| PONG | 처리 | 처리 | 처리 | 처리 |
+| MOVE | 처리 | 무시 | 기존 이동 유지 | 무시 |
+| LOAD_COMPLETE | 무시 | 현재 회차 참가자 확인 | 무시 | 무시 |
+| START_REQUEST | 입장자 최초 요청만 승인 | 무시 | 무시 | 무시 |
+| READY, CHAT | 미구현으로 무시 | 무시 | 무시 | 무시 |
+| 내부 LEAVE, 시간 초과 | 정리 | 정리 | 정리 | 정리 |
 
-단계 정책과 별개로 거절·미등록 연결의 요청은 무시한다. 게임 시작 후 신규 JOIN은 GAME_STARTED를 전송한 뒤 닫는다. 이미 입장한 연결의 중복 JOIN은 상태를 바꾸지 않는다.
+단계 정책과 별개로 거절·미등록 연결의 요청은 무시한다. 이미 입장한 연결의 중복 JOIN은 상태를 바꾸지 않는다.
 RESULT는 정책 검증만 하며 실제 전환 조건은 #77에서 연결한다.

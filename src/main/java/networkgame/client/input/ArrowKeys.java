@@ -17,10 +17,10 @@ import networkgame.protocol.Direction;
 public final class ArrowKeys {
     // 현재 눌린 방향키를 저장
     private final EnumSet<Direction> pressed = EnumSet.noneOf(Direction.class);
+    private final ArrowKeyBindings bindings = new ArrowKeyBindings(pressed);
 
     // 생성자에서 키 입력을 걸어도, 키 이벤트는 생성자와 같은 EDT에서 처리되므로 생성이 끝나기 전에 들어오지 않는다.
     public ArrowKeys(JFrame window) {
-        ArrowKeyBindings bindings = new ArrowKeyBindings(pressed);
 
         // KeyListener는 키보드 포커스를 가진 부품만 받아서, 포커스가 어디 있든 받도록 KeyboardFocusManager에 건다.
         // 여기 건 디스패처는 이 프로그램의 모든 창의 키를 받으므로 이 창이 포커스를 가졌을 때만 처리한다.
@@ -43,6 +43,10 @@ public final class ArrowKeys {
         };
         window.addWindowFocusListener(lifecycle);
         window.addWindowListener(lifecycle);
+    }
+
+    public void setEnabled(boolean enabled) {
+        bindings.setEnabled(enabled);
     }
 
     /** 지금 눌려 있는 방향키. 고칠 수 없고, 키를 누르거나 떼면 같이 바뀐다. */

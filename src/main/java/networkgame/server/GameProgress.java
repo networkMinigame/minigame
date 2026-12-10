@@ -1,10 +1,9 @@
 package networkgame.server;
 
-import networkgame.protocol.ClientMsg;
-
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import networkgame.protocol.ClientMsg;
 
 /**
  * 게임 진행 단계와 전이 조건을 관리하는 모델이다.

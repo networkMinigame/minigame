@@ -13,6 +13,41 @@ import org.junit.jupiter.api.Test;
 
 class ArrowKeyBindingsTest {
     @Test
+    @DisplayName("입력을 중단하면 눌린 키를 지우고 대기 중 키 입력도 저장하지 않는다")
+    void discardsKeysWhileDisabled() {
+        // given
+        JPanel source = new JPanel();
+        Set<Direction> pressed = EnumSet.of(Direction.RIGHT);
+        ArrowKeyBindings bindings = new ArrowKeyBindings(pressed);
+
+        // when
+        bindings.setEnabled(false);
+        bindings.dispatchKeyEvent(
+                new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
+
+        // then
+        assertThat(pressed).isEmpty();
+    }
+
+    @Test
+    @DisplayName("입력을 다시 허용하면 새로 누른 방향키를 처리한다")
+    void acceptsKeysAfterEnabling() {
+        // given
+        JPanel source = new JPanel();
+        Set<Direction> pressed = EnumSet.noneOf(Direction.class);
+        ArrowKeyBindings bindings = new ArrowKeyBindings(pressed);
+        bindings.setEnabled(false);
+
+        // when
+        bindings.setEnabled(true);
+        bindings.dispatchKeyEvent(
+                new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED));
+
+        // then
+        assertThat(pressed).containsExactly(Direction.RIGHT);
+    }
+
+    @Test
     @DisplayName("네 방향키를 누르면 각각의 방향이 눌린 상태가 된다")
     void pressesAllDirections() {
         // given

@@ -829,7 +829,7 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("시작 후 퇴장해 빈자리가 생겨도 신규 입장은 거절한다")
+    @DisplayName("시작 후 퇴장해 빈자리가 생기면 신규 참가자가 로비에 입장한다")
     void continuesAfterStartAndLeave() {
         // given
         connect(100);
@@ -843,7 +843,7 @@ class DispatcherLoopTest {
         join(200, "구름", 1);
 
         // then
-        assertThat(newcomer).containsExactly(new ServerMsg.Reject(RejectReason.GAME_STARTED));
+        assertThat(newcomer).singleElement().isInstanceOf(ServerMsg.Welcome.class);
     }
 
     private List<ServerMsg> connect(long sessionId) {

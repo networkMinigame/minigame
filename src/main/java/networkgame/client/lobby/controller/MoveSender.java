@@ -17,6 +17,10 @@ final class MoveSender {
         this.send = send;
     }
 
+    void reset() {
+        lastSentMove = null;
+    }
+
     void sendIfChanged(Player localPlayer) {
         ClientMsg.Move move = new ClientMsg.Move(localPlayer.x(), localPlayer.y(), localPlayer.direction());
         if (move.equals(lastSentMove)) {
