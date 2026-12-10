@@ -4,6 +4,7 @@ import networkgame.protocol.ClientMsg;
 
 enum GamePhase {
     LOBBY,
+    LOADING,
     PLAYING,
     RESULT;
 
