@@ -59,6 +59,10 @@ public class Session {
         sessionManager.receive(sessionId, message);
     }
 
+    long id() {
+        return sessionId;
+    }
+
     /** Reader의 마지막 수신 메시지 뒤에 퇴장 이벤트를 등록한다. */
     void readerFinished() {
         sessionManager.leave(sessionId);

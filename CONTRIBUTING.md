@@ -17,7 +17,7 @@
 
 ## 로깅
 
-클래스마다 SLF4J 로거를 직접 선언한다. 메시지에 넣을 값은 `{}`로 표시하고, 예외는 마지막 인자로 넘긴다.
+클래스마다 SLF4J 로거를 직접 선언한다. 메시지에 넣을 값은 `{}`로 표시하고, 호출 경로까지 기록할 때는 예외를 마지막 인자로 넘긴다.
 
 ```java
 private static final Logger log = LoggerFactory.getLogger(Server.class);
@@ -26,7 +26,7 @@ private static final Logger log = LoggerFactory.getLogger(Server.class);
 log.error("서버 수신 실패 port={}", port, e);
 ```
 
-접속·입장·종료는 `INFO`, 일반 메시지 송수신은 `DEBUG`, 반복되는 이동 좌표는 `TRACE`로 기록한다. 잘못된 메시지를 건너뛸 때는 `WARN`, 서버의 요청 처리가 중단될 때는 `ERROR`를 쓴다.
+접속·입장·종료는 `INFO`, 일반 메시지 송수신은 `DEBUG`, 반복되는 이동 좌표는 `TRACE`로 기록한다. 서버가 잘못된 메시지를 건너뛰면 `WARN` 한 줄에 세션 ID, 예외 종류, 처리 결과를 남긴다. 이때 전체 예외는 `DEBUG`에 기록한다. 서버의 요청 처리 자체가 중단되면 `ERROR`에 실패한 작업과 전체 예외를 함께 남긴다.
 
 로컬에서는 Gradle로 서버나 클라이언트를 실행하면 게임 코드(`networkgame`)의 `TRACE`부터 콘솔에 표시된다. IntelliJ에서 Gradle을 거치지 않고 직접 실행할 때는 실행 구성의 VM 옵션에 `-Dnetworkgame.log.level=TRACE`를 지정한다.
 
