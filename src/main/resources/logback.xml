@@ -1,0 +1,24 @@
+<configuration>
+    <conversionRule conversionWord="threadId" class="networkgame.util.ThreadIdConverter"/>
+
+    <condition class="ch.qos.logback.core.boolex.IsPropertyDefinedCondition">
+        <key>JOURNAL_STREAM</key>
+    </condition>
+    <if>
+        <then><variable name="levelPattern" value="%-5level"/></then>
+        <else><variable name="levelPattern" value="%highlight(%-5level)"/></else>
+    </if>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>%d{HH:mm:ss.SSS} ${levelPattern} [#%threadId %thread] %logger{0} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="networkgame.client.network" level="${NETWORK_LOG_LEVEL:-INHERITED}"/>
+    <logger name="networkgame.server.session" level="${NETWORK_LOG_LEVEL:-INHERITED}"/>
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

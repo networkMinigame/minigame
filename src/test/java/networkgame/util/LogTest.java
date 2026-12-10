@@ -1,10 +1,10 @@
 package networkgame.util;
 
-import static networkgame.util.Log.log;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.regex.Matcher;
@@ -13,8 +13,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 class LogTest {
+    private static final Logger log = LoggerFactory.getLogger(LogTest.class);
     private final PrintStream originalOut = System.out;
     private final ByteArrayOutputStream captured = new ByteArrayOutputStream();
 
@@ -32,7 +35,7 @@ class LogTest {
     @DisplayName("로그를 남기면 호출한 시각, 스레드 번호와 이름, 메시지가 한 줄로 나온다")
     void printsTimeThreadAndMessage() throws InterruptedException {
         // given
-        Thread reader = new Thread(() -> log("receiveQueue에 넣음 CHAT hi"), "Reader-1");
+        Thread reader = new Thread(() -> log.info("receiveQueue에 넣음 CHAT hi"), "Reader-1");
         LocalTime before = LocalTime.now().truncatedTo(ChronoUnit.MILLIS);
 
         // when
@@ -41,8 +44,9 @@ class LogTest {
         LocalTime after = LocalTime.now();
 
         // then
-        String line = captured.toString().strip();
-        Matcher m = Pattern.compile("(\\d{2}:\\d{2}:\\d{2}\\.\\d{3}) \\[#(\\d+) Reader-1] receiveQueue에 넣음 CHAT hi").matcher(line);
+        String line = captured.toString(StandardCharsets.UTF_8)
+                .replaceAll("\\x1b\\[[0-9;]*m", "").strip();
+        Matcher m = Pattern.compile("(\\d{2}:\\d{2}:\\d{2}\\.\\d{3}) INFO +\\[#(\\d+) Reader-1] LogTest - receiveQueue에 넣음 CHAT hi").matcher(line);
         assertThat(m.matches()).as(line).isTrue();
         assertThat(LocalTime.parse(m.group(1))).isBetween(before, after);
         assertThat(Long.parseLong(m.group(2))).isEqualTo(reader.threadId());

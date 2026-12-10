@@ -3,9 +3,11 @@ package networkgame.server.session;
 import java.io.IOException;
 import java.net.Socket;
 
-import static networkgame.util.Log.log;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public abstract class SessionHandler implements Runnable {
+    private static final Logger log = LoggerFactory.getLogger(SessionHandler.class);
 
     protected final Session session;
     protected final Socket socket;
@@ -20,7 +22,9 @@ public abstract class SessionHandler implements Runnable {
         try {
             handle();
         } catch (IOException e) {
-            log("연결 끊김 " + e.getMessage());
+            if (!socket.isClosed()) {
+                log.warn("연결 끊김", e);
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {

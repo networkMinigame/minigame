@@ -7,11 +7,15 @@ import java.io.IOException;
 import java.net.Socket;
 import java.util.concurrent.BlockingQueue;
 
+import networkgame.util.MessageLog;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import static java.nio.charset.StandardCharsets.*;
 import static networkgame.protocol.MessageCodec.encode;
-import static networkgame.util.Log.log;
 
 class WriteHandler implements Runnable {
+    private static final Logger log = LoggerFactory.getLogger(WriteHandler.class);
 
     private final Client client;
     private final Socket socket;
@@ -29,7 +33,9 @@ class WriteHandler implements Runnable {
         try {
             handle();
         } catch (IOException e) {
-            log("연결 끊김 " + e.getMessage());
+            if (!socket.isClosed()) {
+                log.warn("연결 끊김", e);
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {
@@ -49,7 +55,7 @@ class WriteHandler implements Runnable {
             out.write('\n');
             out.flush();
 
-            log(encodedOutputMessage + "을 보냈습니다.");
+            log.atLevel(MessageLog.level(clientMsg)).log("송신 {}", encodedOutputMessage);
         }
     }
 }
