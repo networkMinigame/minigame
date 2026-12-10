@@ -58,8 +58,8 @@ class PlayerManagerTest {
     }
 
     @Test
-    @DisplayName("네 참가자 모두 흙길 안에서 입장한다")
-    void placesEveryPlayerOnDirt() {
+    @DisplayName("네 참가자 모두 로비 이동 범위 안에서 입장한다")
+    void placesEveryPlayerInsideLobby() {
         // given
         PlayerManager manager = new PlayerManager();
         LobbyWalkArea area = LobbyWalkArea.standard();
@@ -76,19 +76,20 @@ class PlayerManagerTest {
     }
 
     @Test
-    @DisplayName("흙길 사이에서 풀섬을 가로지르는 요청은 마지막 승인 위치를 바꾸지 않는다")
-    void keepsLastPositionWhenMoveCrossesGrass() {
+    @DisplayName("풀섬을 가로지르면 서버가 목적지를 저장하고 이동 목록에 넣는다")
+    void acceptsMoveAcrossGrass() {
         // given
         PlayerManager manager = new PlayerManager();
         manager.register(100, "모카");
         manager.move(100, 430, 590, Direction.DOWN);
         manager.clearMoved();
+        PlayerInfo destination = new PlayerInfo(0, "모카", 0, 310, 590, Direction.LEFT);
 
         // when
         manager.move(100, 310, 590, Direction.LEFT);
 
         // then
-        assertThat(manager.players()).containsExactly(new PlayerInfo(0, "모카", 0, 430, 590, Direction.DOWN));
-        assertThat(manager.movedPlayerInfos()).isEmpty();
+        assertThat(manager.players()).containsExactly(destination);
+        assertThat(manager.movedPlayerInfos()).containsEntry(100L, destination);
     }
 }

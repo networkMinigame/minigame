@@ -25,7 +25,7 @@ public final class LobbyWalkArea {
         return x >= MIN_X && x <= MAX_X && y >= MIN_Y && y <= MAX_Y;
     }
 
-    /** 이동 범위가 사각형이므로 양 끝 점이 안에 있으면 기 사이도 통과할 수 있다. */
+    /** 이동 범위가 사각형이므로 양 끝점이 안에 있으면 그 사이도 통과할 수 있다. */
     public boolean canMove(double fromX, double fromY, double toX, double toY) {
         return contains(fromX, fromY) && contains(toX, toY);
     }
