@@ -59,7 +59,7 @@ public class Session {
         sessionManager.receive(sessionId, message);
     }
 
-    long id() {
+    long getSessionId() {
         return sessionId;
     }
 
