@@ -45,7 +45,7 @@ final class PlayerManager {
     }
 
     /**
-     * 마지막으로 승인한 위치부터 요청한 좌표까지 흙길 위에 있을 때만 이동을 반영한다.
+     * 마지막 승인 위치와 요청한 위치가 모두 로비 이동 범위 안에 있으면 이동을 반영한다.
      * 위치나 방향이 바뀌면 MOVED를 보낼 대상으로 표시한다.
      */
     void move(long sessionId, double x, double y, Direction direction) {

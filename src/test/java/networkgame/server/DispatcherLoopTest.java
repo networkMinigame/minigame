@@ -174,8 +174,8 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("지도 안의 풀숲을 목적지로 보내면 MOVED를 보내지 않는다")
-    void rejectsMoveIntoGrass() {
+    @DisplayName("지도 안의 풀숲으로 이동하면 상대에게 도착 위치를 보낸다")
+    void broadcastsMoveIntoGrass() {
         // given
         connect(0);
         join(0, "모카", 0);
@@ -187,7 +187,7 @@ class DispatcherLoopTest {
         move(0, 836, 840, Direction.DOWN);
 
         // then
-        assertThat(other).isEmpty();
+        assertThat(other).containsExactly(new ServerMsg.Moved(0, 836, 840, Direction.DOWN));
     }
 
     @Test
@@ -205,26 +205,6 @@ class DispatcherLoopTest {
 
         // then
         assertThat(other).isEmpty();
-    }
-
-    @Test
-    @DisplayName("한 tick에 경유 위치와 목적지를 받으면 풀섬을 돌아 목적지까지 승인한다")
-    void acceptsWaypointsAroundGrassInOneTick() {
-        // given
-        connect(0);
-        join(0, "모카", 0);
-        List<ServerMsg> other = connect(1);
-        join(1, "구름", 1);
-        move(0, 407.25, 571.5, Direction.LEFT);
-        other.clear();
-        sessionManager.receive(0, new ClientMsg.Move(412.25, 571.5, Direction.RIGHT));
-        sessionManager.receive(0, new ClientMsg.Move(412.25, 576.5, Direction.DOWN));
-
-        // when
-        dispatcherLoop.tick(0);
-
-        // then
-        assertThat(other).containsExactly(new ServerMsg.Moved(0, 412.25, 576.5, Direction.DOWN));
     }
 
     @Test

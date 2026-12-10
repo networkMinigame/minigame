@@ -66,7 +66,7 @@ public final class LobbyController {
         this.client = client;
         this.movement = new LobbyMovement(walkArea);
         this.join = new ClientMsg.Join(name, character);
-        this.moveSender = new MoveSender(client::send, walkArea);
+        this.moveSender = new MoveSender(client::send);
     }
 
     /**
@@ -138,9 +138,7 @@ public final class LobbyController {
         if (player == null) {
             return;
         }
-        Player next = movement.next(player, pressed);
-        moveSender.sendWaypointIfNeeded(player, next);
-        state.save(next);
+        state.save(movement.moveOneFrame(player, pressed));
     }
 
     private void sendLocalMove() {
