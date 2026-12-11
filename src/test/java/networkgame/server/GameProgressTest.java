@@ -78,4 +78,50 @@ class GameProgressTest {
         // then
         assertThat(started).isFalse();
     }
+
+    @Test
+    @DisplayName("로딩 중 참가자가 나가면 로비로 돌아간다")
+    void returnsToLobbyWhenParticipantLeaves() {
+        // given
+        GameProgress progress = new GameProgress();
+        LoadingRound round = progress.startLoadingFromLobby(List.of(10L, 20L));
+
+        // when
+        LoadingRound cancelledRound = progress.cancelLoadingIfParticipantLeft(10L);
+
+        // then
+        assertThat(cancelledRound).isSameAs(round);
+        assertThat(progress.phase()).isEqualTo(GamePhase.LOBBY);
+    }
+
+    @Test
+    @DisplayName("준비를 마친 참가자가 나가도 로비로 돌아간다")
+    void returnsToLobbyWhenReadyParticipantLeaves() {
+        // given
+        GameProgress progress = new GameProgress();
+        LoadingRound round = progress.startLoadingFromLobby(List.of(10L, 20L));
+        progress.markReadyAndStartIfAllReady(10L, round.getLoadingId());
+
+        // when
+        progress.cancelLoadingIfParticipantLeft(10L);
+
+        // then
+        assertThat(progress.phase()).isEqualTo(GamePhase.LOBBY);
+    }
+
+    @Test
+    @DisplayName("경기 시작 후 참가자가 나가면 취소하지 않는다")
+    void keepsPlayingWhenParticipantLeavesAfterStart() {
+        // given
+        GameProgress progress = new GameProgress();
+        LoadingRound round = progress.startLoadingFromLobby(List.of(10L));
+        progress.markReadyAndStartIfAllReady(10L, round.getLoadingId());
+
+        // when
+        LoadingRound cancelledRound = progress.cancelLoadingIfParticipantLeft(10L);
+
+        // then
+        assertThat(cancelledRound).isNull();
+        assertThat(progress.phase()).isEqualTo(GamePhase.PLAYING);
+    }
 }

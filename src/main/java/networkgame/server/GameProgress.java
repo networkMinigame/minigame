@@ -46,6 +46,25 @@ final class GameProgress {
         return true;
     }
 
+    LoadingRound cancelLoadingIfParticipantLeft(long sessionId) {
+        if (!isLoadingParticipant(sessionId)) {
+            return null;
+        }
+        log.info("로딩 취소 LOADING -> LOBBY loadingId={} leftSessionId={}", lastLoadingId, sessionId);
+        return cancelLoading();
+    }
+
+    private LoadingRound cancelLoading() {
+        LoadingRound cancelledRound = loadingRound;
+        phase = GamePhase.LOBBY;
+        loadingRound = null;
+        return cancelledRound;
+    }
+
+    private boolean isLoadingParticipant(long sessionId) {
+        return isLoading() && loadingRound.hasParticipant(sessionId);
+    }
+
     private boolean isInLobby() {
         return phase == GamePhase.LOBBY;
     }

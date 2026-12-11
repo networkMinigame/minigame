@@ -79,6 +79,19 @@ class LoadingRoundTest {
     }
 
     @Test
+    @DisplayName("명단에 없는 세션은 참가자가 아니다")
+    void nonParticipant() {
+        // given
+        LoadingRound round = new LoadingRound(1L, List.of(10L));
+
+        // when
+        boolean participant = round.hasParticipant(99L);
+
+        // then
+        assertThat(participant).isFalse();
+    }
+
+    @Test
     @DisplayName("생성 후 호출자가 명단을 바꿔도 회차 참가자는 바뀌지 않는다")
     void participantsCopied() {
         // given

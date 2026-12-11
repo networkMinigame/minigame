@@ -136,6 +136,16 @@ public final class DispatcherLoop implements Runnable {
         for (long recipient : playerManager.sessionIds()) {
             sessionManager.send(recipient, left);
         }
+        cancelLoadingIfParticipantLeft(sessionId);
+    }
+
+    private void cancelLoadingIfParticipantLeft(long sessionId) {
+        LoadingRound cancelledRound = gameProgress.cancelLoadingIfParticipantLeft(sessionId);
+        if (cancelledRound == null) {
+            return;
+        }
+        dodgeMatch = null;
+        sendToJoinedPlayers(new ServerMsg.LoadingCancelled(cancelledRound.getLoadingId()));
     }
 
     private void processClientMessage(long sessionId, ClientMsg message, long nowMillis) {

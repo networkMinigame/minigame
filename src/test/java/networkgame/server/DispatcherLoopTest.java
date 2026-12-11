@@ -743,6 +743,24 @@ class DispatcherLoopTest {
     }
 
     @Test
+    @DisplayName("로딩 중 참가자가 나가면 남은 입장자에게 LEFT 다음 LOADING_CANCELLED를 보낸다")
+    void cancelsLoadingWhenParticipantLeaves() {
+        // given
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> remaining = connect(200);
+        join(200, "구름", 1);
+        long loadingId = requestStart(100, first);
+        remaining.clear();
+
+        // when
+        leave(100);
+
+        // then
+        assertThat(remaining).containsExactly(new ServerMsg.Left(0), new ServerMsg.LoadingCancelled(loadingId));
+    }
+
+    @Test
     @DisplayName("경기 시작 후 퇴장한 참가자는 LEFT로 알리고 응답 기록을 제거한다")
     void removesPlayerLeavingAfterStart() {
         // given
