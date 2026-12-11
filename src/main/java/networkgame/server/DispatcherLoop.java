@@ -5,6 +5,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import networkgame.game.dodge.DodgeArena;
+import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
@@ -24,6 +26,7 @@ public final class DispatcherLoop implements Runnable {
     private final SessionManager sessionManager;
     private Long lastPingMillis;
     private final GameProgress gameProgress = new GameProgress();
+    private DodgeMatch dodgeMatch;
     private final Set<Long> rejectedSessions = new HashSet<>();
     // DispatcherLoop 스레드만 접근한다. JOIN 시각을 첫 응답 대기의 기준으로 사용한다.
     private final Map<Long, Long> lastResponseMillisBySession = new HashMap<>();
@@ -143,6 +146,10 @@ public final class DispatcherLoop implements Runnable {
             dispatchClientMessage(sessionId, message, nowMillis);
             return;
         }
+        if (message instanceof ClientMsg.StartRequest) {
+            log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", sessionId, gameProgress.phase());
+            return;
+        }
         if (!isJoinMessage(message)) {
             return;
         }
@@ -170,7 +177,7 @@ public final class DispatcherLoop implements Runnable {
         switch (message) {
             case ClientMsg.Join join -> join(sessionId, join, nowMillis);
             case ClientMsg.Move move -> playerManager.move(sessionId, move.x(), move.y(), move.direction());
-            case ClientMsg.StartRequest ignored -> startGame(sessionId);
+            case ClientMsg.StartRequest ignored -> tryStartGame(sessionId);
             case ClientMsg.Ready ignored -> {}
             case ClientMsg.Chat ignored -> {}
             case ClientMsg.Pong ignored -> recordPong(sessionId, nowMillis);
@@ -222,17 +229,33 @@ public final class DispatcherLoop implements Runnable {
     }
 
     /** 입장자의 첫 시작 요청을 승인하고 모든 입장자에게 한 번만 START를 보낸다. */
-    private void startGame(long sessionId) {
-        if (!playerManager.sessionIds().contains(sessionId)) {
+    private void tryStartGame(long sessionId) {
+        if (!hasJoined(sessionId)) {
+            log.info("게임 시작 거절 sessionId={} reason=NOT_JOINED", sessionId);
+            return;
+        }
+        List<PlayerInfo> participants = playerManager.players();
+        if (!DodgeArena.canStartWith(participants.size())) {
+            log.info(
+                    "게임 시작 거절 sessionId={} reason=INVALID_PLAYER_COUNT playerCount={}", sessionId, participants.size());
             return;
         }
         if (!gameProgress.startGameFromLobby()) {
             return;
         }
-        log.info("게임 시작 sessionId={}", sessionId);
+        dodgeMatch = new DodgeMatch(participants);
+        log.info("게임 시작 sessionId={} participants={}", sessionId, dodgeMatch.participants());
+        broadcastStart();
+    }
+
+    private void broadcastStart() {
         for (long recipient : playerManager.sessionIds()) {
             sessionManager.send(recipient, new ServerMsg.Start());
         }
+    }
+
+    DodgeMatch currentMatch() {
+        return dodgeMatch;
     }
 
     private void broadcastMoves() {
