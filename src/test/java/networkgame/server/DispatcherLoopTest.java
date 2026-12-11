@@ -6,9 +6,9 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
-import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
@@ -681,8 +681,10 @@ class DispatcherLoopTest {
         dispatcherLoop.tick(0);
 
         // then
-        assertThat(first).containsExactly(new ServerMsg.Start());
-        assertThat(second).containsExactly(new ServerMsg.Start());
+        ServerMsg.Start expected = new ServerMsg.Start(
+                List.of(new GamePlayerInfo(0, "모카", 0, 1.5, 1.5), new GamePlayerInfo(1, "구름", 1, 3.5, 3.5)));
+        assertThat(first).containsExactly(expected);
+        assertThat(second).containsExactly(expected);
     }
 
     @Test
@@ -785,28 +787,6 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("시작 승인 시 경기 명단을 만들고 중복 요청에도 유지한다")
-    void preservesCreatedMatch() {
-        // given
-        connect(100);
-        join(100, "모카", 0);
-        connect(200);
-        join(200, "구름", 1);
-        sessionManager.receive(100, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
-        DodgeMatch original = dispatcherLoop.currentMatch();
-
-        // when
-        sessionManager.receive(200, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
-
-        // then
-        assertThat(original).isNotNull();
-        assertThat(dispatcherLoop.currentMatch()).isSameAs(original);
-        assertThat(original.participants()).hasSize(2);
-    }
-
-    @Test
     @DisplayName("한 명으로 시작하면 경기 모델과 START를 만들지 않는다")
     void waitsForAnotherPlayer() {
         // given
@@ -819,7 +799,6 @@ class DispatcherLoopTest {
         dispatcherLoop.tick(0);
 
         // then
-        assertThat(dispatcherLoop.currentMatch()).isNull();
         assertThat(responses).isEmpty();
     }
 
@@ -827,12 +806,13 @@ class DispatcherLoopTest {
     @DisplayName("시작 직전에 퇴장 요청이 들어온 참가자는 경기 명단에서 제외한다")
     void excludesPlayerLeavingBeforeStart() {
         // given
-        connect(100);
+        List<ServerMsg> responses = connect(100);
         join(100, "모카", 0);
         connect(200);
         join(200, "구름", 1);
         connect(300);
         join(300, "별", 2);
+        responses.clear();
         sessionManager.leave(200);
         sessionManager.receive(100, new ClientMsg.StartRequest());
 
@@ -840,10 +820,11 @@ class DispatcherLoopTest {
         dispatcherLoop.tick(0);
 
         // then
-        assertThat(dispatcherLoop.currentMatch()).isNotNull();
-        assertThat(dispatcherLoop.currentMatch().participants())
-                .extracting(DodgeMatch.Participant::playerId)
-                .containsExactly(0, 2);
+        assertThat(responses)
+                .containsExactly(
+                        new ServerMsg.Left(1),
+                        new ServerMsg.Start(List.of(
+                                new GamePlayerInfo(0, "모카", 0, 1.5, 1.5), new GamePlayerInfo(2, "별", 2, 3.5, 3.5))));
     }
 
     @Test
@@ -862,7 +843,6 @@ class DispatcherLoopTest {
         dispatcherLoop.tick(0);
 
         // then
-        assertThat(dispatcherLoop.currentMatch()).isNull();
         assertThat(remaining).isEmpty();
     }
 

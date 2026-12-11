@@ -50,7 +50,11 @@ public sealed interface ServerMsg {
         }
     }
 
-    /** 전원 준비가 끝나 게임을 시작한다. */
+    /** 서버가 확정한 참가자와 경기장 논리 좌표를 전달한다. */
     @JsonTypeName("START")
-    record Start() implements ServerMsg {}
+    record Start(List<GamePlayerInfo> players) implements ServerMsg {
+        public Start {
+            players = List.copyOf(players);
+        }
+    }
 }

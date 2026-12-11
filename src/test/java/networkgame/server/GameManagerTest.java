@@ -1,0 +1,88 @@
+package networkgame.server;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+
+import java.util.List;
+import java.util.Optional;
+import networkgame.game.dodge.DodgeMatch;
+import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.PlayerInfo;
+import networkgame.protocol.ServerMsg;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class GameManagerTest {
+    @Test
+    @DisplayName("게임 매니저가 실제 참가자 정보와 경기 시작 좌표를 반환한다")
+    void createsStartingMessage() {
+        // given
+        GameManager manager = new GameManager();
+        List<PlayerInfo> players = List.of(
+                new PlayerInfo(3, "Dong9", 2, 836, 470, Direction.DOWN),
+                new PlayerInfo(1, "박지호", 0, 956, 470, Direction.LEFT));
+
+        // when
+        Optional<ServerMsg.Start> result = manager.tryStartGame(100, players);
+
+        // then
+        assertThat(result)
+                .contains(new ServerMsg.Start(List.of(
+                        new GamePlayerInfo(3, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5))));
+        assertThat(manager.phase()).isEqualTo(GamePhase.PLAYING);
+    }
+
+    @Test
+    @DisplayName("중복 시작은 새 시작 메시지를 만들지 않고 기존 경기를 유지한다")
+    void preservesCreatedMatch() {
+        // given
+        GameManager manager = new GameManager();
+        List<PlayerInfo> players = List.of(
+                new PlayerInfo(0, "모카", 0, 836, 470, Direction.DOWN),
+                new PlayerInfo(1, "구름", 1, 956, 470, Direction.DOWN));
+        manager.tryStartGame(100, players);
+        DodgeMatch original = manager.currentMatch();
+
+        // when
+        Optional<ServerMsg.Start> result = manager.tryStartGame(200, players);
+
+        // then
+        assertThat(result).isEmpty();
+        assertThat(manager.currentMatch()).isSameAs(original);
+    }
+
+    @Test
+    @DisplayName("인원이 부족하면 경기와 시작 메시지 없이 로비를 유지한다")
+    void rejectsInsufficientPlayers() {
+        // given
+        GameManager manager = new GameManager();
+        List<PlayerInfo> players = List.of(new PlayerInfo(0, "모카", 0, 836, 470, Direction.DOWN));
+
+        // when
+        Optional<ServerMsg.Start> result = manager.tryStartGame(100, players);
+
+        // then
+        assertThat(result).isEmpty();
+        assertThat(manager.currentMatch()).isNull();
+        assertThat(manager.phase()).isEqualTo(GamePhase.LOBBY);
+    }
+
+    @Test
+    @DisplayName("경기 생성에 실패하면 진행 단계만 PLAYING으로 바뀌지 않는다")
+    void preservesLobbyWhenMatchCreationFails() {
+        // given
+        GameManager manager = new GameManager();
+        List<PlayerInfo> players = List.of(
+                new PlayerInfo(0, "모카", 0, 836, 470, Direction.DOWN),
+                new PlayerInfo(0, "구름", 1, 956, 470, Direction.DOWN));
+
+        // when
+        Throwable thrown = catchThrowable(() -> manager.tryStartGame(100, players));
+
+        // then
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        assertThat(manager.currentMatch()).isNull();
+        assertThat(manager.phase()).isEqualTo(GamePhase.LOBBY);
+    }
+}

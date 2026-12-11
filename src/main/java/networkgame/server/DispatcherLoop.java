@@ -5,8 +5,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import networkgame.game.dodge.DodgeArena;
-import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
@@ -25,8 +23,7 @@ public final class DispatcherLoop implements Runnable {
     private final PlayerManager playerManager = new PlayerManager();
     private final SessionManager sessionManager;
     private Long lastPingMillis;
-    private final GameProgress gameProgress = new GameProgress();
-    private DodgeMatch dodgeMatch;
+    private final GameManager gameManager = new GameManager();
     private final Set<Long> rejectedSessions = new HashSet<>();
     // DispatcherLoop 스레드만 접근한다. JOIN 시각을 첫 응답 대기의 기준으로 사용한다.
     private final Map<Long, Long> lastResponseMillisBySession = new HashMap<>();
@@ -147,7 +144,7 @@ public final class DispatcherLoop implements Runnable {
             return;
         }
         if (message instanceof ClientMsg.StartRequest) {
-            log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", sessionId, gameProgress.phase());
+            log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", sessionId, gameManager.phase());
             return;
         }
         if (!isJoinMessage(message)) {
@@ -162,7 +159,7 @@ public final class DispatcherLoop implements Runnable {
     }
 
     private boolean canProcess(ClientMsg message) {
-        return gameProgress.acceptsClientMessage(message);
+        return gameManager.acceptsClientMessage(message);
     }
 
     private boolean isJoinMessage(ClientMsg message) {
@@ -234,28 +231,13 @@ public final class DispatcherLoop implements Runnable {
             log.info("게임 시작 거절 sessionId={} reason=NOT_JOINED", sessionId);
             return;
         }
-        List<PlayerInfo> participants = playerManager.players();
-        if (!DodgeArena.canStartWith(participants.size())) {
-            log.info(
-                    "게임 시작 거절 sessionId={} reason=INVALID_PLAYER_COUNT playerCount={}", sessionId, participants.size());
-            return;
-        }
-        if (!gameProgress.startGameFromLobby()) {
-            return;
-        }
-        dodgeMatch = new DodgeMatch(participants);
-        log.info("게임 시작 sessionId={} participants={}", sessionId, dodgeMatch.participants());
-        broadcastStart();
+        gameManager.tryStartGame(sessionId, playerManager.players()).ifPresent(this::broadcastStart);
     }
 
-    private void broadcastStart() {
+    private void broadcastStart(ServerMsg.Start start) {
         for (long recipient : playerManager.sessionIds()) {
-            sessionManager.send(recipient, new ServerMsg.Start());
+            sessionManager.send(recipient, start);
         }
-    }
-
-    DodgeMatch currentMatch() {
-        return dodgeMatch;
     }
 
     private void broadcastMoves() {

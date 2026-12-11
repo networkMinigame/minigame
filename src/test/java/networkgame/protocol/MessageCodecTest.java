@@ -247,14 +247,18 @@ class MessageCodecTest {
         @DisplayName("START는 정해 둔 JSON 한 줄로 바뀌고, 되돌리면 같은 값이다")
         void roundTripsStart() {
             // given
-            ServerMsg start = new ServerMsg.Start();
+            ServerMsg start = new ServerMsg.Start(
+                    List.of(new GamePlayerInfo(0, "모카", 0, 1.5, 1.5), new GamePlayerInfo(1, "구름", 1, 3.5, 3.5)));
 
             // when
             String line = MessageCodec.encode(start);
             ServerMsg decoded = MessageCodec.decodeServer(line);
 
             // then
-            assertThat(line).isEqualTo(json("{'type':'START'}"));
+            assertThat(line)
+                    .isEqualTo(
+                            json(
+                                    "{'type':'START','players':[{'id':0,'name':'모카','character':0,'x':1.5,'y':1.5},{'id':1,'name':'구름','character':1,'x':3.5,'y':3.5}]}"));
             assertThat(decoded).isEqualTo(start);
         }
     }
