@@ -63,6 +63,7 @@ public final class SessionManager {
     void reject(long sessionId, RejectReason reason) {
         Session session = sessions.get(sessionId);
         if (session != null) {
+            log.info("입장 거절 sessionId={} reason={}", sessionId, reason);
             session.send(new ServerMsg.Reject(reason));
         }
     }

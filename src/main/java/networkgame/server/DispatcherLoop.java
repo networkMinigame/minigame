@@ -23,7 +23,7 @@ public final class DispatcherLoop implements Runnable {
     private final PlayerManager playerManager = new PlayerManager();
     private final SessionManager sessionManager;
     private Long lastPingMillis;
-    private boolean started;
+    private final GameProgress gameProgress = new GameProgress();
     private final Set<Long> rejectedSessions = new HashSet<>();
     // DispatcherLoop 스레드만 접근한다. JOIN 시각을 첫 응답 대기의 기준으로 사용한다.
     private final Map<Long, Long> lastResponseMillisBySession = new HashMap<>();
@@ -107,7 +107,8 @@ public final class DispatcherLoop implements Runnable {
         Event event;
         while ((event = sessionManager.pollEvent()) != null) {
             switch (event) {
-                case Event.Received(long sessionId, ClientMsg message) -> handle(sessionId, message, nowMillis);
+                case Event.Received(long sessionId, ClientMsg message) ->
+                    processClientMessage(sessionId, message, nowMillis);
                 case Event.Leave(long sessionId) -> leave(sessionId);
             }
         }
@@ -134,11 +135,38 @@ public final class DispatcherLoop implements Runnable {
         }
     }
 
-    /** 입장과 PONG을 처리한다. 다른 메시지는 후속 기능에서 처리한다. */
-    private void handle(long sessionId, ClientMsg message, long nowMillis) {
+    private void processClientMessage(long sessionId, ClientMsg message, long nowMillis) {
         if (rejectedSessions.contains(sessionId) || !sessionManager.contains(sessionId)) {
             return;
         }
+        if (canProcess(message)) {
+            dispatchClientMessage(sessionId, message, nowMillis);
+            return;
+        }
+        if (!isJoinMessage(message)) {
+            return;
+        }
+        if (hasJoined(sessionId)) {
+            return;
+        }
+
+        rejectedSessions.add(sessionId);
+        sessionManager.reject(sessionId, RejectReason.GAME_STARTED);
+    }
+
+    private boolean canProcess(ClientMsg message) {
+        return gameProgress.acceptsClientMessage(message);
+    }
+
+    private boolean isJoinMessage(ClientMsg message) {
+        return message instanceof ClientMsg.Join;
+    }
+
+    private boolean hasJoined(long sessionId) {
+        return playerManager.sessionIds().contains(sessionId);
+    }
+
+    private void dispatchClientMessage(long sessionId, ClientMsg message, long nowMillis) {
         switch (message) {
             case ClientMsg.Join join -> join(sessionId, join, nowMillis);
             case ClientMsg.Move move -> playerManager.move(sessionId, move.x(), move.y(), move.direction());
@@ -185,9 +213,6 @@ public final class DispatcherLoop implements Runnable {
         log.info("로비 입장 sessionId={} playerId={}", sessionId, player.id());
         lastResponseMillisBySession.put(sessionId, nowMillis);
         sessionManager.send(sessionId, new ServerMsg.Welcome(player.id(), playerManager.players()));
-        if (started) {
-            sessionManager.send(sessionId, new ServerMsg.Start());
-        }
         var joined = new ServerMsg.Joined(player);
         for (long recipient : playerManager.sessionIds()) {
             if (recipient != sessionId) {
@@ -198,10 +223,13 @@ public final class DispatcherLoop implements Runnable {
 
     /** 입장자의 첫 시작 요청을 승인하고 모든 입장자에게 한 번만 START를 보낸다. */
     private void startGame(long sessionId) {
-        if (started || !playerManager.sessionIds().contains(sessionId)) {
+        if (!playerManager.sessionIds().contains(sessionId)) {
             return;
         }
-        started = true;
+        if (!gameProgress.startGameFromLobby()) {
+            return;
+        }
+        log.info("게임 시작 sessionId={}", sessionId);
         for (long recipient : playerManager.sessionIds()) {
             sessionManager.send(recipient, new ServerMsg.Start());
         }

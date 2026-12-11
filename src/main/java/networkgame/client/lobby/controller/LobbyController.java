@@ -188,6 +188,7 @@ public final class LobbyController {
     private static String rejectMessage(RejectReason reason) {
         return switch (reason) {
             case FULL -> "로비 정원이 가득 찼습니다.";
+            case GAME_STARTED -> "이미 게임이 시작되어 입장할 수 없습니다.";
             case NAME_TAKEN -> "이미 사용 중인 이름입니다. 이름을 변경한 뒤 다시 접속해 주세요.";
         };
     }
