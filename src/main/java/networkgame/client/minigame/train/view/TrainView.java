@@ -2,6 +2,7 @@ package networkgame.client.minigame.train.view;
 
 import java.awt.*;
 import javax.swing.*;
+import networkgame.client.minigame.train.view.assets.ButtonImages;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 
 /** 열차 승객 세기 화면. 2×2로 나눠 왼쪽 위 칸에 1P 시점을 그리고, 나머지는 배경색으로 둔다. */
@@ -26,10 +27,13 @@ public final class TrainView extends JPanel {
 
     private final TrainAssets trainAssets;
 
-    public TrainView(TrainAssets trainAssets) {
+    public TrainView(TrainAssets trainAssets, ButtonImages quitButtonImages, Runnable onQuitClicked) {
         this.trainAssets = trainAssets;
         // PR #86 로딩 화면과 같은 색이라 넘어올 때 남는 영역 색이 바뀌지 않는다.
         setBackground(Color.BLACK);
+        // 그림은 paintComponent가 그리고, 레이아웃은 버튼을 오른쪽 위에 얹는 데만 쓴다.
+        setLayout(new FlowLayout(FlowLayout.RIGHT));
+        add(ImageButtons.create(quitButtonImages, onQuitClicked));
     }
 
     @Override
