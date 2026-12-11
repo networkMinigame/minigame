@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import networkgame.game.dodge.DodgeArena;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.PlayerInfo;
@@ -145,6 +146,10 @@ public final class DispatcherLoop implements Runnable {
             dispatchClientMessage(sessionId, message, nowMillis);
             return;
         }
+        if (message instanceof ClientMsg.StartRequest) {
+            log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", sessionId, gameProgress.phase());
+            return;
+        }
         if (!isJoinMessage(message)) {
             return;
         }
@@ -223,23 +228,27 @@ public final class DispatcherLoop implements Runnable {
         }
     }
 
+    /** 입장자의 첫 시작 요청을 승인하고 모든 입장자에게 한 번만 START를 보낸다. */
     private void tryStartGame(long sessionId) {
-        if (!playerManager.sessionIds().contains(sessionId)) {
-            return;
-        }
-        if (gameProgress.phase() != GamePhase.LOBBY) {
+        if (!hasJoined(sessionId)) {
+            log.info("게임 시작 거절 sessionId={} reason=NOT_JOINED", sessionId);
             return;
         }
         List<PlayerInfo> participants = playerManager.players();
-        if (participants.size() < 2) {
+        if (!DodgeArena.canStartWith(participants.size())) {
+            log.info(
+                    "게임 시작 거절 sessionId={} reason=INVALID_PLAYER_COUNT playerCount={}", sessionId, participants.size());
             return;
         }
-        DodgeMatch matchToStart = new DodgeMatch(participants);
         if (!gameProgress.startGameFromLobby()) {
             return;
         }
-        dodgeMatch = matchToStart;
-        log.info("게임 시작 sessionId={}", sessionId);
+        dodgeMatch = new DodgeMatch(participants);
+        log.info("게임 시작 sessionId={} participants={}", sessionId, dodgeMatch.participants());
+        broadcastStart();
+    }
+
+    private void broadcastStart() {
         for (long recipient : playerManager.sessionIds()) {
             sessionManager.send(recipient, new ServerMsg.Start());
         }
