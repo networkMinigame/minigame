@@ -4,6 +4,8 @@ import com.formdev.flatlaf.FlatLightLaf;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.IOException;
 import javax.swing.*;
 import networkgame.client.minigame.train.view.QuitDialog;
@@ -42,6 +44,13 @@ public final class TrainPreview {
         Runnable onQuitRequested = () -> quitIfConfirmed(window, quitDialogAssets);
         // 테두리 없애기는 창이 화면에 붙기(setVisible) 전에만 할 수 있다.
         window.setUndecorated(true);
+        window.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        window.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent event) {
+                onQuitRequested.run();
+            }
+        });
         window.setContentPane(new TrainView(trainAssets, quitDialogAssets.quit(), onQuitRequested));
         coverScreen(window);
         bindEscape(window, onQuitRequested);

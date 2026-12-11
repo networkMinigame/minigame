@@ -44,6 +44,7 @@ public final class QuitDialog {
     // 패널 그림의 둥근 모서리 바깥이 비쳐 보이려면 창 배경이 투명해야 한다. 테두리 없는 창에서만 된다.
     private static JDialog createBorderlessModal(JFrame frame) {
         JDialog dialog = new JDialog(frame, true);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dialog.setUndecorated(true);
         dialog.setBackground(new Color(0, 0, 0, 0));
         return dialog;
