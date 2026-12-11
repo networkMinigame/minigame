@@ -14,7 +14,7 @@ import org.slf4j.LoggerFactory;
 /** TCP 연결을 받고 서버 전체의 시작과 종료를 관리한다. */
 public class Server {
     private static final Logger log = LoggerFactory.getLogger(Server.class);
-    private static final long SHUTDOWN_NANOS = Duration.ofSeconds(3).toNanos();
+    private static final long    SHUTDOWN_NANOS = Duration.ofSeconds(3).toNanos();
     private final int port;
     private final Object lifecycle = new Object();
     private final SessionManager sessionManager = new SessionManager();
