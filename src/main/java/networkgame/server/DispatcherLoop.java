@@ -107,7 +107,8 @@ public final class DispatcherLoop implements Runnable {
         Event event;
         while ((event = sessionManager.pollEvent()) != null) {
             switch (event) {
-                case Event.Received(long sessionId, ClientMsg message) -> processClientMessage(sessionId, message, nowMillis);
+                case Event.Received(long sessionId, ClientMsg message) ->
+                    processClientMessage(sessionId, message, nowMillis);
                 case Event.Leave(long sessionId) -> leave(sessionId);
             }
         }
@@ -133,7 +134,6 @@ public final class DispatcherLoop implements Runnable {
             sessionManager.send(recipient, left);
         }
     }
-
 
     private void processClientMessage(long sessionId, ClientMsg message, long nowMillis) {
         if (rejectedSessions.contains(sessionId) || !sessionManager.contains(sessionId)) {

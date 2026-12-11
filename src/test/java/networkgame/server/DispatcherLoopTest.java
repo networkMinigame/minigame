@@ -723,8 +723,10 @@ class DispatcherLoopTest {
     @DisplayName("시작 직후 퇴장한 참가자는 LEFT로 알리고 응답 기록을 제거한다")
     void removesPlayerLeavingAfterStart() {
         // given
-        connect(100); join(100, "모카", 0);
-        List<ServerMsg> remaining = connect(200); join(200, "구름", 1);
+        connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> remaining = connect(200);
+        join(200, "구름", 1);
         sessionManager.receive(100, new ClientMsg.StartRequest());
         dispatcherLoop.tick(0);
         remaining.clear();
@@ -742,7 +744,8 @@ class DispatcherLoopTest {
     @DisplayName("경기 시작 뒤에도 PONG을 처리하고 PING을 전송한다")
     void maintainsHeartbeatWhilePlaying() {
         // given
-        List<ServerMsg> responses = connect(100); join(100, "모카", 0);
+        List<ServerMsg> responses = connect(100);
+        join(100, "모카", 0);
         sessionManager.receive(100, new ClientMsg.StartRequest());
         dispatcherLoop.tick(0);
         responses.clear();
@@ -760,7 +763,8 @@ class DispatcherLoopTest {
     @DisplayName("시작 후 퇴장해 빈자리가 생겨도 신규 입장은 거절한다")
     void continuesAfterStartAndLeave() {
         // given
-        connect(100); join(100, "모카", 0);
+        connect(100);
+        join(100, "모카", 0);
         sessionManager.receive(100, new ClientMsg.StartRequest());
         sessionManager.leave(100);
         dispatcherLoop.tick(0);
