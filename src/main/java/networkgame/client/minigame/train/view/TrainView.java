@@ -10,6 +10,13 @@ public final class TrainView extends JPanel {
     // 출처: resources/train/layout.json의 camera. 한 칸에 보이는 객차 영역이다.
     private static final int CELL_WIDTH = 1280;
     private static final int CELL_HEIGHT = 720;
+    // 출처: resources/train/layout.json의 player. 객차 픽셀 기준이다.
+    private static final int SPRITE_SIZE = 147;
+    private static final int ENTRY_FOOT_X = 91;
+    private static final int ENTRY_FOOT_Y = 676;
+    private static final int BAG_SIZE = 88;
+    private static final int BAG_OFFSET_X_FACING_RIGHT = -7;
+    private static final int BAG_OFFSET_Y = 51;
     // 입장 직후라 카메라가 객차 왼쪽 끝(입구)에 있다.
     private static final int ENTRANCE_CAMERA_X = 0;
 
@@ -53,16 +60,34 @@ public final class TrainView extends JPanel {
         canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
     }
 
-    // 객차가 밖으로 넘치지 않게 자르고, 카메라 위치만큼 객차를 왼쪽으로 밉니다.
+    // 객차가 칸 밖으로 넘치지 않게 자른다.
     private void drawFirstPlayerCell(Graphics2D canvas) {
         Graphics2D cell = (Graphics2D) canvas.create();
 
         try {
             cell.clipRect(0, 0, CELL_WIDTH, CELL_HEIGHT);
+            // 카메라가 오른쪽으로 가면 객차는 왼쪽으로 밀려 보이므로 반대 방향으로 옮긴다.
+            // 이후에는 layout.json의 좌표(객차 픽셀)를 그대로 넣어 그린다.
             cell.translate(-ENTRANCE_CAMERA_X, 0);
             cell.drawImage(trainAssets.carriage(), 0, 0, null);
+            drawEnterPlayer(cell);
         } finally {
             cell.dispose();
         }
+    }
+
+    // 입장 위치는 발밑 가운데라 그림 왼쪽 위는 (발X - 반 폭, 발Y - 높이)다.
+    // 오른쪽을 보면 가방이 등 뒤에 오므로 가방을 먼저 그린다.
+    private void drawEnterPlayer(Graphics2D cell) {
+        int spriteLeft = ENTRY_FOOT_X - SPRITE_SIZE / 2;
+        int spriteTop = ENTRY_FOOT_Y - SPRITE_SIZE;
+        cell.drawImage(
+                trainAssets.bag(),
+                spriteLeft + BAG_OFFSET_X_FACING_RIGHT,
+                spriteTop + BAG_OFFSET_Y,
+                BAG_SIZE,
+                BAG_SIZE,
+                null);
+        cell.drawImage(trainAssets.player(), spriteLeft, spriteTop, SPRITE_SIZE, SPRITE_SIZE, null);
     }
 }
