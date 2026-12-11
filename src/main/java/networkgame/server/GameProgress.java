@@ -21,13 +21,8 @@ final class GameProgress {
         return phase.acceptsClientMessage(message);
     }
 
-    /** 이번 호출로 경기를 시작한 경우에만 true를 반환한다. */
-    boolean startGameFromLobby() {
-        if (phase != GamePhase.LOBBY) {
-            return false;
-        }
-        phase = GamePhase.PLAYING;
-        return true;
+    long getLastLoadingId() {
+        return lastLoadingId;
     }
 
     LoadingRound startLoadingFromLobby(List<Long> participantSessionIds) {
