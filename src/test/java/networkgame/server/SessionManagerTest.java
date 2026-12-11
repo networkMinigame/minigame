@@ -1,13 +1,14 @@
 package networkgame.server;
 
-import networkgame.protocol.ServerMsg;
-import networkgame.server.session.Session;
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.net.Socket;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
-import static org.assertj.core.api.Assertions.assertThat;
+import networkgame.protocol.ServerMsg;
+import networkgame.server.session.Session;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 class SessionManagerTest {
     @Test
@@ -18,6 +19,7 @@ class SessionManagerTest {
         List<Long> attempted = new ArrayList<>();
         sessionManager.register(0, new Session(new Socket(), 0L, sessionManager) {
             public void send(ServerMsg message) {}
+
             public void close() {
                 attempted.add(0L);
                 throw new IllegalStateException("종료 실패 테스트");
@@ -25,6 +27,7 @@ class SessionManagerTest {
         });
         sessionManager.register(1, new Session(new Socket(), 0L, sessionManager) {
             public void send(ServerMsg message) {}
+
             public void close() {
                 attempted.add(1L);
             }
@@ -37,5 +40,4 @@ class SessionManagerTest {
         assertThat(success).isFalse();
         assertThat(attempted).containsExactlyInAnyOrder(0L, 1L);
     }
-
 }

@@ -3,13 +3,11 @@ package networkgame.client.lobby.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
-
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import networkgame.protocol.Direction;
 import networkgame.protocol.MessageCodec;
 import networkgame.protocol.ServerMsg;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 class LobbyStateTest {
     @Test
@@ -102,9 +100,8 @@ class LobbyStateTest {
     void addsJoinedPlayer() {
         // given
         LobbyState state = new LobbyState();
-        ServerMsg.Joined joined = (ServerMsg.Joined) MessageCodec.decodeServer(
-                "{\"type\":\"JOINED\",\"player\":"
-                        + "{\"id\":2,\"name\":\"보리\",\"character\":1,\"x\":1076.0,\"y\":470.0,\"direction\":\"DOWN\"}}");
+        ServerMsg.Joined joined = (ServerMsg.Joined) MessageCodec.decodeServer("{\"type\":\"JOINED\",\"player\":"
+                + "{\"id\":2,\"name\":\"보리\",\"character\":1,\"x\":1076.0,\"y\":470.0,\"direction\":\"DOWN\"}}");
 
         // when
         state.save(Player.from(joined.player()));
@@ -118,18 +115,20 @@ class LobbyStateTest {
     void welcomesPlayers() {
         // given
         LobbyState state = new LobbyState();
-        ServerMsg.Welcome welcome = (ServerMsg.Welcome) MessageCodec.decodeServer(
-                "{\"type\":\"WELCOME\",\"id\":1,\"players\":["
-                        + "{\"id\":0,\"name\":\"모카\",\"character\":2,\"x\":836.0,\"y\":470.0,\"direction\":\"DOWN\"},"
-                        + "{\"id\":1,\"name\":\"구름\",\"character\":0,\"x\":956.0,\"y\":470.0,\"direction\":\"DOWN\"}]}");
+        ServerMsg.Welcome welcome = (ServerMsg.Welcome)
+                MessageCodec.decodeServer(
+                        "{\"type\":\"WELCOME\",\"id\":1,\"players\":["
+                                + "{\"id\":0,\"name\":\"모카\",\"character\":2,\"x\":836.0,\"y\":470.0,\"direction\":\"DOWN\"},"
+                                + "{\"id\":1,\"name\":\"구름\",\"character\":0,\"x\":956.0,\"y\":470.0,\"direction\":\"DOWN\"}]}");
 
         // when
         state.welcome(welcome.id(), welcome.players());
 
         // then
-        assertThat(state.findAll()).containsExactly(
-                new Player(0, "모카", 2, 836, 470, Direction.DOWN, false),
-                new Player(1, "구름", 0, 956, 470, Direction.DOWN, false));
+        assertThat(state.findAll())
+                .containsExactly(
+                        new Player(0, "모카", 2, 836, 470, Direction.DOWN, false),
+                        new Player(1, "구름", 0, 956, 470, Direction.DOWN, false));
         assertThat(state.findLocalPlayer()).isEqualTo(new Player(1, "구름", 0, 956, 470, Direction.DOWN, false));
     }
 

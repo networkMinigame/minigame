@@ -1,14 +1,15 @@
 package networkgame.server;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.*;
 import networkgame.server.session.Session;
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 @Timeout(10)
 class ServerTest {
@@ -24,7 +25,10 @@ class ServerTest {
             }
         };
         try (ExecutorService executor = Executors.newCachedThreadPool()) {
-            Future<?> running = executor.submit(() -> { server.start(); return null; });
+            Future<?> running = executor.submit(() -> {
+                server.start();
+                return null;
+            });
             try (Socket client = new Socket("127.0.0.1", server.awaitListening())) {
                 client.setSoTimeout(3000);
                 registered.await();
@@ -47,7 +51,10 @@ class ServerTest {
         // given
         Server server = new Server(0);
         try (ExecutorService executor = Executors.newCachedThreadPool()) {
-            Future<?> running = executor.submit(() -> { server.start(); return null; });
+            Future<?> running = executor.submit(() -> {
+                server.start();
+                return null;
+            });
             server.awaitListening();
             CountDownLatch ready = new CountDownLatch(2);
             CountDownLatch release = new CountDownLatch(1);
@@ -96,7 +103,10 @@ class ServerTest {
             }
         };
         try (ExecutorService executor = Executors.newCachedThreadPool()) {
-            Future<?> running = executor.submit(() -> { server.start(); return null; });
+            Future<?> running = executor.submit(() -> {
+                server.start();
+                return null;
+            });
             try (Socket client = new Socket("127.0.0.1", server.awaitListening())) {
                 client.setSoTimeout(3000);
                 accepted.await();

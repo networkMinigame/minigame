@@ -1,9 +1,8 @@
 package networkgame.client.lobby.controller;
 
+import java.util.function.Consumer;
 import networkgame.client.lobby.model.Player;
 import networkgame.protocol.ClientMsg;
-
-import java.util.function.Consumer;
 
 /**
  * 내 고양이의 위치나 방향이 마지막으로 보낸 값과 다를 때만 MOVE를 보낸다.
@@ -19,11 +18,7 @@ final class MoveSender {
     }
 
     void sendIfChanged(Player localPlayer) {
-        ClientMsg.Move move = new ClientMsg.Move(
-                localPlayer.x(),
-                localPlayer.y(),
-                localPlayer.direction()
-        );
+        ClientMsg.Move move = new ClientMsg.Move(localPlayer.x(), localPlayer.y(), localPlayer.direction());
         if (move.equals(lastSentMove)) {
             return;
         }

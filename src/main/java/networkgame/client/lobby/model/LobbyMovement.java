@@ -1,9 +1,8 @@
 package networkgame.client.lobby.model;
 
+import java.util.Set;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.Direction;
-
-import java.util.Set;
 
 /**
  * 눌린 방향키로 한 프레임 뒤 내 고양이의 위치·방향을 계산한다.

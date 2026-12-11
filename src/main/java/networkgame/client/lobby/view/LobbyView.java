@@ -10,7 +10,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.JPanel;
-
 import networkgame.client.lobby.model.Player;
 import networkgame.client.lobby.view.assets.LobbyAssets;
 
@@ -65,8 +64,13 @@ public final class LobbyView extends JPanel {
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
             fitMapToPanel(canvas);
-            canvas.drawImage(arena ? assets.arena() : assets.map(), 0, 0,
-                    assets.map().getWidth(), assets.map().getHeight(), null);
+            canvas.drawImage(
+                    arena ? assets.arena() : assets.map(),
+                    0,
+                    0,
+                    assets.map().getWidth(),
+                    assets.map().getHeight(),
+                    null);
             drawPlayers(canvas);
         } finally {
             canvas.dispose();
@@ -89,12 +93,10 @@ public final class LobbyView extends JPanel {
     // 앞(아래)에 선 고양이가 뒤 고양이를 가리도록 y가 작은 순서대로 그린다.
     private void drawPlayers(Graphics2D canvas) {
         canvas.setFont(getFont().deriveFont(Font.BOLD, NAME_FONT_SIZE));
-        players.get().stream()
-                .sorted(Comparator.comparingDouble(Player::y))
-                .forEach(player -> {
-                    drawSprite(canvas, player);
-                    drawNameLabel(canvas, player);
-                });
+        players.get().stream().sorted(Comparator.comparingDouble(Player::y)).forEach(player -> {
+            drawSprite(canvas, player);
+            drawNameLabel(canvas, player);
+        });
     }
 
     // 좌표가 고양이 발밑 가운데라서 그림의 왼쪽 위는 (x - 반 폭, y - 높이)다.
@@ -102,8 +104,14 @@ public final class LobbyView extends JPanel {
         int size = Player.CAT_SIZE;
         int x = (int) Math.round(player.x());
         int y = (int) Math.round(player.y());
-        canvas.drawImage(assets.sprite(player.character(), player.direction(), player.walking(),
-                animationTick / FRAMES_PER_SPRITE), x - size / 2, y - size, size, size, null);
+        canvas.drawImage(
+                assets.sprite(
+                        player.character(), player.direction(), player.walking(), animationTick / FRAMES_PER_SPRITE),
+                x - size / 2,
+                y - size,
+                size,
+                size,
+                null);
     }
 
     private void drawNameLabel(Graphics2D canvas, Player player) {

@@ -1,11 +1,11 @@
 package networkgame.util;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-
-import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** 바이트 입력에서 줄을 구분하고 완성된 줄을 UTF-8 문자열로 변환한다. 단일 Reader에서 사용한다. */
 public final class Utf8LineReader {

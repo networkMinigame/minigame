@@ -1,9 +1,8 @@
 package networkgame.client.lobby.view.assets;
 
-import networkgame.protocol.Direction;
-
 import java.awt.image.BufferedImage;
 import java.util.List;
+import networkgame.protocol.Direction;
 
 /**
  * 로비에서 쓰는 지도와 고양이 그림. 파일은 읽지 않는다. 만드는 일은 {@link LobbyAssetLoader}가 맡는다.

@@ -1,15 +1,14 @@
 package networkgame.client.lobby.view.assets;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import javax.imageio.ImageIO;
 
 /** 클래스패스 리소스에서 그림을 읽는다. */
 final class ResourceImages {
 
-    private ResourceImages() {
-    }
+    private ResourceImages() {}
 
     /**
      * @param path 리소스 루트 기준 경로. 앞에 {@code /}를 붙이지 않는다

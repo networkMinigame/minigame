@@ -1,15 +1,13 @@
 package networkgame.server;
 
-import networkgame.protocol.RejectReason;
-
-import networkgame.protocol.ServerMsg;
-import networkgame.protocol.ClientMsg;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
-import networkgame.server.session.Session;
 import java.util.List;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
-
+import java.util.concurrent.LinkedBlockingQueue;
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.RejectReason;
+import networkgame.protocol.ServerMsg;
+import networkgame.server.session.Session;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,6 +18,7 @@ public final class SessionManager {
     /** 수신 메시지와 연결 종료를 동일한 큐에 담는 서버 내부 이벤트다. */
     sealed interface Event {
         record Received(long sessionId, ClientMsg message) implements Event {}
+
         record Leave(long sessionId) implements Event {}
     }
 

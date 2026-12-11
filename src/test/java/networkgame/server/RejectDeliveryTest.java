@@ -1,5 +1,10 @@
 package networkgame.server;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import networkgame.protocol.MessageCodec;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
@@ -8,12 +13,6 @@ import networkgame.util.Utf8LineReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
 class RejectDeliveryTest {
     @Test
     @DisplayName("거절 응답을 받은 뒤 연결이 종료된다")
@@ -21,8 +20,8 @@ class RejectDeliveryTest {
         // given
         SessionManager manager = new SessionManager();
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
-             Socket client = new Socket(listener.getInetAddress(), listener.getLocalPort());
-             Socket accepted = listener.accept()) {
+                Socket client = new Socket(listener.getInetAddress(), listener.getLocalPort());
+                Socket accepted = listener.accept()) {
             client.setSoTimeout(5_000);
             Session session = new Session(accepted, 100, manager);
             session.start();

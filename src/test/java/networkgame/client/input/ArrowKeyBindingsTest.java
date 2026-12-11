@@ -7,11 +7,9 @@ import java.awt.event.KeyEvent;
 import java.util.EnumSet;
 import java.util.Set;
 import javax.swing.JPanel;
-
+import networkgame.protocol.Direction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import networkgame.protocol.Direction;
 
 class ArrowKeyBindingsTest {
     @Test
@@ -25,8 +23,8 @@ class ArrowKeyBindingsTest {
 
         // when
         for (int keyCode : keyCodes) {
-            bindings.dispatchKeyEvent(new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0,
-                    keyCode, KeyEvent.CHAR_UNDEFINED));
+            bindings.dispatchKeyEvent(
+                    new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, keyCode, KeyEvent.CHAR_UNDEFINED));
         }
 
         // then
@@ -44,8 +42,8 @@ class ArrowKeyBindingsTest {
 
         // when
         for (int keyCode : keyCodes) {
-            bindings.dispatchKeyEvent(new KeyEvent(source, KeyEvent.KEY_RELEASED, 0, 0,
-                    keyCode, KeyEvent.CHAR_UNDEFINED));
+            bindings.dispatchKeyEvent(
+                    new KeyEvent(source, KeyEvent.KEY_RELEASED, 0, 0, keyCode, KeyEvent.CHAR_UNDEFINED));
         }
 
         // then
@@ -59,8 +57,7 @@ class ArrowKeyBindingsTest {
         JPanel source = new JPanel();
         Set<Direction> pressed = EnumSet.noneOf(Direction.class);
         ArrowKeyBindings bindings = new ArrowKeyBindings(pressed);
-        KeyEvent press = new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0,
-                KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED);
+        KeyEvent press = new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED);
 
         // when
         boolean handled = bindings.dispatchKeyEvent(press);
@@ -77,12 +74,12 @@ class ArrowKeyBindingsTest {
         JPanel source = new JPanel();
         Set<Direction> pressed = EnumSet.noneOf(Direction.class);
         ArrowKeyBindings bindings = new ArrowKeyBindings(pressed);
-        bindings.dispatchKeyEvent(new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0,
-                KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED));
-        bindings.dispatchKeyEvent(new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0,
-                KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
-        KeyEvent release = new KeyEvent(source, KeyEvent.KEY_RELEASED, 1, 0,
-                KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED);
+        bindings.dispatchKeyEvent(
+                new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED));
+        bindings.dispatchKeyEvent(
+                new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
+        KeyEvent release =
+                new KeyEvent(source, KeyEvent.KEY_RELEASED, 1, 0, KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED);
 
         // when
         boolean handled = bindings.dispatchKeyEvent(release);
@@ -99,12 +96,17 @@ class ArrowKeyBindingsTest {
         JPanel source = new JPanel();
         Set<Direction> pressed = EnumSet.noneOf(Direction.class);
         ArrowKeyBindings bindings = new ArrowKeyBindings(pressed);
-        bindings.dispatchKeyEvent(new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0,
-                KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED));
-        bindings.dispatchKeyEvent(new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0,
-                KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
-        KeyEvent release = new KeyEvent(source, KeyEvent.KEY_RELEASED, 1, InputEvent.SHIFT_DOWN_MASK,
-                KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED);
+        bindings.dispatchKeyEvent(
+                new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED));
+        bindings.dispatchKeyEvent(
+                new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
+        KeyEvent release = new KeyEvent(
+                source,
+                KeyEvent.KEY_RELEASED,
+                1,
+                InputEvent.SHIFT_DOWN_MASK,
+                KeyEvent.VK_RIGHT,
+                KeyEvent.CHAR_UNDEFINED);
 
         // when
         boolean handled = bindings.dispatchKeyEvent(release);
@@ -121,12 +123,17 @@ class ArrowKeyBindingsTest {
         JPanel source = new JPanel();
         Set<Direction> pressed = EnumSet.noneOf(Direction.class);
         ArrowKeyBindings bindings = new ArrowKeyBindings(pressed);
-        bindings.dispatchKeyEvent(new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0,
-                KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED));
-        bindings.dispatchKeyEvent(new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0,
-                KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
-        KeyEvent release = new KeyEvent(source, KeyEvent.KEY_RELEASED, 1, InputEvent.CTRL_DOWN_MASK,
-                KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED);
+        bindings.dispatchKeyEvent(
+                new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED));
+        bindings.dispatchKeyEvent(
+                new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
+        KeyEvent release = new KeyEvent(
+                source,
+                KeyEvent.KEY_RELEASED,
+                1,
+                InputEvent.CTRL_DOWN_MASK,
+                KeyEvent.VK_RIGHT,
+                KeyEvent.CHAR_UNDEFINED);
 
         // when
         boolean handled = bindings.dispatchKeyEvent(release);
@@ -143,13 +150,17 @@ class ArrowKeyBindingsTest {
         JPanel source = new JPanel();
         Set<Direction> pressed = EnumSet.noneOf(Direction.class);
         ArrowKeyBindings bindings = new ArrowKeyBindings(pressed);
-        bindings.dispatchKeyEvent(new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0,
-                KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED));
-        bindings.dispatchKeyEvent(new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0,
-                KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
-        KeyEvent release = new KeyEvent(source, KeyEvent.KEY_RELEASED, 1,
+        bindings.dispatchKeyEvent(
+                new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED));
+        bindings.dispatchKeyEvent(
+                new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
+        KeyEvent release = new KeyEvent(
+                source,
+                KeyEvent.KEY_RELEASED,
+                1,
                 InputEvent.SHIFT_DOWN_MASK | InputEvent.CTRL_DOWN_MASK,
-                KeyEvent.VK_RIGHT, KeyEvent.CHAR_UNDEFINED);
+                KeyEvent.VK_RIGHT,
+                KeyEvent.CHAR_UNDEFINED);
 
         // when
         boolean handled = bindings.dispatchKeyEvent(release);

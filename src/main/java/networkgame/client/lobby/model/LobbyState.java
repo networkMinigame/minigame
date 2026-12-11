@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
 
@@ -23,7 +22,6 @@ public final class LobbyState {
     static final long REMOTE_IDLE_MILLS = 100;
 
     private final Map<Integer, Long> lastMovedMills = new HashMap<>();
-
 
     public void welcome(int localPlayerId, List<PlayerInfo> playerInfos) {
         this.localPlayerId = localPlayerId;

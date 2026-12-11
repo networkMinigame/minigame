@@ -45,8 +45,11 @@ class LogTest {
 
         // then
         String line = captured.toString(StandardCharsets.UTF_8)
-                .replaceAll("\\x1b\\[[0-9;]*m", "").strip();
-        Matcher m = Pattern.compile("(\\d{2}:\\d{2}:\\d{2}\\.\\d{3}) INFO +\\[#(\\d+) Reader-1] LogTest - receiveQueue에 넣음 CHAT hi").matcher(line);
+                .replaceAll("\\x1b\\[[0-9;]*m", "")
+                .strip();
+        Matcher m = Pattern.compile(
+                        "(\\d{2}:\\d{2}:\\d{2}\\.\\d{3}) INFO +\\[#(\\d+) Reader-1] LogTest - receiveQueue에 넣음 CHAT hi")
+                .matcher(line);
         assertThat(m.matches()).as(line).isTrue();
         assertThat(LocalTime.parse(m.group(1))).isBetween(before, after);
         assertThat(Long.parseLong(m.group(2))).isEqualTo(reader.threadId());
