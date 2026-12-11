@@ -9,6 +9,12 @@ flowchart TB
         NamePrompt
     end
 
+    subgraph screens["client.controller · 화면 공용"]
+        ClientFrontController
+        ScreenController
+        ReconnectController
+    end
+
     subgraph input["client.input · 화면 공용"]
         ArrowKeys
     end
@@ -43,14 +49,19 @@ flowchart TB
     ClientMain --> NamePrompt
     ClientMain --> LobbyAssetLoader
     ClientMain --> Client
+    ClientMain --> ClientFrontController
+    ClientFrontController --> ScreenController
     ClientMain --> LobbyController
+    ClientMain --> ReconnectController
+    ReconnectController -- "reconnect" --> Client
+    ClientFrontController -- "start·send·close" --> Client
+    ClientFrontController -- "pressed()" --> ArrowKeys
+    LobbyController -. "implements" .-> ScreenController
 
     LobbyController --> LobbyView
     LobbyController --> LobbyState
     LobbyController --> LobbyMovement
     LobbyController --> MoveSender
-    LobbyController -- "pressed()" --> ArrowKeys
-    LobbyController -- "start·send·close" --> Client
 
     LobbyView -- "읽기만" --> Player
     LobbyView --> LobbyAssets
@@ -69,7 +80,8 @@ flowchart TB
 
 - **Model**은 Swing·AWT·View·Controller·network를 import하지 않는다. 그래서 창 없이 단위 테스트할 수 있다.
 - **View**는 Model을 읽기만 한다. `LobbyView`는 `LobbyState` 대신 `Supplier<List<Player>>`를 받는다. `LobbyState`의 상태 변경 메서드가 패키지 분리로 `public`이 됐기 때문에, View 코드가 상태를 바꿀 수 없게 의존을 좁혔다.
-- **Controller**만 Model·View·network·input을 함께 안다. 서버 메시지를 EDT로 넘겨 Model에 반영하고, 타이머로 View를 다시 그린다.
+- **ClientFrontController**는 창·연결 종료·공용 타이머를 관리한다. 초기 화면은 ClientMain이 생성해 ScreenController로 전달한다. 재접속 안내와 작업 스레드의 연결 시도·성공 후 시작 콜백은 ReconnectController가 담당한다. 서버 메시지는 EDT로 넘긴 뒤 현재 `ScreenController`에 전달한다. `switchToScreen`은 창 내용과 메시지·프레임·입력 전송 대상을 함께 바꾼다. 입장 거절·연결 끊김·창 닫힘은 공통으로 처리한다.
+- **화면 Controller**는 자기 화면의 Model·View와 입력을 다룬다. `LobbyController`는 전송 함수만 받아 로비 이동과 메시지를 처리하고, `LEFT`도 로비 상태에 반영한다. 화면 교체·연결 종료 시 `deactivate`로 입력 UI를 비활성화한다. 기존 LOAD_GAME의 경기장 준비·완료 알림과 START 이후 이동 재개를 유지한다. 이 변경은 공통 화면 관리 책임만 분리한다.
 - **network**는 화면을 모른다. 바깥에 보이는 것은 `Client`의 `start`·`send`·`close`·`reconnect`뿐이고, `ReadHandler`·`WriteHandler`는 패키지 안에서만 보인다.
 
 ## 정한 것과 이유

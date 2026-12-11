@@ -18,7 +18,7 @@ sequenceDiagram
     participant S as Server
 
     M->>S: new Client(host, port) 연결
-    M-->>E: invokeLater(LobbyController.show())
+    M-->>E: invokeLater(startClient(...))
     Note over M: 할 일 끝, main 종료
     Note over E: 창 · 타이머 · 방향키 준비
     E-->>R: client.start(콜백)로 Reader · Writer 시작
@@ -63,11 +63,11 @@ sequenceDiagram
 ## 연결 끊김과 재연결
 
 Reader 또는 Writer가 끝나면 Client.close()의 CAS를 통과한 한 번의 종료만 콜백으로 전달한다.
-LobbyController는 콜백을 EDT로 넘기고 이동 전송·프레임 타이머를 중단한다.
+ClientFrontController는 콜백을 EDT로 넘기고 이동 전송·프레임 타이머를 중단한다.
 사용자가 창을 닫았거나 REJECT를 받은 경우에는 추가 연결 종료 안내를 생략한다.
 
 연결 종료 안내는 확인과 재연결 시도 버튼을 제공한다. 확인은 창을 닫는다.
-재연결은 SwingWorker의 작업 스레드에서 기존 서버 주소로 새 Client를 생성한다.
+ReconnectController는 SwingWorker의 작업 스레드에서 기존 서버 주소로 새 Client를 생성하고, 성공하면 ClientMain이 전달한 시작 콜백을 EDT에서 호출한다.
 연결 제한 시간은 5초이며 성공하면 EDT에서 같은 이름·캐릭터로 새 로비를 열고 JOIN한다.
 실패하면 상세 원인은 로그에 기록하고 화면에는 연결 실패만 표시하며 다시 선택할 수 있다.
 재연결 대기 중 창을 닫았다면 나중에 성공한 연결도 닫는다.
