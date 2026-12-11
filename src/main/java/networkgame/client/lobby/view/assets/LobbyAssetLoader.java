@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import networkgame.client.assets.ResourceImages;
 import networkgame.protocol.Direction;
 
 /**
