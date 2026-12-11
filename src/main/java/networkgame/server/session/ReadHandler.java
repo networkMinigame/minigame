@@ -46,7 +46,9 @@ public class ReadHandler extends SessionHandler {
                     log.atLevel(MessageLog.level(message)).log("수신 {}", line);
                     session.receive(message);
                 } catch (JacksonException e) {
-                    log.warn("잘못된 클라이언트 메시지", e);
+                    log.warn("클라이언트 메시지 1건 건너뜀 sessionId={} cause={}",
+                            session.getSessionId(), e.getClass().getSimpleName());
+                    log.debug("클라이언트 메시지 해석 실패 sessionId={}", session.getSessionId(), e);
                 }
             }
             log.debug("클라이언트가 연결을 닫음");
