@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
@@ -24,6 +25,7 @@ public final class DispatcherLoop implements Runnable {
     private final SessionManager sessionManager;
     private Long lastPingMillis;
     private final GameProgress gameProgress = new GameProgress();
+    private DodgeMatch dodgeMatch;
     private final Set<Long> rejectedSessions = new HashSet<>();
     // DispatcherLoop 스레드만 접근한다. JOIN 시각을 첫 응답 대기의 기준으로 사용한다.
     private final Map<Long, Long> lastResponseMillisBySession = new HashMap<>();
@@ -170,7 +172,7 @@ public final class DispatcherLoop implements Runnable {
         switch (message) {
             case ClientMsg.Join join -> join(sessionId, join, nowMillis);
             case ClientMsg.Move move -> playerManager.move(sessionId, move.x(), move.y(), move.direction());
-            case ClientMsg.StartRequest ignored -> startGame(sessionId);
+            case ClientMsg.StartRequest ignored -> tryStartGame(sessionId);
             case ClientMsg.Ready ignored -> {}
             case ClientMsg.Chat ignored -> {}
             case ClientMsg.Pong ignored -> recordPong(sessionId, nowMillis);
@@ -221,18 +223,30 @@ public final class DispatcherLoop implements Runnable {
         }
     }
 
-    /** 입장자의 첫 시작 요청을 승인하고 모든 입장자에게 한 번만 START를 보낸다. */
-    private void startGame(long sessionId) {
+    private void tryStartGame(long sessionId) {
         if (!playerManager.sessionIds().contains(sessionId)) {
             return;
         }
+        if (gameProgress.phase() != GamePhase.LOBBY) {
+            return;
+        }
+        List<PlayerInfo> participants = playerManager.players();
+        if (participants.size() < 2) {
+            return;
+        }
+        DodgeMatch matchToStart = new DodgeMatch(participants);
         if (!gameProgress.startGameFromLobby()) {
             return;
         }
+        dodgeMatch = matchToStart;
         log.info("게임 시작 sessionId={}", sessionId);
         for (long recipient : playerManager.sessionIds()) {
             sessionManager.send(recipient, new ServerMsg.Start());
         }
+    }
+
+    DodgeMatch currentMatch() {
+        return dodgeMatch;
     }
 
     private void broadcastMoves() {

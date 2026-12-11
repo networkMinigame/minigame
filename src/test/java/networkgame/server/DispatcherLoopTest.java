@@ -6,6 +6,7 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
@@ -705,6 +706,8 @@ class DispatcherLoopTest {
     @DisplayName("시작 요청을 반복해도 START를 다시 보내지 않는다")
     void startsOnlyOnce() {
         // given
+        connect(300);
+        join(300, "추가참가자", 2);
         List<ServerMsg> first = connect(100);
         join(100, "모카", 0);
         sessionManager.receive(100, new ClientMsg.StartRequest());
@@ -744,6 +747,8 @@ class DispatcherLoopTest {
     @DisplayName("경기 시작 뒤에도 PONG을 처리하고 PING을 전송한다")
     void maintainsHeartbeatWhilePlaying() {
         // given
+        connect(300);
+        join(300, "추가참가자", 2);
         List<ServerMsg> responses = connect(100);
         join(100, "모카", 0);
         sessionManager.receive(100, new ClientMsg.StartRequest());
@@ -763,6 +768,8 @@ class DispatcherLoopTest {
     @DisplayName("시작 후 퇴장해 빈자리가 생겨도 신규 입장은 거절한다")
     void continuesAfterStartAndLeave() {
         // given
+        connect(300);
+        join(300, "추가참가자", 2);
         connect(100);
         join(100, "모카", 0);
         sessionManager.receive(100, new ClientMsg.StartRequest());
@@ -775,6 +782,88 @@ class DispatcherLoopTest {
 
         // then
         assertThat(newcomer).containsExactly(new ServerMsg.Reject(RejectReason.GAME_STARTED));
+    }
+
+    @Test
+    @DisplayName("시작 승인 시 경기 명단을 만들고 중복 요청에도 유지한다")
+    void preservesCreatedMatch() {
+        // given
+        connect(100);
+        join(100, "모카", 0);
+        connect(200);
+        join(200, "구름", 1);
+        sessionManager.receive(100, new ClientMsg.StartRequest());
+        dispatcherLoop.tick(0);
+        DodgeMatch original = dispatcherLoop.currentMatch();
+
+        // when
+        sessionManager.receive(200, new ClientMsg.StartRequest());
+        dispatcherLoop.tick(0);
+
+        // then
+        assertThat(original).isNotNull();
+        assertThat(dispatcherLoop.currentMatch()).isSameAs(original);
+        assertThat(original.participants()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("한 명으로 시작하면 경기 모델과 START를 만들지 않는다")
+    void waitsForAnotherPlayer() {
+        // given
+        List<ServerMsg> responses = connect(100);
+        join(100, "모카", 0);
+        responses.clear();
+
+        // when
+        sessionManager.receive(100, new ClientMsg.StartRequest());
+        dispatcherLoop.tick(0);
+
+        // then
+        assertThat(dispatcherLoop.currentMatch()).isNull();
+        assertThat(responses).isEmpty();
+    }
+
+    @Test
+    @DisplayName("시작 직전에 퇴장 요청이 들어온 참가자는 경기 명단에서 제외한다")
+    void excludesPlayerLeavingBeforeStart() {
+        // given
+        connect(100);
+        join(100, "모카", 0);
+        connect(200);
+        join(200, "구름", 1);
+        connect(300);
+        join(300, "별", 2);
+        sessionManager.leave(200);
+        sessionManager.receive(100, new ClientMsg.StartRequest());
+
+        // when
+        dispatcherLoop.tick(0);
+
+        // then
+        assertThat(dispatcherLoop.currentMatch()).isNotNull();
+        assertThat(dispatcherLoop.currentMatch().participants())
+                .extracting(DodgeMatch.Participant::playerId)
+                .containsExactly(0, 2);
+    }
+
+    @Test
+    @DisplayName("시작 직전 퇴장으로 한 명만 남으면 경기를 시작하지 않는다")
+    void preventsStartWhenDepartureLeavesOnePlayer() {
+        // given
+        List<ServerMsg> remaining = connect(100);
+        join(100, "모카", 0);
+        connect(200);
+        join(200, "구름", 1);
+        leave(200);
+        remaining.clear();
+        sessionManager.receive(100, new ClientMsg.StartRequest());
+
+        // when
+        dispatcherLoop.tick(0);
+
+        // then
+        assertThat(dispatcherLoop.currentMatch()).isNull();
+        assertThat(remaining).isEmpty();
     }
 
     private List<ServerMsg> connect(long sessionId) {
