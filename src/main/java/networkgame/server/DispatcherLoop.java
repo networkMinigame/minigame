@@ -238,6 +238,7 @@ public final class DispatcherLoop implements Runnable {
         if (!gameProgress.startGameFromLobby()) {
             return;
         }
+        log.info("게임 시작 sessionId={}", sessionId);
         for (long recipient : playerManager.sessionIds()) {
             sessionManager.send(recipient, new ServerMsg.Start());
         }
