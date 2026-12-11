@@ -7,6 +7,11 @@
 3. 작업 브랜치를 푸시한 뒤 `main`을 대상으로 PR을 만든다. PR을 만들 때 Assignees에 담당자를 지정하고 Labels와 Projects를 설정한다. PR 본문에 `Closes #이슈번호`를 적어 Development에 해당 이슈를 연결한다.
 4. 변경 내용을 검증하고 리뷰를 확인한 뒤 squash merge한다. 작업 브랜치의 커밋들을 하나로 합쳐 `main`에 반영한다.
 
+## Java 코드
+
+- 지역 변수는 `var` 대신 타입을 적는다. `ServerMsg.LoadGame loadGame = new ServerMsg.LoadGame(loadingId);`
+- 비교식이나 여러 조건을 묶은 조건식은 이름 있는 메서드로 빼서 `if (!isLoadingParticipant(sessionId))`처럼 읽히게 한다. `this == LOBBY` 같은 단순 비교는 그대로 둔다.
+
 ## Java 주석
 
 메서드는 호출부에서 동작이 드러나도록 이름을 짓고, 이름만으로 설명이 충분하면 Javadoc을 생략한다.
