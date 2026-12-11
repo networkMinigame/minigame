@@ -132,7 +132,7 @@ public final class DispatcherLoop implements Runnable {
 
         log.info("로비 퇴장 sessionId={} playerId={}", sessionId, departed.id());
         ServerMsg.Left left = new ServerMsg.Left(departed.id());
-        for (long recipient : playerManager.sessionIds()) {
+        for (long recipient : visibleSessionIds(sessionId)) {
             sessionManager.send(recipient, left);
         }
     }
@@ -141,7 +141,7 @@ public final class DispatcherLoop implements Runnable {
         if (rejectedSessions.contains(sessionId) || !sessionManager.contains(sessionId)) {
             return;
         }
-        if (canProcess(message)) {
+        if (canProcess(sessionId, message)) {
             dispatchClientMessage(sessionId, message, nowMillis);
             return;
         }
@@ -156,7 +156,12 @@ public final class DispatcherLoop implements Runnable {
         sessionManager.reject(sessionId, RejectReason.GAME_STARTED);
     }
 
-    private boolean canProcess(ClientMsg message) {
+    private boolean canProcess(long sessionId, ClientMsg message) {
+        if (message instanceof ClientMsg.Move
+                && gameProgress.getPhase() == GamePhase.LOADING
+                && !participantSessionIds.contains(sessionId)) {
+            return true;
+        }
         return gameProgress.acceptsClientMessage(message);
     }
 
@@ -234,9 +239,10 @@ public final class DispatcherLoop implements Runnable {
 
         log.info("로비 입장 sessionId={} playerId={}", sessionId, player.id());
         lastResponseMillisBySession.put(sessionId, nowMillis);
-        sessionManager.send(sessionId, new ServerMsg.Welcome(player.id(), playerManager.players()));
+        List<Long> visibleSessions = visibleSessionIds(sessionId);
+        sessionManager.send(sessionId, new ServerMsg.Welcome(player.id(), playerManager.players(visibleSessions)));
         var joined = new ServerMsg.Joined(player);
-        for (long recipient : playerManager.sessionIds()) {
+        for (long recipient : visibleSessions) {
             if (recipient != sessionId) {
                 sessionManager.send(recipient, joined);
             }
@@ -254,7 +260,7 @@ public final class DispatcherLoop implements Runnable {
         }
 
         participantSessionIds = joinedSessionIds;
-        playerManager.clearMoved();
+        broadcastMoves();
         loadingId++;
         log.info("게임 로딩 시작 sessionId={} loadingId={}", sessionId, loadingId);
         sendToParticipants(new ServerMsg.LoadGame(loadingId));
@@ -267,12 +273,19 @@ public final class DispatcherLoop implements Runnable {
             PlayerInfo playerInfo = movedPlayerInfos.get(sessionId);
             ServerMsg.Moved moved =
                     new ServerMsg.Moved(playerInfo.id(), playerInfo.x(), playerInfo.y(), playerInfo.direction());
-            for (Long receiveSessionId : playerManager.sessionIds()) {
+            for (Long receiveSessionId : visibleSessionIds(sessionId)) {
                 if (receiveSessionId != sessionId) {
                     sessionManager.send(receiveSessionId, moved);
                 }
             }
         }
         playerManager.clearMoved();
+    }
+
+    private List<Long> visibleSessionIds(long sessionId) {
+        boolean participant = participantSessionIds.contains(sessionId);
+        return playerManager.sessionIds().stream()
+                .filter(candidate -> participantSessionIds.contains(candidate) == participant)
+                .toList();
     }
 }

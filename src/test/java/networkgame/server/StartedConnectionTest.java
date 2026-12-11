@@ -51,7 +51,7 @@ class StartedConnectionTest {
                 ServerMsg.Welcome welcome = receive(newcomer, input, ServerMsg.Welcome.class);
 
                 // then
-                assertThat(welcome.players()).hasSize(2);
+                assertThat(welcome.players()).hasSize(1);
             }
         }
     }
