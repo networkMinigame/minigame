@@ -14,7 +14,7 @@ class LoadingRoundTest {
     @DisplayName("일부 참가자만 준비하면 전원 준비가 아니다")
     void partialReady() {
         // given
-        LoadingRound round = new LoadingRound(1L, List.of(10L, 20L));
+        LoadingRound round = new LoadingRound(1L, List.of(10L, 20L), 0L);
 
         // when
         boolean allReady = round.markReadyAndCheckAllReady(10L, 1L);
@@ -27,7 +27,7 @@ class LoadingRoundTest {
     @DisplayName("마지막 참가자가 준비하면 전원 준비다")
     void lastReady() {
         // given
-        LoadingRound round = new LoadingRound(1L, List.of(10L, 20L));
+        LoadingRound round = new LoadingRound(1L, List.of(10L, 20L), 0L);
         round.markReadyAndCheckAllReady(10L, 1L);
 
         // when
@@ -41,7 +41,7 @@ class LoadingRoundTest {
     @DisplayName("이미 준비한 참가자가 다시 준비해도 전원 준비로 판정하지 않는다")
     void duplicateReady() {
         // given
-        LoadingRound round = new LoadingRound(1L, List.of(10L));
+        LoadingRound round = new LoadingRound(1L, List.of(10L), 0L);
         round.markReadyAndCheckAllReady(10L, 1L);
 
         // when
@@ -55,7 +55,7 @@ class LoadingRoundTest {
     @DisplayName("다른 회차의 준비 완료는 대기 상태를 바꾸지 않는다")
     void otherRoundReadyIgnored() {
         // given
-        LoadingRound round = new LoadingRound(2L, List.of(10L, 20L));
+        LoadingRound round = new LoadingRound(2L, List.of(10L, 20L), 0L);
         round.markReadyAndCheckAllReady(10L, 1L);
 
         // when
@@ -69,7 +69,7 @@ class LoadingRoundTest {
     @DisplayName("비참가자의 준비 완료는 전원 준비로 판정하지 않는다")
     void nonParticipantReadyIgnored() {
         // given
-        LoadingRound round = new LoadingRound(1L, List.of(10L));
+        LoadingRound round = new LoadingRound(1L, List.of(10L), 0L);
 
         // when
         boolean allReady = round.markReadyAndCheckAllReady(99L, 1L);
@@ -82,7 +82,7 @@ class LoadingRoundTest {
     @DisplayName("명단에 없는 세션은 참가자가 아니다")
     void nonParticipant() {
         // given
-        LoadingRound round = new LoadingRound(1L, List.of(10L));
+        LoadingRound round = new LoadingRound(1L, List.of(10L), 0L);
 
         // when
         boolean participant = round.hasParticipant(99L);
@@ -92,11 +92,37 @@ class LoadingRoundTest {
     }
 
     @Test
+    @DisplayName("로딩 시작 후 9,999ms에는 시간 초과가 아니다")
+    void notTimedOutBeforeTenSeconds() {
+        // given
+        LoadingRound round = new LoadingRound(1L, List.of(10L), 0L);
+
+        // when
+        boolean timedOut = round.hasTimedOut(9_999L);
+
+        // then
+        assertThat(timedOut).isFalse();
+    }
+
+    @Test
+    @DisplayName("로딩 시작 후 10,000ms에는 시간 초과다")
+    void timedOutAtTenSeconds() {
+        // given
+        LoadingRound round = new LoadingRound(1L, List.of(10L), 0L);
+
+        // when
+        boolean timedOut = round.hasTimedOut(10_000L);
+
+        // then
+        assertThat(timedOut).isTrue();
+    }
+
+    @Test
     @DisplayName("생성 후 호출자가 명단을 바꿔도 회차 참가자는 바뀌지 않는다")
     void participantsCopied() {
         // given
         List<Long> sessionIds = new ArrayList<>(List.of(10L));
-        LoadingRound round = new LoadingRound(1L, sessionIds);
+        LoadingRound round = new LoadingRound(1L, sessionIds, 0L);
         sessionIds.add(20L);
 
         // when
@@ -113,7 +139,7 @@ class LoadingRoundTest {
         List<Long> sessionIds = List.of();
 
         // when
-        ThrowingCallable creation = () -> new LoadingRound(1L, sessionIds);
+        ThrowingCallable creation = () -> new LoadingRound(1L, sessionIds, 0L);
 
         // then
         assertThatThrownBy(creation).isInstanceOf(IllegalArgumentException.class);
