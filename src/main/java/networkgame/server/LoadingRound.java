@@ -1,0 +1,64 @@
+package networkgame.server;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+final class LoadingRound {
+    private static final Logger log = LoggerFactory.getLogger(LoadingRound.class);
+
+    private final long loadingId;
+    private final List<Long> participantSessionIds;
+    private final Set<Long> pendingSessionIds;
+
+    LoadingRound(long loadingId, List<Long> participantSessionIds) {
+        if (participantSessionIds.isEmpty()) {
+            throw new IllegalArgumentException("로딩 참가자가 필요합니다.");
+        }
+
+        this.loadingId = loadingId;
+        this.participantSessionIds = List.copyOf(participantSessionIds);
+        this.pendingSessionIds = new HashSet<>(this.participantSessionIds);
+
+        log.info("로딩 회차 생성 loadingId={} participants={}", loadingId, this.participantSessionIds);
+    }
+
+    long getLoadingId() {
+        return loadingId;
+    }
+
+    List<Long> getParticipantSessionIds() {
+        return participantSessionIds;
+    }
+
+    boolean hasParticipant(long sessionId) {
+        return participantSessionIds.contains(sessionId);
+    }
+
+    boolean markReadyAndCheckAllReady(long sessionId, long completedLoadingId) {
+        if (completedLoadingId != loadingId) {
+            log.debug(
+                    "다른 회차의 준비 완료 무시 sessionId={} receivedLoadingId={} currentLoadingId={}",
+                    sessionId,
+                    completedLoadingId,
+                    loadingId);
+            return false;
+        }
+
+        boolean newlyCompleted = pendingSessionIds.remove(sessionId);
+        if (!newlyCompleted) {
+            log.debug("중복 또는 비참가자의 준비 완료 무시 loadingId={} sessionId={}", loadingId, sessionId);
+            return false;
+        }
+
+        log.info(
+                "참가자 준비 완료 loadingId={} sessionId={} remainingCount={}",
+                loadingId,
+                sessionId,
+                pendingSessionIds.size());
+
+        return pendingSessionIds.isEmpty();
+    }
+}
