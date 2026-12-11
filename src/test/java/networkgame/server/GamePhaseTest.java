@@ -241,4 +241,56 @@ class GamePhaseTest {
         // then
         assertThat(accepted).isFalse();
     }
+
+    @Test
+    @DisplayName("LOADING 단계에서 입장 요청을 무시한다")
+    void loadingJoin() {
+        // given
+        ClientMsg message = new ClientMsg.Join("모카", 0);
+
+        // when
+        boolean accepted = GamePhase.LOADING.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isFalse();
+    }
+
+    @Test
+    @DisplayName("LOADING 단계에서 연결 응답 요청을 허용한다")
+    void loadingPong() {
+        // given
+        ClientMsg message = new ClientMsg.Pong(0);
+
+        // when
+        boolean accepted = GamePhase.LOADING.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isTrue();
+    }
+
+    @Test
+    @DisplayName("LOADING 단계에서 이동 요청을 무시한다")
+    void loadingMove() {
+        // given
+        ClientMsg message = new ClientMsg.Move(100, 200, Direction.DOWN);
+
+        // when
+        boolean accepted = GamePhase.LOADING.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isFalse();
+    }
+
+    @Test
+    @DisplayName("LOADING 단계에서 시작 요청을 무시한다")
+    void loadingStart() {
+        // given
+        ClientMsg message = new ClientMsg.StartRequest();
+
+        // when
+        boolean accepted = GamePhase.LOADING.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isFalse();
+    }
 }

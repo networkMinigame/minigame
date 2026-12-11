@@ -38,7 +38,7 @@ final class LoadingRound {
     }
 
     boolean markReadyAndCheckAllReady(long sessionId, long completedLoadingId) {
-        if (completedLoadingId != loadingId) {
+        if (!isCurrentRound(completedLoadingId)) {
             log.debug(
                     "다른 회차의 준비 완료 무시 sessionId={} receivedLoadingId={} currentLoadingId={}",
                     sessionId,
@@ -60,5 +60,9 @@ final class LoadingRound {
                 pendingSessionIds.size());
 
         return pendingSessionIds.isEmpty();
+    }
+
+    private boolean isCurrentRound(long completedLoadingId) {
+        return completedLoadingId == loadingId;
     }
 }
