@@ -24,8 +24,7 @@ public final class MessageCodec {
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
 
-    private MessageCodec() {
-    }
+    private MessageCodec() {}
 
     public static String encode(ClientMsg message) {
         return MAPPER.writeValueAsString(message);
@@ -58,12 +57,8 @@ public final class MessageCodec {
     public static <T> T decode(String line, Class<T> type) {
         T message = MAPPER.readValue(line, type);
 
-        if(message == null) {
-            throw MismatchedInputException.from(
-                    null,
-                    type,
-                    "메시지 자리에 null이 왔습니다."
-            );
+        if (message == null) {
+            throw MismatchedInputException.from(null, type, "메시지 자리에 null이 왔습니다.");
         }
 
         return message;

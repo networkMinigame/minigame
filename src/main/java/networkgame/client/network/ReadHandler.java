@@ -1,19 +1,17 @@
 package networkgame.client.network;
 
-import networkgame.protocol.ServerMsg;
-import networkgame.protocol.ClientMsg;
-import networkgame.util.Utf8LineReader;
-import tools.jackson.core.JacksonException;
+import static networkgame.protocol.MessageCodec.decodeServer;
 
 import java.io.IOException;
 import java.net.Socket;
 import java.util.function.Consumer;
-
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.ServerMsg;
 import networkgame.util.MessageLog;
+import networkgame.util.Utf8LineReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import static networkgame.protocol.MessageCodec.decodeServer;
+import tools.jackson.core.JacksonException;
 
 class ReadHandler implements Runnable {
     private static final Logger log = LoggerFactory.getLogger(ReadHandler.class);

@@ -3,11 +3,9 @@ package networkgame.client.lobby.view.assets;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
-
+import networkgame.protocol.Direction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import networkgame.protocol.Direction;
 
 class LobbyAssetLoaderTest {
     @Test

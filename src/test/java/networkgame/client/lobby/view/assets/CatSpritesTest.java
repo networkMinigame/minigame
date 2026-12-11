@@ -6,11 +6,9 @@ import java.awt.image.BufferedImage;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-
+import networkgame.protocol.Direction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import networkgame.protocol.Direction;
 
 class CatSpritesTest {
     @Test

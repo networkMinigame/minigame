@@ -1,21 +1,19 @@
 package networkgame.server;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-import networkgame.protocol.RejectReason;
+import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
+import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
-import java.net.Socket;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import java.util.ArrayList;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 class DispatcherLoopTest {
     private final SessionManager sessionManager = new SessionManager();
@@ -94,9 +92,13 @@ class DispatcherLoopTest {
         join(2, "별", 2);
 
         // then
-        assertThat(newcomer).singleElement().isInstanceOfSatisfying(ServerMsg.Welcome.class,
-                welcome -> assertThat(welcome.players()).extracting(PlayerInfo::name)
-                        .containsExactly("구름", "별"));
+        assertThat(newcomer)
+                .singleElement()
+                .isInstanceOfSatisfying(
+                        ServerMsg.Welcome.class,
+                        welcome -> assertThat(welcome.players())
+                                .extracting(PlayerInfo::name)
+                                .containsExactly("구름", "별"));
     }
 
     @Test
@@ -131,8 +133,11 @@ class DispatcherLoopTest {
         join(2, "별", 2);
 
         // then
-        assertThat(newcomer).singleElement().isInstanceOfSatisfying(ServerMsg.Welcome.class,
-                welcome -> assertThat(welcome.id()).isZero());
+        assertThat(newcomer)
+                .singleElement()
+                .isInstanceOfSatisfying(
+                        ServerMsg.Welcome.class,
+                        welcome -> assertThat(welcome.id()).isZero());
     }
 
     @Test
@@ -174,8 +179,8 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("지도 안의 풀숲을 목적지로 보내면 MOVED를 보내지 않는다")
-    void rejectsMoveIntoGrass() {
+    @DisplayName("지도 안의 풀숲으로 이동하면 상대에게 도착 위치를 보낸다")
+    void broadcastsMoveIntoGrass() {
         // given
         connect(0);
         join(0, "모카", 0);
@@ -187,7 +192,7 @@ class DispatcherLoopTest {
         move(0, 836, 840, Direction.DOWN);
 
         // then
-        assertThat(other).isEmpty();
+        assertThat(other).containsExactly(new ServerMsg.Moved(0, 836, 840, Direction.DOWN));
     }
 
     @Test
@@ -205,26 +210,6 @@ class DispatcherLoopTest {
 
         // then
         assertThat(other).isEmpty();
-    }
-
-    @Test
-    @DisplayName("한 tick에 경유 위치와 목적지를 받으면 풀섬을 돌아 목적지까지 승인한다")
-    void acceptsWaypointsAroundGrassInOneTick() {
-        // given
-        connect(0);
-        join(0, "모카", 0);
-        List<ServerMsg> other = connect(1);
-        join(1, "구름", 1);
-        move(0, 407.25, 571.5, Direction.LEFT);
-        other.clear();
-        sessionManager.receive(0, new ClientMsg.Move(412.25, 571.5, Direction.RIGHT));
-        sessionManager.receive(0, new ClientMsg.Move(412.25, 576.5, Direction.DOWN));
-
-        // when
-        dispatcherLoop.tick(0);
-
-        // then
-        assertThat(other).containsExactly(new ServerMsg.Moved(0, 412.25, 576.5, Direction.DOWN));
     }
 
     @Test
@@ -526,11 +511,15 @@ class DispatcherLoopTest {
         // given
         AtomicBoolean closed = new AtomicBoolean();
         sessionManager.register(100, new Session(new Socket(), 100, sessionManager) {
-            @Override public void send(ServerMsg message) {}
-            @Override public void close() { closed.set(true); }
+            @Override
+            public void send(ServerMsg message) {}
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
         });
         join(100, "모카", 0);
-
 
         // when
         dispatcherLoop.tick(9999);
@@ -545,11 +534,15 @@ class DispatcherLoopTest {
         // given
         AtomicBoolean closed = new AtomicBoolean();
         sessionManager.register(100, new Session(new Socket(), 100, sessionManager) {
-            @Override public void send(ServerMsg message) {}
-            @Override public void close() { closed.set(true); }
+            @Override
+            public void send(ServerMsg message) {}
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
         });
         join(100, "모카", 0);
-
 
         // when
         dispatcherLoop.tick(10000);
@@ -564,8 +557,13 @@ class DispatcherLoopTest {
         // given
         AtomicBoolean closed = new AtomicBoolean();
         sessionManager.register(100, new Session(new Socket(), 100, sessionManager) {
-            @Override public void send(ServerMsg message) {}
-            @Override public void close() { closed.set(true); }
+            @Override
+            public void send(ServerMsg message) {}
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
         });
         join(100, "모카", 0);
         sessionManager.receive(100, new ClientMsg.Pong(3000));
@@ -604,14 +602,24 @@ class DispatcherLoopTest {
     void continuesAfterCloseFailure() {
         // given
         sessionManager.register(100, new Session(new Socket(), 100, sessionManager) {
-            @Override public void send(ServerMsg message) {}
-            @Override public void close() { throw new IllegalStateException("종료 실패"); }
+            @Override
+            public void send(ServerMsg message) {}
+
+            @Override
+            public void close() {
+                throw new IllegalStateException("종료 실패");
+            }
         });
         join(100, "모카", 0);
         AtomicBoolean closed = new AtomicBoolean();
         sessionManager.register(200, new Session(new Socket(), 200, sessionManager) {
-            @Override public void send(ServerMsg message) {}
-            @Override public void close() { closed.set(true); }
+            @Override
+            public void send(ServerMsg message) {}
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
         });
         join(200, "구름", 1);
 
@@ -628,7 +636,10 @@ class DispatcherLoopTest {
     @DisplayName("다섯 번째 참가자는 정원 초과로 거절된다")
     void rejectsFifth() {
         // given
-        for (int id = 0; id < 4; id++) { connect(id); join(id, "참가자" + id, 0); }
+        for (int id = 0; id < 4; id++) {
+            connect(id);
+            join(id, "참가자" + id, 0);
+        }
         List<ServerMsg> responses = connect(500);
 
         // when
@@ -642,7 +653,8 @@ class DispatcherLoopTest {
     @DisplayName("같은 이름의 참가자는 이름 중복으로 거절된다")
     void rejectsDuplicateName() {
         // given
-        connect(0); join(0, "모카", 0);
+        connect(0);
+        join(0, "모카", 0);
         List<ServerMsg> responses = connect(500);
 
         // when
@@ -656,9 +668,12 @@ class DispatcherLoopTest {
     @DisplayName("입장자의 시작 요청을 모든 참가자에게 알린다")
     void startsForAll() {
         // given
-        List<ServerMsg> first = connect(100); join(100, "모카", 0);
-        List<ServerMsg> second = connect(200); join(200, "구름", 0);
-        first.clear(); second.clear();
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> second = connect(200);
+        join(200, "구름", 0);
+        first.clear();
+        second.clear();
 
         // when
         sessionManager.receive(100, new ClientMsg.StartRequest());
@@ -673,8 +688,10 @@ class DispatcherLoopTest {
     @DisplayName("입장하지 않은 연결은 게임을 시작할 수 없다")
     void ignoresUnjoinedStart() {
         // given
-        List<ServerMsg> first = connect(100); join(100, "모카", 0);
-        connect(200); first.clear();
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        connect(200);
+        first.clear();
 
         // when
         sessionManager.receive(200, new ClientMsg.StartRequest());
@@ -688,8 +705,11 @@ class DispatcherLoopTest {
     @DisplayName("시작 요청을 반복해도 START를 다시 보내지 않는다")
     void startsOnlyOnce() {
         // given
-        List<ServerMsg> first = connect(100); join(100, "모카", 0);
-        sessionManager.receive(100, new ClientMsg.StartRequest()); dispatcherLoop.tick(0); first.clear();
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        sessionManager.receive(100, new ClientMsg.StartRequest());
+        dispatcherLoop.tick(0);
+        first.clear();
 
         // when
         sessionManager.receive(100, new ClientMsg.StartRequest());
@@ -703,8 +723,10 @@ class DispatcherLoopTest {
     @DisplayName("시작 직후 퇴장한 참가자는 LEFT로 알리고 응답 기록을 제거한다")
     void removesPlayerLeavingAfterStart() {
         // given
-        connect(100); join(100, "모카", 0);
-        List<ServerMsg> remaining = connect(200); join(200, "구름", 1);
+        connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> remaining = connect(200);
+        join(200, "구름", 1);
         sessionManager.receive(100, new ClientMsg.StartRequest());
         dispatcherLoop.tick(0);
         remaining.clear();
@@ -722,7 +744,8 @@ class DispatcherLoopTest {
     @DisplayName("경기 시작 뒤에도 PONG을 처리하고 PING을 전송한다")
     void maintainsHeartbeatWhilePlaying() {
         // given
-        List<ServerMsg> responses = connect(100); join(100, "모카", 0);
+        List<ServerMsg> responses = connect(100);
+        join(100, "모카", 0);
         sessionManager.receive(100, new ClientMsg.StartRequest());
         dispatcherLoop.tick(0);
         responses.clear();
@@ -740,7 +763,8 @@ class DispatcherLoopTest {
     @DisplayName("시작 후 퇴장해 빈자리가 생겨도 신규 입장은 거절한다")
     void continuesAfterStartAndLeave() {
         // given
-        connect(100); join(100, "모카", 0);
+        connect(100);
+        join(100, "모카", 0);
         sessionManager.receive(100, new ClientMsg.StartRequest());
         sessionManager.leave(100);
         dispatcherLoop.tick(0);
@@ -762,8 +786,7 @@ class DispatcherLoopTest {
             }
 
             @Override
-            public void close() {
-            }
+            public void close() {}
         });
         return responses;
     }

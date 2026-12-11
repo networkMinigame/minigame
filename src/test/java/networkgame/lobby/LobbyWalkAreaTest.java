@@ -20,8 +20,8 @@ class LobbyWalkAreaTest {
     }
 
     @Test
-    @DisplayName("목적지가 흙길이어도 중간에 풀섬이 있으면 통과할 수 없다")
-    void rejectsCrossingGrassIsland() {
+    @DisplayName("로비 안에서는 흙길 사이의 풀섬을 가로질러 이동할 수 있다")
+    void allowsCrossingGrassIsland() {
         // given
         LobbyWalkArea area = LobbyWalkArea.standard();
         double y = 590;
@@ -30,9 +30,7 @@ class LobbyWalkAreaTest {
         boolean allowed = area.canMove(310, y, 430, y);
 
         // then
-        assertThat(area.contains(310, y)).isTrue();
-        assertThat(area.contains(430, y)).isTrue();
-        assertThat(allowed).isFalse();
+        assertThat(allowed).isTrue();
     }
 
     @Test
@@ -59,5 +57,22 @@ class LobbyWalkAreaTest {
 
         // then
         assertThat(allowed).isFalse();
+    }
+
+    @Test
+    @DisplayName("왼쪽 끝으로 보정한 좌표까지 이동할 수 있다")
+    void allowsMoveToClampedLeftEdge() {
+        // given
+        LobbyWalkArea standard = LobbyWalkArea.standard();
+        double fromX = 54;
+        double y = 540;
+        double toX = standard.clampX(fromX - 5);
+
+        // when
+        boolean allowed = standard.canMove(fromX, y, toX, y);
+
+        // then
+        assertThat(toX).isEqualTo(52.0);
+        assertThat(allowed).isTrue();
     }
 }

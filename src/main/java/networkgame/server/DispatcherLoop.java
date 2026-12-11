@@ -1,19 +1,15 @@
 package networkgame.server;
 
-import networkgame.protocol.RejectReason;
-
-import networkgame.protocol.ClientMsg;
-import networkgame.protocol.PlayerInfo;
-import networkgame.protocol.ServerMsg;
-
-import networkgame.server.SessionManager.Event;
-
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.Map;
-
+import java.util.Set;
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.PlayerInfo;
+import networkgame.protocol.RejectReason;
+import networkgame.protocol.ServerMsg;
+import networkgame.server.SessionManager.Event;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -111,7 +107,8 @@ public final class DispatcherLoop implements Runnable {
         Event event;
         while ((event = sessionManager.pollEvent()) != null) {
             switch (event) {
-                case Event.Received(long sessionId, ClientMsg message) -> processClientMessage(sessionId, message, nowMillis);
+                case Event.Received(long sessionId, ClientMsg message) ->
+                    processClientMessage(sessionId, message, nowMillis);
                 case Event.Leave(long sessionId) -> leave(sessionId);
             }
         }
@@ -137,7 +134,6 @@ public final class DispatcherLoop implements Runnable {
             sessionManager.send(recipient, left);
         }
     }
-
 
     private void processClientMessage(long sessionId, ClientMsg message, long nowMillis) {
         if (rejectedSessions.contains(sessionId) || !sessionManager.contains(sessionId)) {
@@ -173,12 +169,7 @@ public final class DispatcherLoop implements Runnable {
     private void dispatchClientMessage(long sessionId, ClientMsg message, long nowMillis) {
         switch (message) {
             case ClientMsg.Join join -> join(sessionId, join, nowMillis);
-            case ClientMsg.Move move -> playerManager.move(
-                    sessionId,
-                    move.x(),
-                    move.y(),
-                    move.direction()
-            );
+            case ClientMsg.Move move -> playerManager.move(sessionId, move.x(), move.y(), move.direction());
             case ClientMsg.StartRequest ignored -> startGame(sessionId);
             case ClientMsg.Ready ignored -> {}
             case ClientMsg.Chat ignored -> {}
@@ -249,12 +240,8 @@ public final class DispatcherLoop implements Runnable {
 
         for (long sessionId : movedPlayerInfos.keySet()) {
             PlayerInfo playerInfo = movedPlayerInfos.get(sessionId);
-            ServerMsg.Moved moved = new ServerMsg.Moved(
-                    playerInfo.id(),
-                    playerInfo.x(),
-                    playerInfo.y(),
-                    playerInfo.direction()
-            );
+            ServerMsg.Moved moved =
+                    new ServerMsg.Moved(playerInfo.id(), playerInfo.x(), playerInfo.y(), playerInfo.direction());
             for (Long receiveSessionId : playerManager.sessionIds()) {
                 if (receiveSessionId != sessionId) {
                     sessionManager.send(receiveSessionId, moved);
@@ -263,6 +250,4 @@ public final class DispatcherLoop implements Runnable {
         }
         playerManager.clearMoved();
     }
-
-
 }

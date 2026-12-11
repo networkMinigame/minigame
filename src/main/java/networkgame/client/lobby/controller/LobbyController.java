@@ -1,28 +1,26 @@
 package networkgame.client.lobby.controller;
 
-import java.awt.Dimension;
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import javax.swing.*;
-
-import networkgame.client.network.Client;
+import networkgame.client.input.ArrowKeys;
 import networkgame.client.lobby.model.LobbyMovement;
 import networkgame.client.lobby.model.LobbyState;
 import networkgame.client.lobby.model.Player;
 import networkgame.client.lobby.view.LobbyView;
 import networkgame.client.lobby.view.assets.LobbyAssets;
-import networkgame.client.input.ArrowKeys;
+import networkgame.client.network.Client;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -66,7 +64,7 @@ public final class LobbyController {
         this.client = client;
         this.movement = new LobbyMovement(walkArea);
         this.join = new ClientMsg.Join(name, character);
-        this.moveSender = new MoveSender(client::send, walkArea);
+        this.moveSender = new MoveSender(client::send);
     }
 
     /**
@@ -138,9 +136,7 @@ public final class LobbyController {
         if (player == null) {
             return;
         }
-        Player next = movement.next(player, pressed);
-        moveSender.sendWaypointIfNeeded(player, next);
-        state.save(next);
+        state.save(movement.moveOneFrame(player, pressed));
     }
 
     private void sendLocalMove() {
@@ -165,7 +161,8 @@ public final class LobbyController {
             }
             case ServerMsg.Joined(PlayerInfo playerInfo) -> state.save(Player.from(playerInfo));
             case ServerMsg.Left(int id) -> state.removeByPlayerId(id);
-            case ServerMsg.Moved(int id, double x, double y, Direction direction) -> state.moveRemote(id, x, y, direction, nowMillis());
+            case ServerMsg.Moved(int id, double x, double y, Direction direction) ->
+                state.moveRemote(id, x, y, direction, nowMillis());
             case ServerMsg.Reject(RejectReason reason) -> closeOnReject(reason);
             case ServerMsg.Ping ignored -> {} // Reader에서 PONG 응답을 처리한다.
             // 아래 메시지는 아직 로비에서 처리하지 않는다.
@@ -210,9 +207,15 @@ public final class LobbyController {
     /** EDT에서 확인 또는 재연결을 선택한다. 실패 상세 내용은 로그에만 남긴다. */
     private void showReconnectOptions(String message) {
         Object[] options = {"확인", "재연결 시도"};
-        int selected = JOptionPane.showOptionDialog(window, message, "서버 연결",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
-                null, options, options[0]);
+        int selected = JOptionPane.showOptionDialog(
+                window,
+                message,
+                "서버 연결",
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.WARNING_MESSAGE,
+                null,
+                options,
+                options[0]);
         if (selected == 1 && window.isDisplayable()) {
             reconnect();
         } else {

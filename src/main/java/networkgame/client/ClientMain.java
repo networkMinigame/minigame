@@ -6,7 +6,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
-
 import networkgame.client.lobby.controller.LobbyController;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
@@ -69,12 +68,6 @@ public class ClientMain {
     // 대화상자도 Swing 화면이라 EDT에서 띄운다.
     private static void showError(String title, String message) {
         SwingUtilities.invokeLater(
-                () -> JOptionPane.showMessageDialog(
-                        null,
-                        message,
-                        title,
-                        JOptionPane.ERROR_MESSAGE
-                )
-        );
+                () -> JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE));
     }
 }

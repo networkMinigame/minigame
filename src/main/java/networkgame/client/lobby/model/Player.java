@@ -13,12 +13,8 @@ import networkgame.protocol.PlayerInfo;
  * @param direction 바라보는 방향. 멈춘 뒤에도 마지막 방향을 유지한다
  * @param walking   {@code true}면 걷기 프레임을 돌려 그린다. 프로토콜에는 없는 값이라 클라이언트가 정한다
  */
-public record Player(int playerId,
-              String name,
-              int character,
-              double x, double y,
-              Direction direction,
-              boolean walking) {
+public record Player(
+        int playerId, String name, int character, double x, double y, Direction direction, boolean walking) {
 
     /** 화면에 그리는 고양이의 한 변 길이(지도 px). */
     public static final int CAT_SIZE = 104;
@@ -53,7 +49,6 @@ public record Player(int playerId,
                 playerInfo.x(),
                 playerInfo.y(),
                 playerInfo.direction(),
-                false
-        );
+                false);
     }
 }

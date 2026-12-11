@@ -1,13 +1,7 @@
 package networkgame.server;
 
-import networkgame.protocol.ClientMsg;
-import networkgame.protocol.MessageCodec;
-import networkgame.protocol.ServerMsg;
-import networkgame.protocol.RejectReason;
-import networkgame.util.Utf8LineReader;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.net.Socket;
@@ -17,9 +11,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
-import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.assertj.core.api.Assertions.assertThat;
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.MessageCodec;
+import networkgame.protocol.RejectReason;
+import networkgame.protocol.ServerMsg;
+import networkgame.util.Utf8LineReader;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 @Timeout(15)
 class StartedConnectionTest {
@@ -65,8 +64,8 @@ class StartedConnectionTest {
         socket.getOutputStream().flush();
     }
 
-    private static <T extends ServerMsg> T receive(
-            Socket socket, Utf8LineReader input, Class<T> expected) throws IOException {
+    private static <T extends ServerMsg> T receive(Socket socket, Utf8LineReader input, Class<T> expected)
+            throws IOException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
         while (System.nanoTime() < deadline) {
             String line = input.readLine();
@@ -97,13 +96,17 @@ class StartedConnectionTest {
         private int firstPlayerId;
 
         private StartedServer() throws Exception {
-            running = executor.submit(() -> { server.start(); return null; });
+            running = executor.submit(() -> {
+                server.start();
+                return null;
+            });
             try {
                 port = server.awaitListening();
                 first = connect();
                 Utf8LineReader firstInput = new Utf8LineReader(first.getInputStream());
                 send(first, new ClientMsg.Join("모카", 0));
-                firstPlayerId = receive(first, firstInput, ServerMsg.Welcome.class).id();
+                firstPlayerId =
+                        receive(first, firstInput, ServerMsg.Welcome.class).id();
                 second = connect();
                 secondInput = new Utf8LineReader(second.getInputStream());
                 send(second, new ClientMsg.Join("구름", 1));

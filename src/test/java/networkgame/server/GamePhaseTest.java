@@ -1,10 +1,11 @@
 package networkgame.server;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.assertThat;
 
 class GamePhaseTest {
     @Test

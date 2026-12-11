@@ -1,12 +1,10 @@
 package networkgame.server;
 
+import java.util.*;
 import networkgame.lobby.LobbyWalkArea;
-import networkgame.protocol.RejectReason;
-
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
-
-import java.util.*;
+import networkgame.protocol.RejectReason;
 
 /** 입장자 목록을 관리한다. DispatcherLoop 스레드에서만 사용한다. */
 final class PlayerManager {
@@ -14,6 +12,7 @@ final class PlayerManager {
 
     /** 입장 시 배정할 고양이 번호 순서. 0~3은 각각 player1~player4 그림에 대응한다. */
     private static final int[] CHARACTER_ORDER = {0, 1, 2, 3};
+
     private static final int SPAWN_X = 836;
     private static final int SPAWN_Y = 470;
     private static final int SPAWN_SPACING = 120;
@@ -38,14 +37,13 @@ final class PlayerManager {
 
         int id = availableId();
         int character = availableCharacter();
-        PlayerInfo player = new PlayerInfo(id, name, character,
-                SPAWN_X + id * SPAWN_SPACING, SPAWN_Y, Direction.DOWN);
+        PlayerInfo player = new PlayerInfo(id, name, character, SPAWN_X + id * SPAWN_SPACING, SPAWN_Y, Direction.DOWN);
         players.put(sessionId, player);
         return player;
     }
 
     /**
-     * 마지막으로 승인한 위치부터 요청한 좌표까지 흙길 위에 있을 때만 이동을 반영한다.
+     * 마지막 승인 위치와 요청한 위치가 모두 로비 이동 범위 안에 있으면 이동을 반영한다.
      * 위치나 방향이 바뀌면 MOVED를 보낼 대상으로 표시한다.
      */
     void move(long sessionId, double x, double y, Direction direction) {
@@ -57,14 +55,8 @@ final class PlayerManager {
             return;
         }
 
-        PlayerInfo movePlayerInfo = new PlayerInfo(
-                playerInfo.id(),
-                playerInfo.name(),
-                playerInfo.character(),
-                x,
-                y,
-                direction
-        );
+        PlayerInfo movePlayerInfo =
+                new PlayerInfo(playerInfo.id(), playerInfo.name(), playerInfo.character(), x, y, direction);
         if (movePlayerInfo.equals(playerInfo)) {
             return;
         }
@@ -148,7 +140,6 @@ final class PlayerManager {
 
     /**
      * {@link #clearMoved()}뒤로 위치가 바뀐 플레이어를 세션 식별자와 함께 바뀐 순서대로 돌려준다.
-     * @return
      */
     Map<Long, PlayerInfo> movedPlayerInfos() {
         Map<Long, PlayerInfo> movedPlayerInfos = new LinkedHashMap<>();

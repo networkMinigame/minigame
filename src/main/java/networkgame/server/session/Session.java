@@ -1,15 +1,13 @@
 package networkgame.server.session;
 
-import networkgame.protocol.ClientMsg;
-import networkgame.protocol.ServerMsg;
-import networkgame.server.SessionManager;
-
 import java.io.IOException;
 import java.net.Socket;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
-
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.ServerMsg;
+import networkgame.server.SessionManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,7 +36,6 @@ public class Session {
         this.sessionManager = sessionManager;
         this.readThread = new Thread(new ReadHandler(this, socket), "readHandler-" + socket.getPort());
         this.writeThread = new Thread(new WriteHandler(this, socket, sendQueue), "writeHandler-" + socket.getPort());
-
     }
 
     /** 관리자에 자신을 등록한 뒤 Reader와 Writer를 한 번 시작한다. */
@@ -57,6 +54,10 @@ public class Session {
     /** 이 연결의 Reader가 읽은 메시지를 SessionManager의 공용 수신 큐에 전달한다. */
     void receive(ClientMsg message) {
         sessionManager.receive(sessionId, message);
+    }
+
+    long getSessionId() {
+        return sessionId;
     }
 
     /** Reader의 마지막 수신 메시지 뒤에 퇴장 이벤트를 등록한다. */
