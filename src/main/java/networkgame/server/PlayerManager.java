@@ -96,10 +96,6 @@ final class PlayerManager {
         return List.copyOf(players.values());
     }
 
-    List<PlayerInfo> players(List<Long> sessionIds) {
-        return sessionIds.stream().map(players::get).toList();
-    }
-
     /** 입장한 플레이어의 세션 식별자를 등록 순서대로 모아 반환한다. */
     List<Long> sessionIds() {
         return List.copyOf(players.keySet());

@@ -41,7 +41,7 @@ sequenceDiagram
     end
 ```
 
-- **입장**: 접속 직후 `JOIN`. DispatcherLoop가 id를 주고 세션 목록에 넣은 뒤, 본인에게 `WELCOME`(내 id, 같은 화면의 접속자), 같은 화면의 다른 접속자에게 `JOINED`. 경기 참가자와 로비 대기자는 명단·이동·퇴장 알림을 각 그룹 안에서만 받는다.
+- **입장**: 로비에서 `JOIN`을 받으면 DispatcherLoop가 id를 배정하고 본인에게 `WELCOME`(내 id, 현재 접속자), 다른 입장자에게 `JOINED`를 보낸다. 로딩 시작 이후 신규 입장은 `GAME_STARTED`로 거절하고 연결을 닫는다.
 - **거절**: 4명이 찼거나 닉네임이 겹치면 `REJECT` 후 연결 종료
 - **채팅**: 보낸 사람(`from`)은 Reader 스레드가 붙임. 내가 친 것도 바로 출력하지 않고 **서버가 돌려준 `CHAT`을 출력**. 그래야 모두 같은 순서로 봄
 - **핑**: PING의 시각 값은 서버 단조 증가 시계의 밀리초 값이며 달력 시각이 아니다. 클라이언트는 이 값을 해석하지 않고 그대로 돌려준다. DispatcherLoop가 3초마다 `PING t`(서버 시각). 돌아온 `PONG t`로 왕복 시간을 계산하고 마지막 PONG 시각을 기록
@@ -125,7 +125,7 @@ sequenceDiagram
 ## MVP 게임 시작 (#38)
 
 입장자 한 명이 게임 시작 버튼을 누르면 서버가 그 시점의 참가자를 확정하고
-같은 loadingId의 LOAD_GAME을 보낸다. 이후 입장자는 로비에서 다음 경기를 기다린다.
+같은 loadingId의 LOAD_GAME을 보낸다. 이때부터 신규 입장을 거절하여 참가 명단을 유지한다.
 클라이언트의 화면 준비 순서는 [GUI 전환 흐름](../v2/sequence.md#경기-화면-준비)을 따른다.
 서버는 현재 회차 참가자 전원의 LOAD_COMPLETE를 받은 뒤 해당 참가자에게 START를 한 번 보낸다.
 참가자 식별은 수신 세션으로 처리한다. 잘못된 회차와 중복 완료는 시작을 발생시키지 않는다.
@@ -143,9 +143,9 @@ GameProgress는 단계 전이만 관리하고 DispatcherLoop는 입장자 확인
 
 | 요청 | LOBBY | LOADING | PLAYING | RESULT |
 |---|---|---|---|---|
-| JOIN | 처리 | 로비 입장 | 로비 입장 | GAME_STARTED로 거절 |
+| JOIN | 처리 | GAME_STARTED로 거절 | GAME_STARTED로 거절 | GAME_STARTED로 거절 |
 | PONG | 처리 | 처리 | 처리 | 처리 |
-| MOVE | 처리 | 참가자는 무시, 로비 대기자는 처리 | 기존 이동 유지 | 무시 |
+| MOVE | 처리 | 무시 | 기존 이동 유지 | 무시 |
 | LOAD_COMPLETE | 무시 | 현재 회차 참가자 확인 | 무시 | 무시 |
 | START_REQUEST | 입장자 최초 요청만 승인 | 무시 | 무시 | 무시 |
 | READY, CHAT | 미구현으로 무시 | 무시 | 무시 | 무시 |

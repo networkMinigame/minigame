@@ -13,6 +13,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.MessageCodec;
+import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
 import networkgame.util.Utf8LineReader;
 import org.junit.jupiter.api.DisplayName;
@@ -36,7 +37,7 @@ class StartedConnectionTest {
     }
 
     @Test
-    @DisplayName("START 직후 연결이 끊겨도 새 참가자는 로비에 입장한다")
+    @DisplayName("START 직후 연결이 끊겨도 신규 입장을 거절하고 연결을 닫는다")
     void acceptsJoinAfterDisconnect() throws Exception {
         // given
         try (StartedServer game = new StartedServer()) {
@@ -48,10 +49,12 @@ class StartedConnectionTest {
 
                 // when
                 send(newcomer, new ClientMsg.Join("별", 2));
-                ServerMsg.Welcome welcome = receive(newcomer, input, ServerMsg.Welcome.class);
+                ServerMsg.Reject reject = receive(newcomer, input, ServerMsg.Reject.class);
+                String nextLine = input.readLine();
 
                 // then
-                assertThat(welcome.players()).hasSize(1);
+                assertThat(reject.reason()).isEqualTo(RejectReason.GAME_STARTED);
+                assertThat(nextLine).isNull();
             }
         }
     }

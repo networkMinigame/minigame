@@ -132,7 +132,7 @@ public final class DispatcherLoop implements Runnable {
 
         log.info("로비 퇴장 sessionId={} playerId={}", sessionId, departed.id());
         ServerMsg.Left left = new ServerMsg.Left(departed.id());
-        for (long recipient : visibleSessionIds(sessionId)) {
+        for (long recipient : playerManager.sessionIds()) {
             sessionManager.send(recipient, left);
         }
     }
@@ -141,7 +141,7 @@ public final class DispatcherLoop implements Runnable {
         if (rejectedSessions.contains(sessionId) || !sessionManager.contains(sessionId)) {
             return;
         }
-        if (canProcess(sessionId, message)) {
+        if (canProcess(message)) {
             dispatchClientMessage(sessionId, message, nowMillis);
             return;
         }
@@ -156,12 +156,7 @@ public final class DispatcherLoop implements Runnable {
         sessionManager.reject(sessionId, RejectReason.GAME_STARTED);
     }
 
-    private boolean canProcess(long sessionId, ClientMsg message) {
-        if (message instanceof ClientMsg.Move
-                && gameProgress.getPhase() == GamePhase.LOADING
-                && !participantSessionIds.contains(sessionId)) {
-            return true;
-        }
+    private boolean canProcess(ClientMsg message) {
         return gameProgress.acceptsClientMessage(message);
     }
 
@@ -239,10 +234,9 @@ public final class DispatcherLoop implements Runnable {
 
         log.info("로비 입장 sessionId={} playerId={}", sessionId, player.id());
         lastResponseMillisBySession.put(sessionId, nowMillis);
-        List<Long> visibleSessions = visibleSessionIds(sessionId);
-        sessionManager.send(sessionId, new ServerMsg.Welcome(player.id(), playerManager.players(visibleSessions)));
+        sessionManager.send(sessionId, new ServerMsg.Welcome(player.id(), playerManager.players()));
         var joined = new ServerMsg.Joined(player);
-        for (long recipient : visibleSessions) {
+        for (long recipient : playerManager.sessionIds()) {
             if (recipient != sessionId) {
                 sessionManager.send(recipient, joined);
             }
@@ -273,19 +267,12 @@ public final class DispatcherLoop implements Runnable {
             PlayerInfo playerInfo = movedPlayerInfos.get(sessionId);
             ServerMsg.Moved moved =
                     new ServerMsg.Moved(playerInfo.id(), playerInfo.x(), playerInfo.y(), playerInfo.direction());
-            for (Long receiveSessionId : visibleSessionIds(sessionId)) {
+            for (Long receiveSessionId : playerManager.sessionIds()) {
                 if (receiveSessionId != sessionId) {
                     sessionManager.send(receiveSessionId, moved);
                 }
             }
         }
         playerManager.clearMoved();
-    }
-
-    private List<Long> visibleSessionIds(long sessionId) {
-        boolean participant = participantSessionIds.contains(sessionId);
-        return playerManager.sessionIds().stream()
-                .filter(candidate -> participantSessionIds.contains(candidate) == participant)
-                .toList();
     }
 }

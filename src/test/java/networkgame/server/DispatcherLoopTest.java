@@ -16,29 +16,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class DispatcherLoopTest {
-    @Test
-    @DisplayName("경기 참가자가 로딩하는 동안 로비 대기자의 이동은 같은 로비에만 전달한다")
-    void allowsWaitingPlayersToMoveDuringLoading() {
-        // given
-        List<ServerMsg> participant = connect(0);
-        join(0, "모카", 0);
-        sessionManager.receive(0, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
-        connect(1);
-        join(1, "구름", 1);
-        List<ServerMsg> waiting = connect(2);
-        join(2, "별", 2);
-        participant.clear();
-        waiting.clear();
-
-        // when
-        move(0, 829, 463, Direction.LEFT);
-        move(1, 956, 470, Direction.RIGHT);
-
-        // then
-        assertThat(participant).isEmpty();
-        assertThat(waiting).containsExactly(new ServerMsg.Moved(1, 956, 470, Direction.RIGHT));
-    }
+    private final SessionManager sessionManager = new SessionManager();
+    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager);
 
     @Test
     @DisplayName("같은 tick에 승인한 이동은 로딩 요청보다 먼저 전달한다")
@@ -58,77 +37,6 @@ class DispatcherLoopTest {
         // then
         assertThat(other).containsExactly(new ServerMsg.Moved(0, 829, 463, Direction.LEFT), new ServerMsg.LoadGame(1L));
     }
-
-    @Test
-    @DisplayName("로딩 중 입장자의 명단과 알림에는 로비 대기자만 포함한다")
-    void separatesWaitingPlayersDuringLoading() {
-        // given
-        List<ServerMsg> participant = connect(0);
-        join(0, "모카", 0);
-        sessionManager.receive(0, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
-        participant.clear();
-        List<ServerMsg> waiting = connect(1);
-        join(1, "구름", 1);
-        List<ServerMsg> newcomer = connect(2);
-
-        // when
-        join(2, "별", 2);
-
-        // then
-        assertThat(participant).isEmpty();
-        assertThat(waiting.getFirst())
-                .isInstanceOfSatisfying(
-                        ServerMsg.Welcome.class,
-                        welcome -> assertThat(welcome.players())
-                                .extracting(PlayerInfo::id)
-                                .containsExactly(1));
-        assertThat(waiting.getLast()).isInstanceOf(ServerMsg.Joined.class);
-        assertThat(newcomer)
-                .singleElement()
-                .isInstanceOfSatisfying(
-                        ServerMsg.Welcome.class,
-                        welcome -> assertThat(welcome.players())
-                                .extracting(PlayerInfo::id)
-                                .containsExactly(1, 2));
-    }
-
-    @Test
-    @DisplayName("경기 참가자와 로비 대기자는 서로의 이동과 퇴장을 받지 않는다")
-    void isolatesMovementAndDepartureBetweenGroups() {
-        // given
-        List<ServerMsg> first = connect(0);
-        join(0, "모카", 0);
-        List<ServerMsg> second = connect(1);
-        join(1, "구름", 1);
-        sessionManager.receive(0, new ClientMsg.StartRequest());
-        sessionManager.receive(0, new ClientMsg.LoadComplete(1L));
-        sessionManager.receive(1, new ClientMsg.LoadComplete(1L));
-        dispatcherLoop.tick(0);
-        List<ServerMsg> waiting = connect(2);
-        join(2, "별", 2);
-        List<ServerMsg> otherWaiting = connect(3);
-        join(3, "달", 3);
-        first.clear();
-        second.clear();
-        waiting.clear();
-        otherWaiting.clear();
-
-        // when
-        move(0, 829, 463, Direction.LEFT);
-        move(2, 1076, 470, Direction.RIGHT);
-        leave(2);
-
-        // then
-        assertThat(first).isEmpty();
-        assertThat(second).containsExactly(new ServerMsg.Moved(0, 829, 463, Direction.LEFT));
-        assertThat(waiting).isEmpty();
-        assertThat(otherWaiting)
-                .containsExactly(new ServerMsg.Moved(2, 1076, 470, Direction.RIGHT), new ServerMsg.Left(2));
-    }
-
-    private final SessionManager sessionManager = new SessionManager();
-    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager);
 
     @Test
     @DisplayName("첫 참가자는 자기 정보만 담긴 WELCOME을 받는다")
@@ -843,12 +751,12 @@ class DispatcherLoopTest {
         // then
         assertThat(first).containsExactly(new ServerMsg.Start());
         assertThat(second).containsExactly(new ServerMsg.Start());
-        assertThat(lateJoiner).singleElement().isInstanceOf(ServerMsg.Welcome.class);
+        assertThat(lateJoiner).containsExactly(new ServerMsg.Reject(RejectReason.GAME_STARTED));
     }
 
     @Test
-    @DisplayName("경기 시작 후 입장한 사람은 로비에서 기다린다")
-    void keepsPlayerJoiningDuringGameInLobby() {
+    @DisplayName("경기 시작 후 신규 입장은 거절한다")
+    void rejectsPlayerJoiningDuringGame() {
         // given
         connect(100);
         join(100, "모카", 0);
@@ -861,7 +769,7 @@ class DispatcherLoopTest {
         join(200, "구름", 0);
 
         // then
-        assertThat(lateJoiner).singleElement().isInstanceOf(ServerMsg.Welcome.class);
+        assertThat(lateJoiner).containsExactly(new ServerMsg.Reject(RejectReason.GAME_STARTED));
     }
 
     @Test
@@ -940,7 +848,7 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("시작 후 퇴장해 빈자리가 생기면 신규 참가자가 로비에 입장한다")
+    @DisplayName("시작 후 퇴장해 빈자리가 생겨도 신규 입장은 거절한다")
     void continuesAfterStartAndLeave() {
         // given
         connect(100);
@@ -954,7 +862,7 @@ class DispatcherLoopTest {
         join(200, "구름", 1);
 
         // then
-        assertThat(newcomer).singleElement().isInstanceOf(ServerMsg.Welcome.class);
+        assertThat(newcomer).containsExactly(new ServerMsg.Reject(RejectReason.GAME_STARTED));
     }
 
     private List<ServerMsg> connect(long sessionId) {

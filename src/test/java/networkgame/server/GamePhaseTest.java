@@ -113,7 +113,7 @@ class GamePhaseTest {
     }
 
     @Test
-    @DisplayName("PLAYING 단계에서 로비 입장을 허용한다")
+    @DisplayName("PLAYING 단계에서 입장 요청을 무시한다")
     void playingJoin() {
         // given
         ClientMsg message = new ClientMsg.Join("모카", 0);
@@ -122,7 +122,7 @@ class GamePhaseTest {
         boolean accepted = GamePhase.PLAYING.acceptsClientMessage(message);
 
         // then
-        assertThat(accepted).isTrue();
+        assertThat(accepted).isFalse();
     }
 
     @Test

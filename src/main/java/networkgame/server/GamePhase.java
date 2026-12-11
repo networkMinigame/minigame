@@ -10,7 +10,7 @@ enum GamePhase {
 
     boolean acceptsClientMessage(ClientMsg message) {
         return switch (message) {
-            case ClientMsg.Join join -> this != RESULT;
+            case ClientMsg.Join join -> this == LOBBY;
             case ClientMsg.Pong pong -> true;
             case ClientMsg.Move move -> this == LOBBY || this == PLAYING;
             case ClientMsg.LoadComplete complete -> this == LOADING;
