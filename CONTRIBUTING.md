@@ -36,7 +36,7 @@ log.error("서버 수신 실패 port={}", port, e);
 
 로컬에서는 Gradle로 서버나 클라이언트를 실행하면 게임 코드(`networkgame`)의 `TRACE`부터 콘솔에 표시된다. IntelliJ에서 Gradle을 거치지 않고 직접 실행할 때는 실행 구성의 VM 옵션에 `-Dnetworkgame.log.level=TRACE`를 지정한다.
 
-Oracle Cloud 배포 서버는 기본 `INFO` 이상을 표준출력에 남긴다. systemd가 `networkgame.service`의 출력을 `/var/log/journal/`에 보관하며, `journalctl -u networkgame -f`로 실시간 조회한다.
+Oracle Cloud 배포 서버는 기본 `INFO` 이상을 표준출력에 남긴다. systemd가 `networkgame.service`의 출력을 `/var/log/journal/`에 보관한다. 서버에 접속해 `glog`를 실행하면 최근 로그부터 실시간으로 보이고 `INFO`·`WARN`·`ERROR`가 색으로 구분된다. 계정별 설정은 [#87](https://github.com/networkMinigame/minigame/issues/87)을 참고한다.
 
 ## 커밋 컨벤션
 
