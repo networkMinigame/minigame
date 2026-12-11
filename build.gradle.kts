@@ -1,5 +1,6 @@
 plugins {
     application
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 repositories {
@@ -36,6 +37,13 @@ tasks.withType<JavaExec>().configureEach {
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+// build에 포함된 check가 spotlessCheck를 돌려서 CI에서 포맷이 틀리면 실패한다. 로컬에서는 spotlessApply로 고친다.
+spotless {
+    java {
+        palantirJavaFormat("2.103.0")
     }
 }
 
