@@ -49,7 +49,7 @@ public final class LobbyState {
     }
 
     /**
-     * 플레이어를 넣는다. 같은 {@code playerId}가 이미 있으면 덮어쓰고, 목록 순서는 처음 들어온 자리를 유지한다.
+     * 플레이어를 넣는다. 같은 플레이어 ID가 이미 있으면 덮어쓰고, 목록 순서는 처음 들어온 자리를 유지한다.
      */
     public void save(Player player) {
         players.put(player.playerId(), player);

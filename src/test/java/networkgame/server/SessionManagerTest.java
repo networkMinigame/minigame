@@ -18,16 +18,20 @@ class SessionManagerTest {
         SessionManager sessionManager = new SessionManager();
         List<Long> attempted = new ArrayList<>();
         sessionManager.register(0, new Session(new Socket(), 0L, sessionManager) {
+            @Override
             public void send(ServerMsg message) {}
 
+            @Override
             public void close() {
                 attempted.add(0L);
                 throw new IllegalStateException("종료 실패 테스트");
             }
         });
         sessionManager.register(1, new Session(new Socket(), 0L, sessionManager) {
+            @Override
             public void send(ServerMsg message) {}
 
+            @Override
             public void close() {
                 attempted.add(1L);
             }

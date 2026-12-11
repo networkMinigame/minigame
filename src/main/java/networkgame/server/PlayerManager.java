@@ -140,7 +140,6 @@ final class PlayerManager {
 
     /**
      * {@link #clearMoved()}뒤로 위치가 바뀐 플레이어를 세션 식별자와 함께 바뀐 순서대로 돌려준다.
-     * @return
      */
     Map<Long, PlayerInfo> movedPlayerInfos() {
         Map<Long, PlayerInfo> movedPlayerInfos = new LinkedHashMap<>();

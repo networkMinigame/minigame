@@ -1,6 +1,7 @@
 plugins {
     application
     id("com.diffplug.spotless") version "8.12.0"
+    id("net.ltgt.errorprone") version "5.2.0"
 }
 
 repositories {
@@ -21,6 +22,8 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.assertj:assertj-core:3.27.7")
+
+    errorprone("com.google.errorprone:error_prone_core:2.53.0")
 }
 
 tasks.test {

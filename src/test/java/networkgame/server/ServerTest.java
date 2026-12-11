@@ -2,6 +2,7 @@ package networkgame.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.InetAddress;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +30,7 @@ class ServerTest {
                 server.start();
                 return null;
             });
-            try (Socket client = new Socket("127.0.0.1", server.awaitListening())) {
+            try (Socket client = new Socket(InetAddress.getLoopbackAddress(), server.awaitListening())) {
                 client.setSoTimeout(3000);
                 registered.await();
 
@@ -107,7 +108,7 @@ class ServerTest {
                 server.start();
                 return null;
             });
-            try (Socket client = new Socket("127.0.0.1", server.awaitListening())) {
+            try (Socket client = new Socket(InetAddress.getLoopbackAddress(), server.awaitListening())) {
                 client.setSoTimeout(3000);
                 accepted.await();
 
