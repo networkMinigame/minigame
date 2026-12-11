@@ -1,6 +1,6 @@
 name: CI
 
-# PR과 main 반영 때 테스트를 돌린다. 테스트가 창을 띄우지 않아 화면 없는 Ubuntu에서 돌린다.
+# PR과 main 반영 때 포맷 검사, Error Prone 검사, 테스트를 돌린다. 테스트가 창을 띄우지 않아 화면 없는 Ubuntu에서 돌린다.
 on:
   pull_request:
   push:
@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  check:
+    name: Format, Lint & Test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -22,8 +23,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: 테스트하고 빌드
-        run: ./gradlew build
+      # 포맷이 palantir-java-format과 다르면 여기서 실패한다. 로컬에서 ./gradlew spotlessApply로 고친다.
+      - name: 포맷 검사
+        run: ./gradlew spotlessCheck
+
+      # 컴파일할 때 Error Prone이 흔한 버그 패턴을 검사하고, 이어서 테스트를 돌린다.
+      - name: 컴파일·Error Prone 검사·테스트
+        run: ./gradlew build -x spotlessCheck
 
       - name: 실패한 테스트 보고서 첨부
         if: failure()

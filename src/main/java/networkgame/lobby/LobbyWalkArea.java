@@ -1,6 +1,5 @@
 package networkgame.lobby;
 
-
 /**
  * 로비 지도에서 고양이 발밑 가운데가 이동할 수 있는 범위입니다.
  */
@@ -14,8 +13,7 @@ public final class LobbyWalkArea {
 
     private static final LobbyWalkArea STANDARD = new LobbyWalkArea();
 
-    public LobbyWalkArea() {
-    }
+    public LobbyWalkArea() {}
 
     public static LobbyWalkArea standard() {
         return STANDARD;

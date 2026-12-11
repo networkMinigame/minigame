@@ -1,10 +1,9 @@
 package networkgame.client.lobby.view.assets;
 
-import networkgame.protocol.Direction;
-
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
+import networkgame.protocol.Direction;
 
 /**
  * 고양이 한 마리의 방향별 그림. 서 있는 그림과 걷기 그림 중 지금 그릴 한 장을 고른다.

@@ -1,5 +1,7 @@
 plugins {
     application
+    id("com.diffplug.spotless") version "8.12.0"
+    id("net.ltgt.errorprone") version "5.2.0"
 }
 
 repositories {
@@ -20,6 +22,8 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.assertj:assertj-core:3.27.7")
+
+    errorprone("com.google.errorprone:error_prone_core:2.53.0")
 }
 
 tasks.test {
@@ -36,6 +40,13 @@ tasks.withType<JavaExec>().configureEach {
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+// build에 포함된 check가 spotlessCheck를 돌려서 CI에서 포맷이 틀리면 실패한다. 로컬에서는 spotlessApply로 고친다.
+spotless {
+    java {
+        palantirJavaFormat("2.103.0")
     }
 }
 

@@ -1,16 +1,14 @@
 package networkgame.client.network;
 
-import networkgame.protocol.ClientMsg;
-import networkgame.protocol.ServerMsg;
-
 import java.io.IOException;
-import java.net.Socket;
 import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.ServerMsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

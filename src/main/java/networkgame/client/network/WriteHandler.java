@@ -1,18 +1,16 @@
 package networkgame.client.network;
 
-import networkgame.protocol.ClientMsg;
+import static java.nio.charset.StandardCharsets.*;
+import static networkgame.protocol.MessageCodec.encode;
 
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.net.Socket;
 import java.util.concurrent.BlockingQueue;
-
+import networkgame.protocol.ClientMsg;
 import networkgame.util.MessageLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import static java.nio.charset.StandardCharsets.*;
-import static networkgame.protocol.MessageCodec.encode;
 
 class WriteHandler implements Runnable {
     private static final Logger log = LoggerFactory.getLogger(WriteHandler.class);

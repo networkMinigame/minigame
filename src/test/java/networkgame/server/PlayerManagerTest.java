@@ -1,11 +1,12 @@
 package networkgame.server;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.assertThat;
 
 class PlayerManagerTest {
     @Test
@@ -71,8 +72,7 @@ class PlayerManagerTest {
         manager.register(400, "넷째");
 
         // then
-        assertThat(manager.players()).hasSize(4)
-                .allMatch(player -> area.contains(player.x(), player.y()));
+        assertThat(manager.players()).hasSize(4).allMatch(player -> area.contains(player.x(), player.y()));
     }
 
     @Test

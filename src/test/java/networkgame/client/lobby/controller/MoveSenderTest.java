@@ -1,15 +1,14 @@
 package networkgame.client.lobby.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
 import networkgame.client.lobby.model.Player;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import java.util.ArrayList;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 class MoveSenderTest {
 
@@ -20,15 +19,7 @@ class MoveSenderTest {
     @DisplayName("처음 넌긴 위치는 MOVE로 보낸다")
     void sendsFirstPosition() {
         // given
-        Player player = new Player(
-                0,
-                "모카",
-                0,
-                300,
-                400,
-                Direction.DOWN,
-                false
-        );
+        Player player = new Player(0, "모카", 0, 300, 400, Direction.DOWN, false);
 
         // when
         moveSender.sendIfChanged(player);

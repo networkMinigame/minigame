@@ -15,6 +15,12 @@
 
 테스트는 **given / when / then** 방식으로 작성한다.
 
+## 포맷과 정적 검사
+
+커밋 전에 `./gradlew spotlessApply`로 포맷을 맞춘다. 포맷 규칙은 palantir-java-format(4칸 들여쓰기, 한 줄 120자)이고, CI의 `spotlessCheck`가 규칙과 다른 코드를 실패시킨다. IntelliJ에서는 palantir-java-format 플러그인을 설치하고 켜면 코드 정리(Reformat Code)가 같은 규칙을 따른다.
+
+컴파일할 때 Error Prone이 흔한 버그 패턴을 검사한다. 오류는 빌드를 실패시키고, 경고는 고칠 수 있으면 고친다.
+
 ## 로깅
 
 클래스마다 SLF4J 로거를 직접 선언한다. 메시지에 넣을 값은 `{}`로 표시하고, 호출 경로까지 기록할 때는 예외를 마지막 인자로 넘긴다.

@@ -1,6 +1,5 @@
 package networkgame.server;
 
-import networkgame.server.session.Session;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -8,7 +7,7 @@ import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-
+import networkgame.server.session.Session;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -102,12 +101,10 @@ public class Server {
     }
 
     /** 접속 수락과 등록 사이의 시점을 테스트에서 조정할 수 있게 한다. */
-    void accepted() {
-    }
+    void accepted() {}
 
     /** 등록과 스레드 시작이 완료된 시점을 테스트에서 확인한다. */
-    void registered(Session session) {
-    }
+    void registered(Session session) {}
 
     /**
      * 종료 시작을 한 번 승인하고 리스너, 모든 세션, 요청 루프를 순서대로 정리한다.

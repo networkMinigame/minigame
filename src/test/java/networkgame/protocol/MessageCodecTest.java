@@ -113,9 +113,10 @@ class MessageCodecTest {
             ServerMsg decoded = MessageCodec.decodeServer(line);
 
             // then
-            assertThat(line).isEqualTo(json("{'type':'WELCOME','id':1,'players':["
-                    + "{'id':0,'name':'Kim','character':2,'x':770.0,'y':560.0,'direction':'DOWN'},"
-                    + "{'id':1,'name':'Lee','character':4,'x':910.0,'y':560.0,'direction':'LEFT'}]}"));
+            assertThat(line)
+                    .isEqualTo(json("{'type':'WELCOME','id':1,'players':["
+                            + "{'id':0,'name':'Kim','character':2,'x':770.0,'y':560.0,'direction':'DOWN'},"
+                            + "{'id':1,'name':'Lee','character':4,'x':910.0,'y':560.0,'direction':'LEFT'}]}"));
             assertThat(decoded).isEqualTo(welcome);
         }
 
@@ -146,8 +147,9 @@ class MessageCodecTest {
             ServerMsg decoded = MessageCodec.decodeServer(line);
 
             // then
-            assertThat(line).isEqualTo(json("{'type':'JOINED','player':"
-                    + "{'id':1,'name':'Lee','character':4,'x':910.0,'y':560.0,'direction':'LEFT'}}"));
+            assertThat(line)
+                    .isEqualTo(json("{'type':'JOINED','player':"
+                            + "{'id':1,'name':'Lee','character':4,'x':910.0,'y':560.0,'direction':'LEFT'}}"));
             assertThat(decoded).isEqualTo(joined);
         }
 
