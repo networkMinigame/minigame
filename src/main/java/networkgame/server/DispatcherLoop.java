@@ -68,7 +68,15 @@ public final class DispatcherLoop implements Runnable {
     void tick(long nowMillis) {
         processPendingEvents(nowMillis);
         disconnectTimedOut(nowMillis);
+        cancelTimedOutLoading(nowMillis);
         sendPingIfDue(nowMillis);
+    }
+
+    private void cancelTimedOutLoading(long nowMillis) {
+        boolean loadingCancelled = gameProgress.cancelLoadingIfTimedOut(nowMillis);
+        if (loadingCancelled) {
+            notifyLoadingCancelled();
+        }
     }
 
     /** 응답 이후 10초가 지난 연결을 닫고 퇴장시킨다. 뒤늦은 LEAVE는 기존 퇴장 처리에서 무시한다. */
@@ -133,7 +141,7 @@ public final class DispatcherLoop implements Runnable {
 
         boolean loadingCancelled = gameProgress.cancelLoadingIfParticipantLeft(sessionId);
         if (loadingCancelled) {
-            sendToJoinedPlayers(new ServerMsg.LoadingCancelled(gameProgress.getLastLoadingId()));
+            notifyLoadingCancelled();
         }
     }
 
@@ -176,7 +184,7 @@ public final class DispatcherLoop implements Runnable {
         switch (message) {
             case ClientMsg.Join join -> join(sessionId, join, nowMillis);
             case ClientMsg.Move move -> playerManager.move(sessionId, move.x(), move.y(), move.direction());
-            case ClientMsg.StartRequest ignored -> tryStartGame(sessionId);
+            case ClientMsg.StartRequest ignored -> tryStartGame(sessionId, nowMillis);
             case ClientMsg.Ready ignored -> {}
             case ClientMsg.Chat ignored -> {}
             case ClientMsg.LoadComplete loadComplete -> completeLoading(sessionId, loadComplete.loadingId());
@@ -229,7 +237,7 @@ public final class DispatcherLoop implements Runnable {
     }
 
     /** 시작 요청을 승인하면 경기 명단을 만들고 참가자에게 LOAD_GAME을 보낸다. 직전에 승인한 이동을 먼저 보낸다. */
-    private void tryStartGame(long sessionId) {
+    private void tryStartGame(long sessionId, long nowMillis) {
         if (!hasJoined(sessionId)) {
             log.info("게임 시작 거절 sessionId={} reason=NOT_JOINED", sessionId);
             return;
@@ -240,7 +248,7 @@ public final class DispatcherLoop implements Runnable {
                     "게임 시작 거절 sessionId={} reason=INVALID_PLAYER_COUNT playerCount={}", sessionId, participants.size());
             return;
         }
-        LoadingRound round = gameProgress.startLoadingFromLobby(playerManager.sessionIds());
+        LoadingRound round = gameProgress.startLoadingFromLobby(playerManager.sessionIds(), nowMillis);
         if (round == null) {
             return;
         }
@@ -257,6 +265,10 @@ public final class DispatcherLoop implements Runnable {
         }
         log.info("로딩 완료 START 전송 loadingId={}", loadingId);
         sendToJoinedPlayers(new ServerMsg.Start());
+    }
+
+    private void notifyLoadingCancelled() {
+        sendToJoinedPlayers(new ServerMsg.LoadingCancelled(gameProgress.getLastLoadingId()));
     }
 
     private void sendToParticipants(LoadingRound round, ServerMsg message) {

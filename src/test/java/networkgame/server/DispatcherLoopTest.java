@@ -855,6 +855,64 @@ class DispatcherLoopTest {
     }
 
     @Test
+    @DisplayName("로딩 시작 후 10초가 지나기 전에는 로딩 취소를 보내지 않는다")
+    void keepsLoadingBeforeTimeout() {
+        // given
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        requestStart(100, first);
+        first.clear();
+        sessionManager.receive(100, new ClientMsg.Pong(0));
+
+        // when
+        dispatcherLoop.tick(9_999);
+
+        // then
+        assertThat(first).doesNotHaveAnyElementsOfTypes(ServerMsg.LoadingCancelled.class);
+    }
+
+    @Test
+    @DisplayName("로딩 시작 후 10초가 지나면 입장자 모두에게 로딩 취소를 보낸다")
+    void cancelsLoadingAtTimeout() {
+        // given
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> second = connect(200);
+        join(200, "구름", 1);
+        long loadingId = requestStart(100, first);
+        first.clear();
+        second.clear();
+        sessionManager.receive(100, new ClientMsg.Pong(0));
+        sessionManager.receive(200, new ClientMsg.Pong(0));
+
+        // when
+        dispatcherLoop.tick(10_000);
+
+        // then
+        assertThat(first).contains(new ServerMsg.LoadingCancelled(loadingId));
+        assertThat(second).contains(new ServerMsg.LoadingCancelled(loadingId));
+    }
+
+    @Test
+    @DisplayName("로딩 시간 초과로 취소되면 신규 입장을 받는다")
+    void acceptsJoinAfterLoadingTimeout() {
+        // given
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        requestStart(100, first);
+        sessionManager.receive(100, new ClientMsg.Pong(0));
+        dispatcherLoop.tick(10_000);
+        List<ServerMsg> newcomer = connect(200);
+
+        // when
+        sessionManager.receive(200, new ClientMsg.Join("구름", 1));
+        dispatcherLoop.tick(10_000);
+
+        // then
+        assertThat(newcomer).singleElement().isInstanceOf(ServerMsg.Welcome.class);
+    }
+
+    @Test
     @DisplayName("로딩 중에도 PONG을 처리하고 PING을 전송한다")
     void maintainsHeartbeatWhileLoading() {
         // given
