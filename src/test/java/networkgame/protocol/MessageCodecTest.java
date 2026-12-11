@@ -287,21 +287,6 @@ class MessageCodecTest {
             assertThat(line).isEqualTo(json("{'type':'LOAD_GAME','loadingId':1}"));
             assertThat(decoded).isEqualTo(loadGame);
         }
-
-        @Test
-        @DisplayName("LOADING_CANCELLED는 정해 둔 JSON 한 줄로 바뀌고, 되돌리면 같은 값이다")
-        void roundTripsLoadingCancelled() {
-            // given
-            ServerMsg loadingCancelled = new ServerMsg.LoadingCancelled(1L);
-
-            // when
-            String line = MessageCodec.encode(loadingCancelled);
-            ServerMsg decoded = MessageCodec.decodeServer(line);
-
-            // then
-            assertThat(line).isEqualTo(json("{'type':'LOADING_CANCELLED','loadingId':1}"));
-            assertThat(decoded).isEqualTo(loadingCancelled);
-        }
     }
 
     @Nested

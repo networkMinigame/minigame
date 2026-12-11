@@ -33,10 +33,6 @@ final class LoadingRound {
         return participantSessionIds;
     }
 
-    boolean hasParticipant(long sessionId) {
-        return participantSessionIds.contains(sessionId);
-    }
-
     boolean markReadyAndCheckAllReady(long sessionId, long completedLoadingId) {
         if (!isCurrentRound(completedLoadingId)) {
             log.debug(

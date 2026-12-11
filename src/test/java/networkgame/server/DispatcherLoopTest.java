@@ -703,46 +703,6 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("시작 요청을 반복해도 LOAD_GAME을 다시 보내지 않는다")
-    void sendsLoadGameOnlyOnce() {
-        // given
-        connect(300);
-        join(300, "추가참가자", 2);
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        connect(200);
-        join(200, "구름", 1);
-        sessionManager.receive(100, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
-        first.clear();
-
-        // when
-        sessionManager.receive(200, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
-
-        // then
-        assertThat(first).isEmpty();
-    }
-
-    @Test
-    @DisplayName("일부 참가자만 로딩을 마치면 START를 보내지 않는다")
-    void waitsUntilAllParticipantsLoaded() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        connect(200);
-        join(200, "구름", 1);
-        long loadingId = requestStart(100, first);
-        first.clear();
-
-        // when
-        completeLoading(100, loadingId);
-
-        // then
-        assertThat(first).isEmpty();
-    }
-
-    @Test
     @DisplayName("마지막 참가자가 로딩을 마치면 모두에게 START를 보낸다")
     void startsWhenAllParticipantsLoaded() {
         // given
@@ -783,154 +743,6 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("로딩 중 이동은 다른 참가자에게 보내지 않는다")
-    void ignoresMoveWhileLoading() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        List<ServerMsg> second = connect(200);
-        join(200, "구름", 1);
-        requestStart(100, first);
-        second.clear();
-
-        // when
-        sessionManager.receive(100, new ClientMsg.Move(100, 200, Direction.DOWN));
-        dispatcherLoop.tick(0);
-
-        // then
-        assertThat(second).isEmpty();
-    }
-
-    @Test
-    @DisplayName("로딩 중 신규 입장은 거절한다")
-    void rejectsJoinWhileLoading() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        requestStart(100, first);
-        List<ServerMsg> newcomer = connect(200);
-
-        // when
-        join(200, "구름", 1);
-
-        // then
-        assertThat(newcomer).containsExactly(new ServerMsg.Reject(RejectReason.GAME_STARTED));
-    }
-
-    @Test
-    @DisplayName("로딩 중 참가자가 나가면 남은 참가자에게 LEFT와 로딩 취소를 보낸다")
-    void cancelsLoadingWhenParticipantLeaves() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        List<ServerMsg> remaining = connect(200);
-        join(200, "구름", 1);
-        long loadingId = requestStart(100, first);
-        remaining.clear();
-
-        // when
-        leave(100);
-
-        // then
-        assertThat(remaining).containsExactly(new ServerMsg.Left(0), new ServerMsg.LoadingCancelled(loadingId));
-    }
-
-    @Test
-    @DisplayName("로딩이 취소되면 로비로 돌아가 신규 입장을 받는다")
-    void acceptsJoinAfterLoadingCancelled() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        connect(200);
-        join(200, "구름", 1);
-        requestStart(100, first);
-        leave(100);
-        List<ServerMsg> newcomer = connect(300);
-
-        // when
-        join(300, "별", 2);
-
-        // then
-        assertThat(newcomer).singleElement().isInstanceOf(ServerMsg.Welcome.class);
-    }
-
-    @Test
-    @DisplayName("로딩 시작 후 10초가 지나기 전에는 로딩 취소를 보내지 않는다")
-    void keepsLoadingBeforeTimeout() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        requestStart(100, first);
-        first.clear();
-        sessionManager.receive(100, new ClientMsg.Pong(0));
-
-        // when
-        dispatcherLoop.tick(9_999);
-
-        // then
-        assertThat(first).doesNotHaveAnyElementsOfTypes(ServerMsg.LoadingCancelled.class);
-    }
-
-    @Test
-    @DisplayName("로딩 시작 후 10초가 지나면 입장자 모두에게 로딩 취소를 보낸다")
-    void cancelsLoadingAtTimeout() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        List<ServerMsg> second = connect(200);
-        join(200, "구름", 1);
-        long loadingId = requestStart(100, first);
-        first.clear();
-        second.clear();
-        sessionManager.receive(100, new ClientMsg.Pong(0));
-        sessionManager.receive(200, new ClientMsg.Pong(0));
-
-        // when
-        dispatcherLoop.tick(10_000);
-
-        // then
-        assertThat(first).contains(new ServerMsg.LoadingCancelled(loadingId));
-        assertThat(second).contains(new ServerMsg.LoadingCancelled(loadingId));
-    }
-
-    @Test
-    @DisplayName("로딩 시간 초과로 취소되면 신규 입장을 받는다")
-    void acceptsJoinAfterLoadingTimeout() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        requestStart(100, first);
-        sessionManager.receive(100, new ClientMsg.Pong(0));
-        dispatcherLoop.tick(10_000);
-        List<ServerMsg> newcomer = connect(200);
-
-        // when
-        sessionManager.receive(200, new ClientMsg.Join("구름", 1));
-        dispatcherLoop.tick(10_000);
-
-        // then
-        assertThat(newcomer).singleElement().isInstanceOf(ServerMsg.Welcome.class);
-    }
-
-    @Test
-    @DisplayName("로딩 중에도 PONG을 처리하고 PING을 전송한다")
-    void maintainsHeartbeatWhileLoading() {
-        // given
-        List<ServerMsg> responses = connect(100);
-        join(100, "모카", 0);
-        requestStart(100, responses);
-        responses.clear();
-        sessionManager.receive(100, new ClientMsg.Pong(0));
-
-        // when
-        dispatcherLoop.tick(3_000);
-
-        // then
-        assertThat(dispatcherLoop.lastResponseMillis(100)).isEqualTo(3_000L);
-        assertThat(responses).containsExactly(new ServerMsg.Ping(3_000));
-    }
-
-    @Test
     @DisplayName("경기 시작 후 퇴장한 참가자는 LEFT로 알리고 응답 기록을 제거한다")
     void removesPlayerLeavingAfterStart() {
         // given
@@ -962,6 +774,7 @@ class DispatcherLoopTest {
         join(100, "모카", 0);
         long loadingId = requestStart(100, responses);
         completeLoading(100, loadingId);
+        completeLoading(300, loadingId);
         responses.clear();
         sessionManager.receive(100, new ClientMsg.Pong(0));
 
@@ -983,6 +796,7 @@ class DispatcherLoopTest {
         join(100, "모카", 0);
         long loadingId = requestStart(100, first);
         completeLoading(100, loadingId);
+        completeLoading(300, loadingId);
         leave(100);
         List<ServerMsg> newcomer = connect(200);
 

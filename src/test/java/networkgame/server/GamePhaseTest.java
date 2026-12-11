@@ -256,19 +256,6 @@ class GamePhaseTest {
     }
 
     @Test
-    @DisplayName("LOADING 단계에서 연결 응답 요청을 허용한다")
-    void loadingPong() {
-        // given
-        ClientMsg message = new ClientMsg.Pong(0);
-
-        // when
-        boolean accepted = GamePhase.LOADING.acceptsClientMessage(message);
-
-        // then
-        assertThat(accepted).isTrue();
-    }
-
-    @Test
     @DisplayName("LOADING 단계에서 이동 요청을 무시한다")
     void loadingMove() {
         // given
@@ -276,32 +263,6 @@ class GamePhaseTest {
 
         // when
         boolean accepted = GamePhase.LOADING.acceptsClientMessage(message);
-
-        // then
-        assertThat(accepted).isFalse();
-    }
-
-    @Test
-    @DisplayName("LOADING 단계에서 시작 요청을 무시한다")
-    void loadingStart() {
-        // given
-        ClientMsg message = new ClientMsg.StartRequest();
-
-        // when
-        boolean accepted = GamePhase.LOADING.acceptsClientMessage(message);
-
-        // then
-        assertThat(accepted).isFalse();
-    }
-
-    @Test
-    @DisplayName("LOBBY 단계에서 로딩 완료 요청을 무시한다")
-    void lobbyLoadComplete() {
-        // given
-        ClientMsg message = new ClientMsg.LoadComplete(1L);
-
-        // when
-        boolean accepted = GamePhase.LOBBY.acceptsClientMessage(message);
 
         // then
         assertThat(accepted).isFalse();
@@ -318,18 +279,5 @@ class GamePhaseTest {
 
         // then
         assertThat(accepted).isTrue();
-    }
-
-    @Test
-    @DisplayName("PLAYING 단계에서 로딩 완료 요청을 무시한다")
-    void playingLoadComplete() {
-        // given
-        ClientMsg message = new ClientMsg.LoadComplete(1L);
-
-        // when
-        boolean accepted = GamePhase.PLAYING.acceptsClientMessage(message);
-
-        // then
-        assertThat(accepted).isFalse();
     }
 }

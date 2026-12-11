@@ -79,20 +79,6 @@ class LoadingRoundTest {
     }
 
     @Test
-    @DisplayName("준비한 참가자도 회차 참가자로 남는다")
-    void readyParticipantRemains() {
-        // given
-        LoadingRound round = new LoadingRound(1L, List.of(10L, 20L));
-        round.markReadyAndCheckAllReady(10L, 1L);
-
-        // when
-        boolean participant = round.hasParticipant(10L);
-
-        // then
-        assertThat(participant).isTrue();
-    }
-
-    @Test
     @DisplayName("생성 후 호출자가 명단을 바꿔도 회차 참가자는 바뀌지 않는다")
     void participantsCopied() {
         // given
@@ -101,10 +87,10 @@ class LoadingRoundTest {
         sessionIds.add(20L);
 
         // when
-        boolean participant = round.hasParticipant(20L);
+        List<Long> participantSessionIds = round.getParticipantSessionIds();
 
         // then
-        assertThat(participant).isFalse();
+        assertThat(participantSessionIds).containsExactly(10L);
     }
 
     @Test
