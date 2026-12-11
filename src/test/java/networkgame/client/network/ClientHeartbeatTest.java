@@ -1,11 +1,7 @@
 package networkgame.client.network;
 
-import networkgame.protocol.ClientMsg;
-import networkgame.protocol.MessageCodec;
-import networkgame.protocol.ServerMsg;
-import networkgame.util.Utf8LineReader;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.OutputStream;
 import java.net.InetAddress;
@@ -14,9 +10,12 @@ import java.net.Socket;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-
-import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.assertj.core.api.Assertions.assertThat;
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.MessageCodec;
+import networkgame.protocol.ServerMsg;
+import networkgame.util.Utf8LineReader;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 /** 로컬 연결로 실제 Reader·전송 큐·Writer를 통한 PONG 응답을 확인한다. */
 class ClientHeartbeatTest {
@@ -37,7 +36,8 @@ class ClientHeartbeatTest {
 
                 // when
                 output.write((MessageCodec.encode(new ServerMsg.Ping(timestamp)) + "\n"
-                        + MessageCodec.encode(followingMessage) + "\n").getBytes(UTF_8));
+                                + MessageCodec.encode(followingMessage) + "\n")
+                        .getBytes(UTF_8));
                 output.flush();
                 ClientMsg response = MessageCodec.decodeClient(input.readLine());
                 ServerMsg forwarded = delivered.poll(5, TimeUnit.SECONDS);

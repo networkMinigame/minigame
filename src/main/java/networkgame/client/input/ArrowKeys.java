@@ -8,7 +8,6 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
 import javax.swing.JFrame;
-
 import networkgame.protocol.Direction;
 
 /**

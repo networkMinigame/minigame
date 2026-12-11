@@ -1,7 +1,5 @@
 package networkgame.client.lobby.view.assets;
 
-import networkgame.protocol.Direction;
-
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -9,6 +7,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import networkgame.protocol.Direction;
 
 /**
  * 리소스 폴더의 파일 배치대로 로비 그림을 읽어 {@link LobbyAssets}를 만든다. 파일 이름 규칙은 여기만 안다.
@@ -18,8 +17,7 @@ public final class LobbyAssetLoader {
     private static final int CAT_COUNT = 4;
     private static final int RUN_FRAMES = 16;
 
-    private LobbyAssetLoader() {
-    }
+    private LobbyAssetLoader() {}
 
     /**
      * 지도와 고양이 4마리의 그림을 읽는다. 그림이 수백 장이라 EDT가 아닌 스레드에서 부른다.
@@ -64,8 +62,8 @@ public final class LobbyAssetLoader {
     private static List<BufferedImage> loadRun(String base, Direction direction) throws IOException {
         List<BufferedImage> frames = new ArrayList<>(RUN_FRAMES);
         for (int frame = 1; frame <= RUN_FRAMES; frame++) {
-            frames.add(ResourceImages.read(base + "_run_" + facing(direction) + "_"
-                    + String.format(Locale.ROOT, "%02d.png", frame)));
+            frames.add(ResourceImages.read(
+                    base + "_run_" + facing(direction) + "_" + String.format(Locale.ROOT, "%02d.png", frame)));
         }
         return frames;
     }

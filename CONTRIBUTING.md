@@ -4,74 +4,45 @@
 
 1. 작업 내용을 이슈로 먼저 등록한다.
 2. 최신 `main`에서 작업 브랜치를 만들고 해당 브랜치에서 수정·커밋한다.
-3. 작업 브랜치를 푸시한 뒤 `main`을 대상으로 PR을 만든다. PR 본문에 `Closes #이슈번호`로 이슈를 연결한다.
+3. 작업 브랜치를 푸시한 뒤 `main`을 대상으로 PR을 만든다. PR을 만들 때 Assignees에 담당자를 지정하고 Labels와 Projects를 설정한다. PR 본문에 `Closes #이슈번호`를 적어 Development에 해당 이슈를 연결한다.
 4. 변경 내용을 검증하고 리뷰를 확인한 뒤 squash merge한다. 작업 브랜치의 커밋들을 하나로 합쳐 `main`에 반영한다.
 
 ## Java 주석
 
-Javadoc은 `/** ... */`로 작성하는 문서 주석이다. 클래스나 메서드 선언 바로 위에 두면 IDE에서 설명을 확인할 수 있다.
-
-- 함수나 복잡한 비즈니스 로직에는 목적과 중요한 조건을 설명한다. 이름만으로 의미가 분명한 단순 조회 메서드에 같은 내용을 반복하지 않는다.
-- 첫 문장에는 무엇을 하는지 적는다. 이어서 호출 전 필요한 상태, 호출 뒤 바뀌는 상태, 중복 호출 시 동작처럼 사용자가 알아야 할 조건을 적는다.
-- 내부 구현에서 특정 방식을 택한 이유는 해당 코드 옆에 `//`로 적는다. 반복문이나 대입문을 한 줄씩 해설하지 않는다.
-
-Javadoc의 태그는 설명할 내용이 있을 때 사용한다.
-
-| 태그 | 적을 내용 |
-| --- | --- |
-| `@param 이름` | 인자의 의미, 허용 범위, 단위 |
-| `@return` | 반환값의 의미와 실패하거나 결과가 없을 때의 값. `void` 메서드에는 쓰지 않는다. |
-| `@throws 예외명` | 해당 예외가 발생하는 조건 |
-
-`LobbyRoster.join(int characterIndex)`에 붙이는 예시다. 입장 성공 시 조작 대상이 바뀌는 점과 중복·정원 초과 처리를 설명한다.
-
-```java
-/**
- * 캐릭터를 로비에 입장시키고 새 입장자를 조작 대상으로 선택한다.
- * 이미 입장한 캐릭터이거나 정원이 찼으면 참가자와 조작 대상을 바꾸지 않는다.
- *
- * @param characterIndex 0 이상, 선택 가능한 캐릭터 수 미만의 인덱스
- * @return 입장 성공은 JOINED, 중복 입장은 ALREADY_PRESENT, 정원 초과는 FULL
- * @throws IllegalArgumentException 캐릭터 인덱스가 허용 범위를 벗어난 경우
- */
-```
+메서드는 호출부에서 동작이 드러나도록 이름을 짓고, 이름만으로 설명이 충분하면 Javadoc을 생략한다.
 
 ## 테스트
 
-모든 테스트는 **given / when / then** 세 구간으로 나눈다. 각각 준비, 실행, 검증 단계이며 `// given`, `// when`, `// then` 주석으로 구분한다. `// when, then`처럼 두 구간을 합치지 않는다.
+테스트는 **given / when / then** 방식으로 작성한다.
 
-| 단계 | 작성할 내용 |
-| --- | --- |
-| given | 검사할 동작을 실행하기 전의 상태를 만든다. 객체 생성, 입력값 설정, 선행 동작이 여기에 들어간다. |
-| when | 이번 테스트에서 확인할 동작을 실행한다. 반환값이 있으면 변수에 저장한다. |
-| then | 기대한 반환값이나 외부에서 확인할 수 있는 상태를 검증한다. |
+## 포맷과 정적 검사
 
-중복 입장을 검사한다면 첫 입장은 준비이므로 given에, 두 번째 입장은 검사할 동작이므로 when에 둔다. 아래 예시는 JUnit의 `@Test`로 테스트를 선언하고, AssertJ의 `assertThat`으로 결과를 검증한다.
+커밋 전에 `./gradlew spotlessApply`로 포맷을 맞춘다. 포맷 규칙은 palantir-java-format(4칸 들여쓰기, 한 줄 120자)이고, CI의 `spotlessCheck`가 규칙과 다른 코드를 실패시킨다. IntelliJ에서는 palantir-java-format 플러그인을 설치하고 켜면 코드 정리(Reformat Code)가 같은 규칙을 따른다.
+
+컴파일할 때 Error Prone이 흔한 버그 패턴을 검사한다. 오류는 빌드를 실패시키고, 경고는 고칠 수 있으면 고친다.
+
+## 로깅
+
+클래스마다 SLF4J 로거를 직접 선언한다. 메시지에 넣을 값은 `{}`로 표시하고, 호출 경로까지 기록할 때는 예외를 마지막 인자로 넘긴다.
 
 ```java
-@Test
-@DisplayName("이미 입장한 캐릭터가 다시 입장하면 참가자가 늘지 않는다")
-void rejectsDuplicateCharacters() {
-	// given
-	LobbyRoster roster = new LobbyRoster(5);
-	roster.join(2);
+private static final Logger log = LoggerFactory.getLogger(Server.class);
 
-	// when
-	LobbyRoster.JoinResult result = roster.join(2);
-
-	// then
-	assertThat(result).isEqualTo(LobbyRoster.JoinResult.ALREADY_PRESENT);
-	assertThat(roster.size()).isEqualTo(1);
-}
+// 서버가 연결을 받을 수 없을 때
+log.error("서버 수신 실패 port={}", port, e);
 ```
 
-- 테스트 하나에는 동작 하나를 둔다. 같은 동작의 반환값과 상태를 함께 검증해도 된다.
-- 테스트에 쓰는 값은 given에서 직접 만들고 그 테스트 안에서만 쓴다. 여러 테스트가 같이 쓰는 상수나 `@MethodSource`용 목록을 클래스 위에 두지 않는다. 테스트 하나만 읽어도 무엇을 넣어 무엇이 나오는지 보이게 하려는 것이다.
-- 입력값만 다른 검증도 `@ParameterizedTest`로 묶지 않고 테스트를 나눈다. 테스트가 많아지면 `@Nested` 클래스로 묶는다.
-- 예외는 `assertThatThrownBy`로 실행과 검증을 한 줄에 쓰지 않는다. when에서 `Throwable thrown = catchThrowable(() -> ...)`로 받고, then에서 `assertThat(thrown).isInstanceOf(...)`로 검증한다.
-- 게임 로직의 판정, 점수, 탈락은 네트워크 연결 없이 검사한다.
-- 동시성 테스트는 `Thread.sleep`으로 실행 순서를 기대하지 않는다. `CountDownLatch`처럼 다른 스레드의 특정 단계 도달을 기다리는 도구로 순서를 맞춘다.
-- `@DisplayName`에는 테스트 실행 결과에 표시할 이름을 적는다. 구현 용어 대신 어떤 상황에서 어떤 결과가 나오는지 쓴다.
+| 레벨 | 언제 기록하나 | 무엇을 남기나 |
+| --- | --- | --- |
+| `TRACE` | 이동 좌표를 송수신할 때 | 반복되는 이동 좌표 |
+| `DEBUG` | 일반 메시지를 송수신하거나 잘못된 메시지를 분석할 때 | 송수신한 메시지 또는 해석에 실패한 예외의 전체 호출 경로 |
+| `INFO` | 접속·입장·종료 시 | 어떤 세션이 연결되거나 종료됐는지, 누가 입장했는지 |
+| `WARN` | 서버가 잘못된 메시지 한 건을 건너뛸 때 | 세션 ID, 예외 종류, 처리 결과를 한 줄로 기록 |
+| `ERROR` | 서버의 요청 처리 자체가 중단될 때 | 실패한 작업과 전체 예외 |
+
+로컬에서는 Gradle로 서버나 클라이언트를 실행하면 게임 코드(`networkgame`)의 `TRACE`부터 콘솔에 표시된다. IntelliJ에서 Gradle을 거치지 않고 직접 실행할 때는 실행 구성의 VM 옵션에 `-Dnetworkgame.log.level=TRACE`를 지정한다.
+
+Oracle Cloud 배포 서버는 기본 `INFO` 이상을 표준출력에 남긴다. systemd가 `networkgame.service`의 출력을 `/var/log/journal/`에 보관한다. 서버에 접속해 `glog`를 실행하면 최근 로그부터 실시간으로 보이고 `INFO`·`WARN`·`ERROR`가 색으로 구분된다. 계정별 설정은 [#87](https://github.com/networkMinigame/minigame/issues/87)을 참고한다.
 
 ## 커밋 컨벤션
 

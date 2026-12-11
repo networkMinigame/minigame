@@ -9,6 +9,5 @@ final class LobbyStyle {
     static final Color INK = new Color(0x243B32);
     static final Color PAPER = new Color(0xF8F4E8);
 
-    private LobbyStyle() {
-    }
+    private LobbyStyle() {}
 }

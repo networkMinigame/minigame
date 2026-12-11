@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -36,17 +37,20 @@ class LogTest {
     void printsTimeThreadAndMessage() throws InterruptedException {
         // given
         Thread reader = new Thread(() -> log.info("receiveQueue에 넣음 CHAT hi"), "Reader-1");
-        LocalTime before = LocalTime.now().truncatedTo(ChronoUnit.MILLIS);
+        LocalTime before = LocalTime.now(ZoneId.systemDefault()).truncatedTo(ChronoUnit.MILLIS);
 
         // when
         reader.start();
         reader.join();
-        LocalTime after = LocalTime.now();
+        LocalTime after = LocalTime.now(ZoneId.systemDefault());
 
         // then
         String line = captured.toString(StandardCharsets.UTF_8)
-                .replaceAll("\\x1b\\[[0-9;]*m", "").strip();
-        Matcher m = Pattern.compile("(\\d{2}:\\d{2}:\\d{2}\\.\\d{3}) INFO +\\[#(\\d+) Reader-1] LogTest - receiveQueue에 넣음 CHAT hi").matcher(line);
+                .replaceAll("\\x1b\\[[0-9;]*m", "")
+                .strip();
+        Matcher m = Pattern.compile(
+                        "(\\d{2}:\\d{2}:\\d{2}\\.\\d{3}) INFO +\\[#(\\d+) Reader-1] LogTest - receiveQueue에 넣음 CHAT hi")
+                .matcher(line);
         assertThat(m.matches()).as(line).isTrue();
         assertThat(LocalTime.parse(m.group(1))).isBetween(before, after);
         assertThat(Long.parseLong(m.group(2))).isEqualTo(reader.threadId());

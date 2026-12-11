@@ -149,4 +149,4 @@ assertThat(players).hasSize(4).extracting(Player::id).containsExactly(0, 1, 2, 3
 
 ## 7. 이동 동기화 문제 재현
 
-IntelliJ 실행 구성의 환경 변수에 `NETWORK_LOG_LEVEL=TRACE`를 넣고 서버와 클라이언트를 실행하면, 한쪽에서 보낸 `MOVE` 좌표와 다른 쪽이 받은 `MOVED` 좌표를 비교할 수 있다. 이동 좌표를 제외한 요청과 응답을 추적할 때는 `DEBUG`로 실행한다. 재현이 끝나면 환경 변수를 지워 기본 `INFO`로 돌아간다.
+[로깅 규칙](../CONTRIBUTING.md#로깅)에 따라 로컬 서버와 클라이언트를 실행하고, 같은 플레이어의 `MOVE`와 `MOVED` 좌표를 양쪽 콘솔에서 비교한다. 이동 좌표를 제외한 통신만 보려면 두 실행 구성에 환경 변수 `NETWORK_LOG_LEVEL=DEBUG`를 지정한다.

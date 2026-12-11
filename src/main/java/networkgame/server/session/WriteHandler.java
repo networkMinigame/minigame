@@ -1,18 +1,16 @@
 package networkgame.server.session;
 
-import networkgame.protocol.MessageCodec;
-import networkgame.protocol.ServerMsg;
+import static java.nio.charset.StandardCharsets.*;
 
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.net.Socket;
 import java.util.concurrent.BlockingQueue;
-
+import networkgame.protocol.MessageCodec;
+import networkgame.protocol.ServerMsg;
 import networkgame.util.MessageLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import static java.nio.charset.StandardCharsets.*;
 
 /** 세션의 응답 큐에서 메시지를 꺼내 소켓으로 보내는 Writer 작업이다. */
 public class WriteHandler extends SessionHandler {

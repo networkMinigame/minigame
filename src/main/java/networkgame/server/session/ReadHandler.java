@@ -1,16 +1,14 @@
 package networkgame.server.session;
 
-import networkgame.protocol.ClientMsg;
-import networkgame.protocol.MessageCodec;
-import tools.jackson.core.JacksonException;
-
-import networkgame.util.Utf8LineReader;
 import java.io.IOException;
 import java.net.Socket;
-
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.MessageCodec;
 import networkgame.util.MessageLog;
+import networkgame.util.Utf8LineReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
 
 /** 세션의 소켓에서 클라이언트 메시지를 읽는 Reader 작업이다. */
 public class ReadHandler extends SessionHandler {
@@ -46,7 +44,11 @@ public class ReadHandler extends SessionHandler {
                     log.atLevel(MessageLog.level(message)).log("수신 {}", line);
                     session.receive(message);
                 } catch (JacksonException e) {
-                    log.warn("잘못된 클라이언트 메시지", e);
+                    log.warn(
+                            "클라이언트 메시지 1건 건너뜀 sessionId={} cause={}",
+                            session.getSessionId(),
+                            e.getClass().getSimpleName());
+                    log.debug("클라이언트 메시지 해석 실패 sessionId={}", session.getSessionId(), e);
                 }
             }
             log.debug("클라이언트가 연결을 닫음");
