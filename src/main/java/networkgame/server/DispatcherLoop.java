@@ -180,6 +180,7 @@ public final class DispatcherLoop implements Runnable {
             case ClientMsg.StartRequest ignored -> tryStartGame(sessionId);
             case ClientMsg.Ready ignored -> {}
             case ClientMsg.Chat ignored -> {}
+            case ClientMsg.LoadComplete ignored -> {}
             case ClientMsg.Pong ignored -> recordPong(sessionId, nowMillis);
         }
     }

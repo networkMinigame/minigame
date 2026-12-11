@@ -16,6 +16,7 @@ enum GamePhase {
             case ClientMsg.StartRequest startRequest -> this == LOBBY;
             case ClientMsg.Ready ready -> false;
             case ClientMsg.Chat chat -> false;
+            case ClientMsg.LoadComplete loadComplete -> this == LOADING;
         };
     }
 

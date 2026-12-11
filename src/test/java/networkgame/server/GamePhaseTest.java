@@ -293,4 +293,43 @@ class GamePhaseTest {
         // then
         assertThat(accepted).isFalse();
     }
+
+    @Test
+    @DisplayName("LOBBY 단계에서 로딩 완료 요청을 무시한다")
+    void lobbyLoadComplete() {
+        // given
+        ClientMsg message = new ClientMsg.LoadComplete(1L);
+
+        // when
+        boolean accepted = GamePhase.LOBBY.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isFalse();
+    }
+
+    @Test
+    @DisplayName("LOADING 단계에서 로딩 완료 요청을 허용한다")
+    void loadingLoadComplete() {
+        // given
+        ClientMsg message = new ClientMsg.LoadComplete(1L);
+
+        // when
+        boolean accepted = GamePhase.LOADING.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isTrue();
+    }
+
+    @Test
+    @DisplayName("PLAYING 단계에서 로딩 완료 요청을 무시한다")
+    void playingLoadComplete() {
+        // given
+        ClientMsg message = new ClientMsg.LoadComplete(1L);
+
+        // when
+        boolean accepted = GamePhase.PLAYING.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isFalse();
+    }
 }

@@ -168,6 +168,7 @@ public final class LobbyController {
             // 아래 메시지는 아직 로비에서 처리하지 않는다.
             case ServerMsg.Chat ignored -> {}
             case ServerMsg.ReadyState ignored -> {}
+            case ServerMsg.LoadGame ignored -> {}
             case ServerMsg.Start ignored -> {
                 startButton.setEnabled(false);
                 startButton.setText("어깨빵 피하기");
