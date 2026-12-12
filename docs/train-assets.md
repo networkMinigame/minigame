@@ -6,4 +6,5 @@
 - 승객의 위치는 **양발 사이의 바닥점**이다. 스프라이트를 그릴 왼쪽 위 좌표는 `(footX - size / 2, footY - size)`다. 카메라 좌표를 뺀 다음 각 분할 칸 안에서만 그린다. 깊이 순서는 발의 Y 좌표가 작은 캐릭터부터다.
 - 문을 열 때는 객차 위에 `door.backdrop`을 얹고, 같은 사각형 안에서만 `door.panel`을 왼쪽으로 민다. 문 앞을 걷는 고양이는 그 위에 그린다.
 - 가방은 1P부터 차례로 선택한다. `bagOffsetXFacingRight`, `bagOffsetXFacingLeft`, `bagOffsetY`는 플레이어 **스프라이트 왼쪽 위** 기준이다. 걷기 프레임이 바뀌어도 가방은 해당 플레이어와 함께 그린다.
+- 종료 버튼·취소 버튼(`quit-wood-*`, `cancel-wood-*`, 172×68)과 종료 확인 대화상자 배경(`quit-dialog-panel.png`, 452×276)은 [피그마 UI 컴포넌트 보드](https://www.figma.com/design/LAU5Tj6zViumSCpRjGhBik/?node-id=215-2)에서 1배로 내보냈다. 버튼 그림은 둘레에 그림자 여백이 들어 있어 실제 판자는 160×52다.
 - 카운터 숫자와 타이머는 분할 화면을 그린 뒤 Swing 텍스트로 표시한다. 판정용 번호는 마감 순간 승객 위치를 고정한 뒤 그린다. 가방을 멘 플레이어는 승객 목록에서 제외한다.
