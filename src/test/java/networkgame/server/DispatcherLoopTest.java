@@ -784,6 +784,31 @@ class DispatcherLoopTest {
     }
 
     @Test
+    @DisplayName("10초가 된 tick에 들어온 마지막 로딩 완료로는 경기를 시작하지 않는다")
+    void ignoresLoadCompleteAtTimeout() {
+        // given
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> second = connect(200);
+        join(200, "구름", 1);
+        long loadingId = requestStart(100, first);
+        completeLoading(100, loadingId);
+        sessionManager.receive(100, new ClientMsg.Pong(0));
+        sessionManager.receive(200, new ClientMsg.Pong(0));
+        dispatcherLoop.tick(9_000);
+        first.clear();
+        second.clear();
+
+        // when
+        sessionManager.receive(200, new ClientMsg.LoadComplete(loadingId));
+        dispatcherLoop.tick(10_000);
+
+        // then
+        assertThat(first).containsExactly(new ServerMsg.LoadingCancelled(loadingId));
+        assertThat(second).containsExactly(new ServerMsg.LoadingCancelled(loadingId));
+    }
+
+    @Test
     @DisplayName("경기 시작 후 퇴장한 참가자는 LEFT로 알리고 응답 기록을 제거한다")
     void removesPlayerLeavingAfterStart() {
         // given

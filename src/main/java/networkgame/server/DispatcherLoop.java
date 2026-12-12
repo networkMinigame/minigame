@@ -66,9 +66,9 @@ public final class DispatcherLoop implements Runnable {
      * @param nowMillis 단조 증가 시계의 밀리초 값. 테스트에서는 대기 없이 시각을 전달한다
      */
     void tick(long nowMillis) {
+        cancelTimedOutLoading(nowMillis);
         processPendingEvents(nowMillis);
         disconnectTimedOut(nowMillis);
-        cancelTimedOutLoading(nowMillis);
         sendPingIfDue(nowMillis);
     }
 
