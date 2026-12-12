@@ -21,11 +21,16 @@ class DispatcherLoopLoggingTest {
     private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager);
     private final Logger logger = (Logger) LoggerFactory.getLogger(DispatcherLoop.class);
     private final ListAppender<ILoggingEvent> capturedLogs = new ListAppender<>();
+    private final Logger gameLogger = (Logger) LoggerFactory.getLogger(GameManager.class);
+    private Level originalGameLevel;
     private Level originalLevel;
 
     @BeforeEach
     void captureLogs() {
         originalLevel = logger.getLevel();
+        originalGameLevel = gameLogger.getLevel();
+        gameLogger.setLevel(Level.DEBUG);
+        gameLogger.addAppender(capturedLogs);
         logger.setLevel(Level.DEBUG);
         capturedLogs.start();
         logger.addAppender(capturedLogs);
@@ -34,6 +39,8 @@ class DispatcherLoopLoggingTest {
     @AfterEach
     void restoreLogger() {
         logger.detachAppender(capturedLogs);
+        gameLogger.detachAppender(capturedLogs);
+        gameLogger.setLevel(originalGameLevel);
         capturedLogs.stop();
         logger.setLevel(originalLevel);
     }

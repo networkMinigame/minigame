@@ -60,5 +60,9 @@ public sealed interface ServerMsg {
 
     /** 전원 준비가 끝나 게임을 시작한다. */
     @JsonTypeName("START")
-    record Start() implements ServerMsg {}
+    record Start(List<GamePlayerInfo> players) implements ServerMsg {
+        public Start {
+            players = List.copyOf(players);
+        }
+    }
 }
