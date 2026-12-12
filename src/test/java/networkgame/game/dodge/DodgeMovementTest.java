@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import networkgame.game.MiniGame;
+import networkgame.game.MovementGame;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,13 +30,15 @@ class DodgeMovementTest {
 
     @ParameterizedTest
     @CsvSource({"RIGHT,2.5,1.5", "LEFT,0.5,1.5", "DOWN,1.5,2.5", "UP,1.5,0.5"})
-    @DisplayName("누른 방향으로 0.5초 동안 한 칸 이동한다")
-    void movesInPressedDirection(Direction direction, double x, double y) {
+    @DisplayName("공통 게임 인터페이스로 입력과 갱신을 호출하면 누른 방향으로 이동한다")
+    void movesThroughMiniGameInterface(Direction direction, double x, double y) {
         // given
-        match.setPressedDirections(7, Set.of(direction));
+        MiniGame game = match;
+        MovementGame movement = match;
+        movement.setPressedDirections(7, Set.of(direction));
 
         // when
-        match.movePlayers(500);
+        game.updateGame(500);
 
         // then
         assertThat(positionOf(7)).isEqualTo(new DodgeArena.Position(x, y));

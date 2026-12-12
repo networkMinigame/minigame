@@ -5,13 +5,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import networkgame.game.MovementGame;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** 경기 상태는 DispatcherLoop 스레드에서만 변경한다. */
-public final class DodgeMatch {
+public final class DodgeMatch implements MovementGame {
     private static final Logger log = LoggerFactory.getLogger(DodgeMatch.class);
     private static final double MOVE_CELLS_PER_SECOND = 2.0;
 
@@ -45,12 +46,18 @@ public final class DodgeMatch {
         return players.stream().map(PlayerInfo::id).distinct().count() != players.size();
     }
 
+    @Override
     public void setPressedDirections(int playerId, Set<Direction> pressedDirections) {
         if (!hasParticipant(playerId)) {
             log.debug("경기 이동 입력 무시 playerId={} reason=NOT_PARTICIPANT", playerId);
             return;
         }
         pressedDirectionsByPlayerId.put(playerId, Set.copyOf(pressedDirections));
+    }
+
+    @Override
+    public void updateGame(long elapsedMillis) {
+        movePlayers(elapsedMillis);
     }
 
     /** 지난 갱신 이후 경과 시간(밀리초)만큼 이동한다. 시계 조회와 대기는 호출자가 담당한다. */
