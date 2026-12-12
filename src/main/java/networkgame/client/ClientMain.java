@@ -4,13 +4,17 @@ import com.formdev.flatlaf.FlatLightLaf;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import networkgame.client.controller.ClientFrontController;
+import networkgame.client.controller.ReconnectController;
 import networkgame.client.lobby.controller.LobbyController;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.client.network.Client;
 import networkgame.lobby.LobbyWalkArea;
+import networkgame.protocol.ClientMsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -61,8 +65,17 @@ public class ClientMain {
         }
 
         SwingUtilities.invokeLater(() -> {
-            new LobbyController(assets, walkArea, client, playerName, CHARACTER_INDEX).show();
+            startClient(client, assets, walkArea, new ClientMsg.Join(playerName, CHARACTER_INDEX));
         });
+    }
+
+    private static void startClient(Client client, LobbyAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
+        JFrame window = new JFrame();
+        LobbyController lobby = new LobbyController(assets, walkArea, client::send);
+        ReconnectController reconnect =
+                new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
+        new ClientFrontController(window, client, join, lobby, () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."))
+                .start();
     }
 
     // 대화상자도 Swing 화면이라 EDT에서 띄운다.
