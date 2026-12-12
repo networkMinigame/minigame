@@ -19,7 +19,7 @@ class MoveSenderTest {
     @DisplayName("처음 넌긴 위치는 MOVE로 보낸다")
     void sendsFirstPosition() {
         // given
-        Player player = new Player(0, "모카", 0, 300, 400, Direction.DOWN, false);
+        Player player = new Player(0, "모카", 0, 300, 400, Direction.DOWN, false, false);
 
         // when
         moveSender.sendIfChanged(player);
@@ -32,12 +32,12 @@ class MoveSenderTest {
     @DisplayName("위치와 방향이 그대로면 다시 보내지 않는다")
     void skipsUnchangedPosition() {
         // given
-        Player player = new Player(0, "모카", 0, 300, 400, Direction.DOWN, false);
+        Player player = new Player(0, "모카", 0, 300, 400, Direction.DOWN, false, false);
         moveSender.sendIfChanged(player);
         sent.clear();
 
         // when
-        moveSender.sendIfChanged(new Player(0, "모카", 0, 300, 400, Direction.DOWN, false));
+        moveSender.sendIfChanged(new Player(0, "모카", 0, 300, 400, Direction.DOWN, false, false));
 
         // then
         assertThat(sent).isEmpty();
@@ -47,12 +47,12 @@ class MoveSenderTest {
     @DisplayName("벽 끝에서 방향만 바뀌어도 MOVE로 보낸다")
     void sendsDirectionOnlyChange() {
         // given
-        Player player = new Player(0, "모카", 0, 300, 400, Direction.DOWN, false);
+        Player player = new Player(0, "모카", 0, 300, 400, Direction.DOWN, false, false);
         moveSender.sendIfChanged(player);
         sent.clear();
 
         // when
-        moveSender.sendIfChanged(new Player(0, "모카", 0, 300, 400, Direction.LEFT, false));
+        moveSender.sendIfChanged(new Player(0, "모카", 0, 300, 400, Direction.LEFT, false, false));
 
         // then
         assertThat(sent).containsExactly(new ClientMsg.Move(300, 400, Direction.LEFT));
