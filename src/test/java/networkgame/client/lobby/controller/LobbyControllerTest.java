@@ -59,7 +59,7 @@ class LobbyControllerTest {
         SwingUtilities.invokeAndWait(() -> controller.handle(new ServerMsg.Welcome(0, List.of())));
 
         // when
-        SwingUtilities.invokeAndWait(() -> controller.handle(new ServerMsg.Start()));
+        SwingUtilities.invokeAndWait(() -> controller.handle(new ServerMsg.Start(List.of())));
 
         // then
         SwingUtilities.invokeAndWait(() -> {
