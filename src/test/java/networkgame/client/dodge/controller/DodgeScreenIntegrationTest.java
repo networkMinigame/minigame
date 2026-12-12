@@ -1,0 +1,194 @@
+package networkgame.client.dodge.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+
+import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
+import java.awt.image.BufferedImage;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import javax.swing.JFrame;
+import javax.swing.SwingUtilities;
+import networkgame.client.assets.ClientAssets;
+import networkgame.client.controller.ClientFrontController;
+import networkgame.client.dodge.view.DodgeView;
+import networkgame.client.dodge.view.assets.DodgeAssetLoader;
+import networkgame.client.lobby.controller.LobbyController;
+import networkgame.client.lobby.view.assets.LobbyAssetLoader;
+import networkgame.client.lobby.view.assets.LobbyAssets;
+import networkgame.client.network.Client;
+import networkgame.lobby.LobbyWalkArea;
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.MessageCodec;
+import networkgame.protocol.ServerMsg;
+import networkgame.util.Utf8LineReader;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class DodgeScreenIntegrationTest {
+    private static ClientAssets assets;
+    private static final ServerMsg.Start START = new ServerMsg.Start(
+            List.of(new GamePlayerInfo(0, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5)));
+    private final List<Peer> peers = new ArrayList<>();
+    private ServerSocket listener;
+
+    @BeforeAll
+    static void loadAssets() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "실제 TCP 연결과 Swing 창을 사용하는 테스트입니다.");
+        LobbyAssets lobby = LobbyAssetLoader.load();
+        assets = new ClientAssets(lobby, DodgeAssetLoader.load(lobby.arena()));
+    }
+
+    @BeforeEach
+    void connectTwoClients() throws Exception {
+        listener = new ServerSocket(0, 2, InetAddress.getLoopbackAddress());
+        for (String name : List.of("Dong9", "박지호")) {
+            Client client = new Client(listener.getInetAddress().getHostAddress(), listener.getLocalPort());
+            Socket socket = listener.accept();
+            socket.setSoTimeout(3000);
+            JFrame[] window = new JFrame[1];
+            SwingUtilities.invokeAndWait(() -> {
+                window[0] = new JFrame();
+                new ClientFrontController(
+                                window[0],
+                                client,
+                                new ClientMsg.Join(name, 0),
+                                new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
+                                () -> new DodgeController(
+                                        assets.dodge(),
+                                        character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)),
+                                () -> {})
+                        .start();
+            });
+            Peer peer = new Peer(client, socket, new Utf8LineReader(socket.getInputStream()), window[0]);
+            peers.add(peer);
+            assertThat(MessageCodec.decodeClient(peer.input().readLine())).isEqualTo(new ClientMsg.Join(name, 0));
+        }
+    }
+
+    @AfterEach
+    void closeClients() throws Exception {
+        try {
+            for (Peer peer : peers) {
+                SwingUtilities.invokeAndWait(peer.window()::dispose);
+                peer.client().close();
+                peer.socket().close();
+            }
+        } finally {
+            if (listener != null) listener.close();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1000,650", "650,950", "1500,500"})
+    @DisplayName("두 TCP 클라이언트가 START의 닉네임 색상 좌표를 같은 화면으로 표시한다")
+    void rendersSameMatchOnBothClients(int width, int height) throws Exception {
+        // given
+        prepareBothScreens();
+
+        // when
+        for (Peer peer : peers) deliver(peer, START);
+
+        // then
+        assertThat(render(peers.get(0), width, height)).isEqualTo(render(peers.get(1), width, height));
+    }
+
+    @Test
+    @DisplayName("START 직후 LEFT를 받아도 중복 START가 퇴장한 참가자를 복원하지 않는다")
+    void doesNotRestoreDepartedPlayerOnDuplicateStart() throws Exception {
+        // given
+        prepareBothScreens();
+        for (Peer peer : peers) deliver(peer, START, new ServerMsg.Left(1));
+        int[] before = render(peers.getFirst(), 1000, 650);
+
+        // when
+        for (Peer peer : peers) deliver(peer, START);
+
+        // then
+        assertThat(render(peers.getFirst(), 1000, 650)).isEqualTo(before);
+        assertThat(render(peers.get(1), 1000, 650)).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("경기 화면에서 창을 닫으면 두 TCP 연결과 Reader Writer가 종료된다")
+    void closesConnectionsAndNetworkThreadsInGame() throws Exception {
+        // given
+        prepareBothScreens();
+        for (Peer peer : peers) deliver(peer, START);
+        List<Thread> networkThreads = Thread.getAllStackTraces().entrySet().stream()
+                .filter(entry -> Arrays.stream(entry.getValue())
+                        .anyMatch(frame -> frame.getClassName().startsWith("networkgame.client.network.")))
+                .map(Map.Entry::getKey)
+                .toList();
+
+        // when
+        for (Peer peer : peers) SwingUtilities.invokeAndWait(peer.window()::dispose);
+        for (Thread thread : networkThreads) thread.join(3000);
+
+        // then
+        for (Peer peer : peers) assertThat(peer.input().readLine()).isNull();
+        assertThat(networkThreads).hasSize(4).allMatch(thread -> !thread.isAlive());
+    }
+
+    private void prepareBothScreens() throws Exception {
+        for (Peer peer : peers) {
+            assertThat(deliver(peer, new ServerMsg.LoadGame(1))).containsExactly(new ClientMsg.LoadComplete(1));
+            SwingUtilities.invokeAndWait(
+                    () -> assertThat(peer.window().getContentPane()).isInstanceOf(DodgeView.class));
+        }
+    }
+
+    private static List<ClientMsg> deliver(Peer peer, ServerMsg... messages) throws Exception {
+        for (ServerMsg message : messages) send(peer, message);
+        send(peer, new ServerMsg.Ping(1));
+        List<ClientMsg> replies = readUntilPong(peer);
+        SwingUtilities.invokeAndWait(() -> {});
+        send(peer, new ServerMsg.Ping(2));
+        replies.addAll(readUntilPong(peer));
+        return replies;
+    }
+
+    private static void send(Peer peer, ServerMsg message) throws Exception {
+        peer.socket().getOutputStream().write((MessageCodec.encode(message) + "\n").getBytes(StandardCharsets.UTF_8));
+        peer.socket().getOutputStream().flush();
+    }
+
+    private static List<ClientMsg> readUntilPong(Peer peer) throws Exception {
+        List<ClientMsg> replies = new ArrayList<>();
+        while (true) {
+            ClientMsg reply = MessageCodec.decodeClient(peer.input().readLine());
+            if (reply instanceof ClientMsg.Pong) return replies;
+            replies.add(reply);
+        }
+    }
+
+    private static int[] render(Peer peer, int width, int height) throws Exception {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        SwingUtilities.invokeAndWait(() -> {
+            peer.window().getContentPane().setSize(width, height);
+            Graphics2D graphics = image.createGraphics();
+            try {
+                peer.window().getContentPane().paint(graphics);
+            } finally {
+                graphics.dispose();
+            }
+        });
+        return image.getRGB(0, 0, width, height, null, 0, width);
+    }
+
+    private record Peer(Client client, Socket socket, Utf8LineReader input, JFrame window) {}
+}

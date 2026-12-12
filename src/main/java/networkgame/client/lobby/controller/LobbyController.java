@@ -26,16 +26,14 @@ public final class LobbyController implements ScreenController {
     private final LobbyState state = new LobbyState();
     private final LobbyMovement movement;
     private final MoveSender moveSender;
-    private final GameStart gameStart;
+    private boolean inputEnabled = true;
     private final LobbyView lobby;
     private final JPanel content = new JPanel(new BorderLayout());
-    private String windowTitle = "미니게임 · 로비";
     private final JButton startButton = new JButton("게임 시작");
 
     public LobbyController(LobbyAssets assets, LobbyWalkArea walkArea, Consumer<ClientMsg> send) {
         movement = new LobbyMovement(walkArea);
         moveSender = new MoveSender(send);
-        gameStart = new GameStart(send, this::prepareArena);
         lobby = new LobbyView(state::findAll, assets);
         content.add(lobby, BorderLayout.CENTER);
         content.add(startButton, BorderLayout.SOUTH);
@@ -54,7 +52,7 @@ public final class LobbyController implements ScreenController {
 
     @Override
     public String windowTitle() {
-        return windowTitle;
+        return "미니게임 · 로비";
     }
 
     @Override
@@ -68,13 +66,10 @@ public final class LobbyController implements ScreenController {
             case ServerMsg.Left left -> state.removeByPlayerId(left.id());
             case ServerMsg.Moved moved ->
                 state.moveRemote(moved.id(), moved.x(), moved.y(), moved.direction(), nowMillis());
-            case ServerMsg.LoadGame load -> gameStart.load(load.loadingId());
-            case ServerMsg.Start start -> {
-                gameStart.start();
-                startButton.setEnabled(false);
-                startButton.setText("어깨빵 피하기");
-                windowTitle = "미니게임 · 어깨빵 피하기";
-                log.info("기존 경기장 배경 전환");
+            case ServerMsg.LoadingCancelled cancelled -> {
+                inputEnabled = true;
+                startButton.setEnabled(true);
+                log.info("로딩 취소 후 로비 입력 재개 loadingId={}", cancelled.loadingId());
             }
             default -> {}
         }
@@ -83,7 +78,7 @@ public final class LobbyController implements ScreenController {
     @Override
     public void updateFrame(Set<Direction> pressed) {
         Player player = state.findLocalPlayer();
-        if (player != null && gameStart.canMove()) {
+        if (player != null && inputEnabled) {
             state.save(movement.moveOneFrame(player, pressed));
         }
         state.stopIdleRemotePlayers(nowMillis());
@@ -93,19 +88,15 @@ public final class LobbyController implements ScreenController {
     @Override
     public void sendPendingInput() {
         Player localPlayer = state.findLocalPlayer();
-        if (localPlayer != null && gameStart.canMove()) {
+        if (localPlayer != null && inputEnabled) {
             moveSender.sendIfChanged(localPlayer);
         }
     }
 
     @Override
     public void deactivate() {
+        inputEnabled = false;
         startButton.setEnabled(false);
-    }
-
-    private void prepareArena() {
-        startButton.setEnabled(false);
-        lobby.showArena();
     }
 
     private static long nowMillis() {

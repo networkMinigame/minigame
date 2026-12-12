@@ -94,7 +94,7 @@ class ReconnectControllerTest {
             reconnectedClient.set(connected);
             JFrame nextWindow = new JFrame();
             reconnectedWindow.set(nextWindow);
-            new ClientFrontController(nextWindow, connected, join, new TestScreen(), () -> {}).start();
+            new ClientFrontController(nextWindow, connected, join, new TestScreen(), TestScreen::new, () -> {}).start();
             started.countDown();
         });
 

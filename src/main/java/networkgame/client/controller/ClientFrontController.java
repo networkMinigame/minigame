@@ -3,6 +3,8 @@ package networkgame.client.controller;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.Set;
+import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -24,6 +26,7 @@ public final class ClientFrontController {
     private final Client client;
     private final ClientMsg.Join join;
     private final Runnable onDisconnected;
+    private final GameScreenTransition gameTransition;
     private ScreenController currentScreen;
     private boolean closing;
     private Timer[] timers;
@@ -33,12 +36,14 @@ public final class ClientFrontController {
             Client client,
             ClientMsg.Join join,
             ScreenController initialScreen,
+            Supplier<ScreenController> createGameScreen,
             Runnable onDisconnected) {
         this.window = window;
         this.client = client;
         this.join = join;
         this.currentScreen = initialScreen;
         this.onDisconnected = onDisconnected;
+        gameTransition = new GameScreenTransition(initialScreen, createGameScreen, this::switchToScreen, client::send);
     }
 
     public void start() {
@@ -71,19 +76,23 @@ public final class ClientFrontController {
     private void configureInputAndTimers() {
         ArrowKeys keys = new ArrowKeys(window);
         timers = new Timer[] {
-            new Timer(FRAME_MILLIS, event -> currentScreen.updateFrame(keys.pressed())),
-            new Timer(INPUT_SEND_MILLIS, event -> currentScreen.sendPendingInput())
+            new Timer(
+                    FRAME_MILLIS,
+                    event -> currentScreen.updateFrame(gameTransition.isLoading() ? Set.of() : keys.pressed())),
+            new Timer(INPUT_SEND_MILLIS, event -> {
+                if (!gameTransition.isLoading()) currentScreen.sendPendingInput();
+            })
         };
     }
 
     private void startMessageHandlersAndJoin() {
         client.start(
-                serverMsg -> SwingUtilities.invokeLater(() -> handleIfOpen(serverMsg)),
+                serverMsg -> SwingUtilities.invokeLater(() -> handleServerMessageIfOpen(serverMsg)),
                 () -> SwingUtilities.invokeLater(this::connectionLost));
         client.send(join);
     }
 
-    private void handleIfOpen(ServerMsg serverMsg) {
+    private void handleServerMessageIfOpen(ServerMsg serverMsg) {
         if (closing) {
             return;
         }
@@ -91,7 +100,10 @@ public final class ClientFrontController {
             closeOnReject(reject.reason());
             return;
         }
-        currentScreen.handle(serverMsg);
+        boolean handledByTransition = gameTransition.handleTransitionMessage(serverMsg);
+        if (!handledByTransition) {
+            currentScreen.handle(serverMsg);
+        }
         window.setTitle(currentScreen.windowTitle());
     }
 

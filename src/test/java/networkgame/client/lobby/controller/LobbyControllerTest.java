@@ -53,19 +53,22 @@ class LobbyControllerTest {
     }
 
     @Test
-    @DisplayName("기존 START 수신 시 경기장 배경 전환의 제목과 버튼 표시를 유지한다")
-    void preservesExistingStartPresentation() throws Exception {
+    @DisplayName("로딩 취소 후 로비의 제목과 시작 버튼을 복구한다")
+    void resumesLobbyAfterLoadingCancelled() throws Exception {
         // given
-        SwingUtilities.invokeAndWait(() -> controller.handle(new ServerMsg.Welcome(0, List.of())));
+        SwingUtilities.invokeAndWait(() -> {
+            controller.handle(new ServerMsg.Welcome(0, List.of()));
+            controller.deactivate();
+        });
 
         // when
-        SwingUtilities.invokeAndWait(() -> controller.handle(new ServerMsg.Start(List.of())));
+        SwingUtilities.invokeAndWait(() -> controller.handle(new ServerMsg.LoadingCancelled(1)));
 
         // then
         SwingUtilities.invokeAndWait(() -> {
-            assertThat(controller.windowTitle()).isEqualTo("미니게임 · 어깨빵 피하기");
-            assertThat(startButton.getText()).isEqualTo("어깨빵 피하기");
-            assertThat(startButton.isEnabled()).isFalse();
+            assertThat(controller.windowTitle()).isEqualTo("미니게임 · 로비");
+            assertThat(startButton.getText()).isEqualTo("게임 시작");
+            assertThat(startButton.isEnabled()).isTrue();
         });
     }
 
