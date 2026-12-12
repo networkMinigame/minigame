@@ -105,7 +105,7 @@ class DispatcherLoopLoggingTest {
     }
 
     @Test
-    @DisplayName("경기 중 중복 시작은 DEBUG로 기록하고 시작 INFO를 다시 남기지 않는다")
+    @DisplayName("로딩 중 중복 시작은 DEBUG로 기록하고 시작 INFO를 다시 남기지 않는다")
     void logsRepeatedStartAtDebugLevel() {
         // given
         join(100, "모카");
@@ -122,7 +122,7 @@ class DispatcherLoopLoggingTest {
         assertThat(capturedLogs.list).singleElement().satisfies(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
             assertThat(event.getFormattedMessage())
-                    .contains("게임 시작 무시", "sessionId=200", "reason=PHASE_NOT_LOBBY", "phase=PLAYING");
+                    .contains("게임 시작 무시", "sessionId=200", "reason=PHASE_NOT_LOBBY", "phase=LOADING");
         });
     }
 

@@ -45,6 +45,7 @@ public final class LobbyController {
     private final Client client;
     private final ClientMsg.Join join;
     private final MoveSender moveSender;
+    private final GameStart gameStart;
 
     // 창을 닫았거나 입장 거절·연결 끊김을 처리하기 시작하면 true. 이후 도착한 서버 메시지는 버린다.
     private boolean closing;
@@ -65,6 +66,7 @@ public final class LobbyController {
         this.movement = new LobbyMovement(walkArea);
         this.join = new ClientMsg.Join(name, character);
         this.moveSender = new MoveSender(client::send);
+        this.gameStart = new GameStart(client::send, this::prepareArena);
     }
 
     /**
@@ -125,7 +127,9 @@ public final class LobbyController {
 
     // 내 고양이를 옮기고, MOVED가 끊긴 다른 고양이를 멈춘 뒤 다시 그려 달라고 요청한다.
     private void updateFrame(Set<Direction> pressed, LobbyView lobby) {
-        moveLocalPlayer(pressed);
+        if (gameStart.canMove()) {
+            moveLocalPlayer(pressed);
+        }
         state.stopIdleRemotePlayers(nowMillis());
         lobby.renderFrame();
     }
@@ -141,9 +145,14 @@ public final class LobbyController {
 
     private void sendLocalMove() {
         Player localPlayer = state.findLocalPlayer();
-        if (localPlayer != null) {
+        if (canSendMove(localPlayer)) {
             moveSender.sendIfChanged(localPlayer);
         }
+    }
+
+    // 로딩 중 보낸 MOVE는 서버가 무시하는데 MoveSender는 보낸 것으로 기억해, START 뒤 위치가 어긋난다.
+    private boolean canSendMove(Player localPlayer) {
+        return localPlayer != null && gameStart.canMove();
     }
 
     private void handleIfOpen(ServerMsg message) {
@@ -168,13 +177,19 @@ public final class LobbyController {
             // 아래 메시지는 아직 로비에서 처리하지 않는다.
             case ServerMsg.Chat ignored -> {}
             case ServerMsg.ReadyState ignored -> {}
+            case ServerMsg.LoadGame(long loadingId) -> gameStart.load(loadingId);
+            case ServerMsg.LoadingCancelled ignored -> {}
             case ServerMsg.Start ignored -> {
-                startButton.setEnabled(false);
+                gameStart.start();
                 startButton.setText("어깨빵 피하기");
                 window.setTitle("미니게임 · 어깨빵 피하기");
-                lobby.showArena();
             }
         }
+    }
+
+    private void prepareArena() {
+        startButton.setEnabled(false);
+        lobby.showArena();
     }
 
     private void closeOnReject(RejectReason reason) {

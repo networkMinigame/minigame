@@ -63,6 +63,7 @@ public final class DispatcherLoop implements Runnable {
      * @param nowMillis 단조 증가 시계의 밀리초 값. 테스트에서는 대기 없이 시각을 전달한다
      */
     void tick(long nowMillis) {
+        cancelTimedOutLoading(nowMillis);
         processPendingEvents(nowMillis);
         disconnectTimedOut(nowMillis);
         sendPingIfDue(nowMillis);
@@ -133,6 +134,15 @@ public final class DispatcherLoop implements Runnable {
         for (long recipient : playerManager.sessionIds()) {
             sessionManager.send(recipient, left);
         }
+        cancelLoadingIfParticipantLeft(sessionId);
+    }
+
+    private void cancelTimedOutLoading(long nowMillis) {
+        gameManager.cancelLoadingIfTimedOut(nowMillis).ifPresent(this::sendToJoinedPlayers);
+    }
+
+    private void cancelLoadingIfParticipantLeft(long sessionId) {
+        gameManager.cancelLoadingIfParticipantLeft(sessionId).ifPresent(this::sendToJoinedPlayers);
     }
 
     private void processClientMessage(long sessionId, ClientMsg message, long nowMillis) {
@@ -174,9 +184,10 @@ public final class DispatcherLoop implements Runnable {
         switch (message) {
             case ClientMsg.Join join -> join(sessionId, join, nowMillis);
             case ClientMsg.Move move -> playerManager.move(sessionId, move.x(), move.y(), move.direction());
-            case ClientMsg.StartRequest ignored -> tryStartGame(sessionId);
+            case ClientMsg.StartRequest ignored -> tryStartGame(sessionId, nowMillis);
             case ClientMsg.Ready ignored -> {}
             case ClientMsg.Chat ignored -> {}
+            case ClientMsg.LoadComplete loadComplete -> completeLoading(sessionId, loadComplete.loadingId());
             case ClientMsg.Pong ignored -> recordPong(sessionId, nowMillis);
         }
     }
@@ -225,18 +236,30 @@ public final class DispatcherLoop implements Runnable {
         }
     }
 
-    /** 입장자의 첫 시작 요청을 승인하고 모든 입장자에게 한 번만 START를 보낸다. */
-    private void tryStartGame(long sessionId) {
+    /** 시작 요청을 승인하면 경기 명단을 만들고 참가자에게 LOAD_GAME을 보낸다. 직전에 승인한 이동을 먼저 보낸다. */
+    private void tryStartGame(long sessionId, long nowMillis) {
         if (!hasJoined(sessionId)) {
             log.info("게임 시작 거절 sessionId={} reason=NOT_JOINED", sessionId);
             return;
         }
-        gameManager.tryStartGame(sessionId, playerManager.players()).ifPresent(this::broadcastStart);
+        gameManager
+                .tryStartGame(sessionId, playerManager.players(), playerManager.sessionIds(), nowMillis)
+                .ifPresent(loadGame -> {
+                    broadcastMoves();
+                    sendToJoinedPlayers(loadGame);
+                });
     }
 
-    private void broadcastStart(ServerMsg.Start start) {
-        for (long recipient : playerManager.sessionIds()) {
-            sessionManager.send(recipient, start);
+    private void completeLoading(long sessionId, long loadingId) {
+        gameManager.completeLoading(sessionId, loadingId).ifPresent(start -> {
+            log.info("로딩 완료 START 전송 loadingId={}", loadingId);
+            sendToJoinedPlayers(start);
+        });
+    }
+
+    private void sendToJoinedPlayers(ServerMsg serverMsg) {
+        for (long joinedSessionId : playerManager.sessionIds()) {
+            sessionManager.send(joinedSessionId, serverMsg);
         }
     }
 

@@ -17,27 +17,60 @@ final class GameManager {
     private final GameProgress progress = new GameProgress();
     private DodgeMatch currentMatch;
 
-    boolean acceptsClientMessage(ClientMsg message) {
-        return progress.acceptsClientMessage(message);
+    boolean acceptsClientMessage(ClientMsg clientMsg) {
+        return progress.acceptsClientMessage(clientMsg);
     }
 
     GamePhase phase() {
         return progress.phase();
     }
 
-    Optional<ServerMsg.Start> tryStartGame(long requestedBy, List<PlayerInfo> players) {
-        if (!DodgeArena.canStartWith(players.size())) {
+    Optional<ServerMsg.LoadGame> tryStartGame(
+            long requestedBy, List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
+        if (hasInvalidPlayerCount(players)) {
             log.info("게임 시작 거절 sessionId={} reason=INVALID_PLAYER_COUNT playerCount={}", requestedBy, players.size());
             return Optional.empty();
         }
         DodgeMatch matchToStart = new DodgeMatch(players);
-        if (!progress.startGameFromLobby()) {
+        LoadingRound round = progress.startLoadingFromLobby(sessionIds, nowMillis);
+        if (round == null) {
             log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", requestedBy, phase());
             return Optional.empty();
         }
         currentMatch = matchToStart;
         log.info("게임 시작 sessionId={} participants={}", requestedBy, currentMatch.participants());
-        List<GamePlayerInfo> startingPlayers = currentMatch.participants().stream()
+        return Optional.of(new ServerMsg.LoadGame(round.getLoadingId()));
+    }
+
+    Optional<ServerMsg.Start> completeLoading(long sessionId, long loadingId) {
+        if (!progress.markReadyAndStartIfAllReady(sessionId, loadingId)) {
+            return Optional.empty();
+        }
+        return Optional.of(toStartMessage(currentMatch));
+    }
+
+    Optional<ServerMsg.LoadingCancelled> cancelLoadingIfParticipantLeft(long sessionId) {
+        return cancelMatch(progress.cancelLoadingIfParticipantLeft(sessionId));
+    }
+
+    Optional<ServerMsg.LoadingCancelled> cancelLoadingIfTimedOut(long nowMillis) {
+        return cancelMatch(progress.cancelLoadingIfTimedOut(nowMillis));
+    }
+
+    private Optional<ServerMsg.LoadingCancelled> cancelMatch(LoadingRound cancelledRound) {
+        if (cancelledRound == null) {
+            return Optional.empty();
+        }
+        currentMatch = null;
+        return Optional.of(new ServerMsg.LoadingCancelled(cancelledRound.getLoadingId()));
+    }
+
+    private boolean hasInvalidPlayerCount(List<PlayerInfo> players) {
+        return !DodgeArena.canStartWith(players.size());
+    }
+
+    private ServerMsg.Start toStartMessage(DodgeMatch match) {
+        List<GamePlayerInfo> startingPlayers = match.participants().stream()
                 .map(player -> new GamePlayerInfo(
                         player.playerId(),
                         player.name(),
@@ -45,7 +78,7 @@ final class GameManager {
                         player.position().x(),
                         player.position().y()))
                 .toList();
-        return Optional.of(new ServerMsg.Start(startingPlayers));
+        return new ServerMsg.Start(startingPlayers);
     }
 
     DodgeMatch currentMatch() {
