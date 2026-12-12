@@ -60,7 +60,7 @@ d.node(1030, 290, 80, 360, "socket", ["socket"])
 d.rect(1230, 330, 230, 200, "process", r=12)
 d.text(1345, 380, "SERVER", size=13, weight=700, color="#57606a")
 d.text(1345, 418, "서버 :12345", size=16, weight=600)
-d.text(1345, 448, "구조는 v1 참고", size=13, weight=400, color="#57606a")
+d.text(1345, 448, "구조는 server.md", size=13, weight=400, color="#57606a")
 
 # 생성 · 시작
 d.arrow([(482, 205), (698, 205)], "make", "② 연결", (590, 205))
@@ -101,6 +101,6 @@ for i, (kind, label) in enumerate([("recv", "수신"), ("send", "전송"), ("mak
     x = 60 + i * 260
     d.arrow([(x, 905), (x + 60, 905)], kind)
     d.text(x + 74, 905, label, size=15, weight=500, anchor="start")
-d.text(1460, 905, "서버 내부는 v1 전체도", size=13, weight=400, color="#57606a", anchor="end")
+d.text(1460, 905, "서버 내부는 server.md", size=13, weight=400, color="#57606a", anchor="end")
 
 d.save(HERE / "overview.svg")

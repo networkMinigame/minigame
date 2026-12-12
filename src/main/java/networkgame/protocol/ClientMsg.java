@@ -34,4 +34,8 @@ public sealed interface ClientMsg {
 
     @JsonTypeName("READY")
     record Ready(boolean ready) implements ClientMsg {}
+
+    /** 받은 LOAD_GAME의 loadingId로 로딩을 마쳤다고 알린다. */
+    @JsonTypeName("LOAD_COMPLETE")
+    record LoadComplete(long loadingId) implements ClientMsg {}
 }

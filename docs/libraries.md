@@ -105,7 +105,7 @@ panel.add(joinButton, "span 2, align center");   // 두 칸 합쳐서 가운데
 
 ## 5. Jackson: 메시지 직렬화
 
-JSON 직렬화에는 Jackson을 사용한다. 메시지 형식과 목록은 [메시지 목록](thread-diagram/v1/protocol.md#메시지-목록)이 단일 출처. 한 줄이 메시지 하나이므로 JSON 출력에 줄바꿈을 넣지 않는다.
+JSON 직렬화에는 Jackson을 사용한다. 메시지 형식과 목록은 `networkgame.protocol`의 `ClientMsg`·`ServerMsg`가 단일 출처. 한 줄이 메시지 하나이므로 JSON 출력에 줄바꿈을 넣지 않는다.
 
 **Jackson**: 인터페이스에 어노테이션을 달면 `type` 필드로 알아서 구분
 

@@ -1,6 +1,22 @@
-# 스레드 구조도 v2 (클라이언트)
+# 스레드 구조도 v2
 
-> M1 GUI 클라이언트 기준(#34). 클라이언트만 그린다. 시간 순서는 [sequence.md](sequence.md) (입장, 창 닫기). 서버 구조와 메시지 목록은 [v1](../v1/)이 그대로 기준이다. v1의 클라이언트 부분은 M0 콘솔 시절 기록이다.
+> 이 문서는 M1 GUI 클라이언트(#34)를 다룬다. 클라이언트 시간 순서는 [sequence.md](sequence.md) (입장, 창 닫기), 서버 스레드·공유 상태·연결 종료는 [server.md](server.md)에 있다.
+
+## 이름
+
+서버와 클라이언트가 같은 이름을 쓴다.
+
+| 이름 | 뜻 |
+|---|---|
+| **Reader** | 소켓에서 한 줄씩 읽는 스레드. 클래스는 `ReadHandler` |
+| **Writer** | 자기 sendQueue에서 꺼내 소켓에 쓰는 스레드. 클래스는 `WriteHandler` |
+| **sendQueue** | Writer마다 하나 있는 보낼 메시지 큐 (`LinkedBlockingQueue`) |
+| **receiveQueue** | 서버에 하나. 모든 Reader가 넣고 DispatcherLoop만 꺼낸다 |
+| **Acceptor** | 서버에서 접속을 받아 Session을 만드는 스레드 |
+| **DispatcherLoop** | 서버에서 요청을 처리하고 응답을 만드는 단일 스레드 (`dispatcher-loop`) |
+| **EDT** | 클라이언트의 Swing 화면 스레드 |
+
+`ReadHandler`·`WriteHandler`는 서버(`networkgame.server.session`)와 클라이언트에 같은 이름으로 있고 패키지로 구분한다. `java.io.Reader`/`Writer`와 겹치지 않게 `Handler`를 붙였다.
 
 ## 전체도: 스레드 배치
 
@@ -10,7 +26,7 @@
 
 ![v2 클라이언트 상세도](detail.svg)
 
-색과 선 규칙은 [`svg.py`](../svg.py) 첫 주석이 단일 출처다. Reader·Writer·sendQueue 같은 이름의 뜻은 [v1 이름 표](../v1/README.md#이름)를 따른다.
+색과 선 규칙은 [`svg.py`](../svg.py) 첫 주석이 단일 출처다.
 
 ## 스레드별 역할
 
@@ -34,4 +50,5 @@
 ```bash
 python docs/thread-diagram/v2/overview.py
 python docs/thread-diagram/v2/detail.py
+python docs/thread-diagram/v2/server.py
 ```

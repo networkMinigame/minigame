@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" font-family="Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">
+<rect width="1000" height="560" rx="12" fill="#ffffff"/>
+<defs><marker id="arrow-tcp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/></marker><marker id="arrow-recv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0969da"/></marker><marker id="arrow-loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1a7f37"/></marker><marker id="arrow-send" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#bf8700"/></marker><marker id="arrow-make" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8c959f"/></marker><marker id="arrow-close" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#cf222e"/></marker></defs>
+<rect x="40" y="24" width="160" height="40" rx="8" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="120.0" y="44.0" font-size="15" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#1f2328">Client</text>
+<rect x="560" y="24" width="300" height="40" rx="8" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="710.0" y="44.0" font-size="15" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#1f2328">Server  :12345</text>
+<rect x="20" y="84" width="200" height="450" rx="12" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.6"/>
+<text x="120" y="300" font-size="15" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#1f2328">Client</text>
+<text x="120" y="322" font-size="13" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">(클라이언트 전체도)</text>
+<rect x="340" y="84" width="640" height="450" rx="12" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.6"/>
+<rect x="765" y="104" width="200" height="56" rx="8" fill="#ffffff" stroke="#0969da" stroke-width="1.6"/>
+<text x="865.0" y="122.0" font-size="15" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#1f2328">Acceptor</text>
+<text x="865.0" y="142.0" font-size="13" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">accept() · Session 등록</text>
+<rect x="270" y="170" width="440" height="330" rx="10" fill="#ffffff" stroke="#57606a" stroke-width="1.4" stroke-dasharray="6 4"/>
+<text x="525" y="194" font-size="15" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#1f2328">Session (접속마다 하나)</text>
+<text x="525" y="216" font-size="12" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">close()는 CAS로 한 번만 실행</text>
+<line x1="340" y1="230" x2="340" y2="500" stroke="#8c959f" stroke-width="1.6"/>
+<rect x="290" y="250" width="200" height="56" rx="8" fill="#ffffff" stroke="#0969da" stroke-width="1.6"/>
+<text x="390.0" y="268.0" font-size="15" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#1f2328">Reader</text>
+<text x="390.0" y="288.0" font-size="13" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">readLine() · decodeClient()</text>
+<rect x="290" y="400" width="200" height="56" rx="8" fill="#ffffff" stroke="#0969da" stroke-width="1.6"/>
+<text x="390.0" y="418.0" font-size="15" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#1f2328">Writer</text>
+<text x="390.0" y="438.0" font-size="13" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">JSON 한 줄 전송</text>
+<rect x="530" y="400" width="160" height="56" rx="8" fill="#fff8c5" stroke="#bf8700" stroke-width="1.6"/>
+<text x="610.0" y="418.0" font-size="15" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#1f2328">sendQueue</text>
+<text x="610.0" y="438.0" font-size="13" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">ServerMsg</text>
+<rect x="765" y="238" width="200" height="80" rx="8" fill="#fff8c5" stroke="#bf8700" stroke-width="1.6"/>
+<text x="865.0" y="258.0" font-size="15" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#1f2328">receiveQueue</text>
+<text x="865.0" y="278.0" font-size="13" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">Received(sessionId, msg)</text>
+<text x="865.0" y="298.0" font-size="13" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">Leave(sessionId)</text>
+<rect x="765" y="387" width="200" height="82" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.6"/>
+<text x="865.0" y="408.0" font-size="15" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#1f2328">DispatcherLoop</text>
+<text x="865.0" y="428.0" font-size="13" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">33ms마다 큐 처리</text>
+<text x="865.0" y="448.0" font-size="13" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">입장자·진행 단계 관리</text>
+<path d="M 763 132 L 660 132 L 660 168" fill="none" stroke="#8c959f" stroke-width="1.8" marker-end="url(#arrow-make)"/>
+<text x="676" y="150" font-size="12" font-weight="400" text-anchor="start" dominant-baseline="middle" fill="#57606a">Session.start()</text>
+<path d="M 220 278 L 288 278" fill="none" stroke="#57606a" stroke-width="1.8" marker-end="url(#arrow-tcp)"/>
+<rect x="236" y="268" width="36" height="18" rx="4" fill="#ffffff"/>
+<text x="254" y="278" font-size="11" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#57606a">TCP</text>
+<path d="M 290 428 L 222 428" fill="none" stroke="#57606a" stroke-width="1.8" marker-end="url(#arrow-tcp)"/>
+<rect x="238" y="418" width="36" height="18" rx="4" fill="#ffffff"/>
+<text x="256" y="428" font-size="11" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#57606a">TCP</text>
+<path d="M 490 278 L 763 278" fill="none" stroke="#0969da" stroke-width="1.8" marker-end="url(#arrow-recv)"/>
+<text x="623" y="261" font-size="12" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">수신 메시지 · 연결 종료</text>
+<path d="M 865 318 L 865 385" fill="none" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arrow-loop)"/>
+<text x="881" y="351" font-size="12" font-weight="400" text-anchor="start" dominant-baseline="middle" fill="#57606a">poll()</text>
+<path d="M 765 428 L 692 428" fill="none" stroke="#bf8700" stroke-width="1.8" marker-end="url(#arrow-send)"/>
+<text x="865" y="490" font-size="12" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">SessionManager를 통해 응답 전달</text>
+<path d="M 530 428 L 492 428" fill="none" stroke="#bf8700" stroke-width="1.8" marker-end="url(#arrow-send)"/>
+<text x="510" y="382" font-size="11" font-weight="400" text-anchor="middle" dominant-baseline="middle" fill="#57606a">take()</text>
+</svg>

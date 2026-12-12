@@ -55,7 +55,7 @@
 5. **`payload`를 String으로 두지 않는다**
    - JSON 안에 JSON 문자열 → 파싱 두 번. 타입별 record로 바로 받기
 6. 자잘한 것
-   - 메시지는 Jackson으로 JSON 한 줄씩 주고받는다. 형식과 목록은 [메시지 목록](thread-diagram/v1/protocol.md#메시지-목록)
+   - 메시지는 Jackson으로 JSON 한 줄씩 주고받는다. 형식과 목록은 `networkgame.protocol`의 `ClientMsg`·`ServerMsg`
    - **DB(JDBC) 제외**: 한 판 끝나면 끝나는 게임. 전적 저장은 여유 되면
    - **가상 스레드**: 써도 되지만 4인 게임에선 일반 스레드와 차이 없음. 팀이 익숙한 쪽으로
    - **팀 전원 JDK 버전 통일**: sealed / switch 패턴 매칭은 JDK 21+
@@ -124,6 +124,6 @@ switch (msg) {
 
 - [ ] HP를 미니게임 안에서도 깎이게 할지, 아이템으로만 깎이게 할지
 - [x] 메시지 프로토콜: JSON(Jackson) 한 줄로 정함. 문자열(`TYPE|a|b`)은 메시지마다 나누고 바꾸는 코드를 직접 짜야 해서 뺌
-- [x] 메시지 목록: [메시지 목록](thread-diagram/v1/protocol.md#메시지-목록)
+- [x] 메시지 목록: `networkgame.protocol`의 `ClientMsg`·`ServerMsg`
 - [ ] 첫 미니게임 2~3개 선정
 - [ ] 라운드 수, 아이템/보상 수치

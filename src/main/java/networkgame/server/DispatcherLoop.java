@@ -66,6 +66,7 @@ public final class DispatcherLoop implements Runnable {
      * @param nowMillis 단조 증가 시계의 밀리초 값. 테스트에서는 대기 없이 시각을 전달한다
      */
     void tick(long nowMillis) {
+        cancelTimedOutLoading(nowMillis);
         processPendingEvents(nowMillis);
         disconnectTimedOut(nowMillis);
         sendPingIfDue(nowMillis);
@@ -136,6 +137,28 @@ public final class DispatcherLoop implements Runnable {
         for (long recipient : playerManager.sessionIds()) {
             sessionManager.send(recipient, left);
         }
+        cancelLoadingIfParticipantLeft(sessionId);
+    }
+
+    private void cancelTimedOutLoading(long nowMillis) {
+        LoadingRound cancelledRound = gameProgress.cancelLoadingIfTimedOut(nowMillis);
+        if (cancelledRound == null) {
+            return;
+        }
+        cancelMatch(cancelledRound);
+    }
+
+    private void cancelLoadingIfParticipantLeft(long sessionId) {
+        LoadingRound cancelledRound = gameProgress.cancelLoadingIfParticipantLeft(sessionId);
+        if (cancelledRound == null) {
+            return;
+        }
+        cancelMatch(cancelledRound);
+    }
+
+    private void cancelMatch(LoadingRound cancelledRound) {
+        dodgeMatch = null;
+        sendToJoinedPlayers(new ServerMsg.LoadingCancelled(cancelledRound.getLoadingId()));
     }
 
     private void processClientMessage(long sessionId, ClientMsg message, long nowMillis) {
@@ -177,9 +200,10 @@ public final class DispatcherLoop implements Runnable {
         switch (message) {
             case ClientMsg.Join join -> join(sessionId, join, nowMillis);
             case ClientMsg.Move move -> playerManager.move(sessionId, move.x(), move.y(), move.direction());
-            case ClientMsg.StartRequest ignored -> tryStartGame(sessionId);
+            case ClientMsg.StartRequest ignored -> tryStartGame(sessionId, nowMillis);
             case ClientMsg.Ready ignored -> {}
             case ClientMsg.Chat ignored -> {}
+            case ClientMsg.LoadComplete loadComplete -> completeLoading(sessionId, loadComplete.loadingId());
             case ClientMsg.Pong ignored -> recordPong(sessionId, nowMillis);
         }
     }
@@ -228,8 +252,8 @@ public final class DispatcherLoop implements Runnable {
         }
     }
 
-    /** 입장자의 첫 시작 요청을 승인하고 모든 입장자에게 한 번만 START를 보낸다. */
-    private void tryStartGame(long sessionId) {
+    /** 시작 요청을 승인하면 경기 명단을 만들고 참가자에게 LOAD_GAME을 보낸다. 직전에 승인한 이동을 먼저 보낸다. */
+    private void tryStartGame(long sessionId, long nowMillis) {
         if (!hasJoined(sessionId)) {
             log.info("게임 시작 거절 sessionId={} reason=NOT_JOINED", sessionId);
             return;
@@ -240,17 +264,34 @@ public final class DispatcherLoop implements Runnable {
                     "게임 시작 거절 sessionId={} reason=INVALID_PLAYER_COUNT playerCount={}", sessionId, participants.size());
             return;
         }
-        if (!gameProgress.startGameFromLobby()) {
+        LoadingRound round = gameProgress.startLoadingFromLobby(playerManager.sessionIds(), nowMillis);
+        if (round == null) {
             return;
         }
         dodgeMatch = new DodgeMatch(participants);
         log.info("게임 시작 sessionId={} participants={}", sessionId, dodgeMatch.participants());
-        broadcastStart();
+        broadcastMoves();
+        sendToParticipants(round, new ServerMsg.LoadGame(round.getLoadingId()));
     }
 
-    private void broadcastStart() {
-        for (long recipient : playerManager.sessionIds()) {
-            sessionManager.send(recipient, new ServerMsg.Start());
+    private void completeLoading(long sessionId, long loadingId) {
+        boolean started = gameProgress.markReadyAndStartIfAllReady(sessionId, loadingId);
+        if (!started) {
+            return;
+        }
+        log.info("로딩 완료 START 전송 loadingId={}", loadingId);
+        sendToJoinedPlayers(new ServerMsg.Start());
+    }
+
+    private void sendToParticipants(LoadingRound round, ServerMsg message) {
+        for (long participantSessionId : round.getParticipantSessionIds()) {
+            sessionManager.send(participantSessionId, message);
+        }
+    }
+
+    private void sendToJoinedPlayers(ServerMsg message) {
+        for (long joinedSessionId : playerManager.sessionIds()) {
+            sessionManager.send(joinedSessionId, message);
         }
     }
 

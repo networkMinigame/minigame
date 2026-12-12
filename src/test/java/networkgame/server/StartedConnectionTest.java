@@ -113,6 +113,11 @@ class StartedConnectionTest {
                 receive(second, secondInput, ServerMsg.Welcome.class);
                 receive(first, firstInput, ServerMsg.Joined.class);
                 send(first, new ClientMsg.StartRequest());
+                long loadingId =
+                        receive(first, firstInput, ServerMsg.LoadGame.class).loadingId();
+                receive(second, secondInput, ServerMsg.LoadGame.class);
+                send(first, new ClientMsg.LoadComplete(loadingId));
+                send(second, new ClientMsg.LoadComplete(loadingId));
                 receive(first, firstInput, ServerMsg.Start.class);
                 receive(second, secondInput, ServerMsg.Start.class);
             } catch (Exception error) {

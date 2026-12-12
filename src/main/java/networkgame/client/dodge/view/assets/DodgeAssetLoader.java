@@ -2,28 +2,62 @@ package networkgame.client.dodge.view.assets;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import networkgame.client.assets.ResourceImages;
+import networkgame.protocol.Direction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class DodgeAssetLoader {
     private static final Logger log = LoggerFactory.getLogger(DodgeAssetLoader.class);
-    private static final String ARENA = "map/shoulder-bash-arena-grass-v4.png";
+    private static final String DOG_DIRECTORY = "enemies/helmet-dog";
+    private static final Set<Direction> SUPPORTED_DIRECTIONS =
+            EnumSet.of(Direction.DOWN, Direction.LEFT, Direction.RIGHT);
+    private static final int RUN_FRAMES = 3;
 
     private DodgeAssetLoader() {}
 
-    public static DodgeAssets load() throws IOException {
-        BufferedImage arena = readArena();
-        DogSprites dogs = DogAssetLoader.load();
-        log.info("경기 에셋 로딩 완료 arena={} width={} height={}", ARENA, arena.getWidth(), arena.getHeight());
+    public static DodgeAssets load(BufferedImage arena) throws IOException {
+        Objects.requireNonNull(arena, "경기장 이미지가 필요합니다.");
+        DogSprites dogs = loadDogs(DOG_DIRECTORY);
+        log.info("경기 에셋 준비 완료 arenaWidth={} arenaHeight={}", arena.getWidth(), arena.getHeight());
         return new DodgeAssets(arena, dogs);
     }
 
-    private static BufferedImage readArena() throws IOException {
+    static DogSprites loadDogs(String directory) throws IOException {
+        Map<Direction, BufferedImage> ready = new EnumMap<>(Direction.class);
+        Map<Direction, List<BufferedImage>> run = new EnumMap<>(Direction.class);
+        for (Direction direction : SUPPORTED_DIRECTIONS) {
+            String facing = direction.name().toLowerCase(Locale.ROOT);
+            ready.put(direction, read(directory + "/dog_ready_" + facing + "_01.png"));
+            List<BufferedImage> frames = new ArrayList<>();
+            for (int frame = 1; frame <= RUN_FRAMES; frame++) {
+                frames.add(read(
+                        directory + "/dog_run_" + facing + "_" + String.format(Locale.ROOT, "%02d", frame) + ".png"));
+            }
+            run.put(direction, List.copyOf(frames));
+        }
+        log.info(
+                "강아지 에셋 로딩 완료 directory={} directions={} readyFrames={} runFramesPerDirection={}",
+                directory,
+                SUPPORTED_DIRECTIONS,
+                ready.size(),
+                RUN_FRAMES);
+        return new DogSprites(ready, run);
+    }
+
+    private static BufferedImage read(String path) throws IOException {
         try {
-            return ResourceImages.read(ARENA);
+            return ResourceImages.read(path);
         } catch (IOException error) {
-            log.error("경기장 에셋 로딩 실패 path={}", ARENA, error);
+            log.error("강아지 에셋 로딩 실패 path={}", path, error);
             throw error;
         }
     }
