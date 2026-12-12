@@ -50,6 +50,10 @@ public sealed interface ServerMsg {
         }
     }
 
+    /** 참가자에게 경기 화면 로딩을 지시한다. 로딩을 마치면 같은 loadingId로 LOAD_COMPLETE를 보낸다. */
+    @JsonTypeName("LOAD_GAME")
+    record LoadGame(long loadingId) implements ServerMsg {}
+
     /** 전원 준비가 끝나 게임을 시작한다. */
     @JsonTypeName("START")
     record Start() implements ServerMsg {}

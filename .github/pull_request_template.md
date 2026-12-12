@@ -13,8 +13,8 @@
 <!--
 스레드·큐·클래스 구조를 바꿨다면 docs/thread-diagram의 그림을 붙여주세요. 해당 없으면 이 칸은 지워주세요.
 
-SVG: ![세션 확대도](https://github.com/networkMinigame/minigame/blob/커밋SHA/docs/thread-diagram/v1/session.svg?raw=true)
-md:  [세션 확대도](https://github.com/networkMinigame/minigame/blob/커밋SHA/docs/thread-diagram/v1/session.md)
+SVG: ![클라이언트 전체도](https://github.com/networkMinigame/minigame/blob/커밋SHA/docs/thread-diagram/v2/overview.svg?raw=true)
+md:  [클라이언트 시간 순서](https://github.com/networkMinigame/minigame/blob/커밋SHA/docs/thread-diagram/v2/sequence.md)
 Mermaid: ```mermaid 블록을 그대로 붙이면 PR 화면에서 그려짐
 
 - 브랜치 이름 대신 커밋 SHA를 쓰세요. 머지하면 브랜치가 자동으로 지워져서 브랜치 주소는 깨집니다

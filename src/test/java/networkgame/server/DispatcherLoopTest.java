@@ -666,8 +666,8 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("입장자의 시작 요청을 모든 참가자에게 알린다")
-    void startsForAll() {
+    @DisplayName("입장자의 시작 요청을 받으면 참가자 모두에게 LOAD_GAME을 보낸다")
+    void sendsLoadGameToAllParticipants() {
         // given
         List<ServerMsg> first = connect(100);
         join(100, "모카", 0);
@@ -681,12 +681,12 @@ class DispatcherLoopTest {
         dispatcherLoop.tick(0);
 
         // then
-        assertThat(first).containsExactly(new ServerMsg.Start());
-        assertThat(second).containsExactly(new ServerMsg.Start());
+        assertThat(first).singleElement().isInstanceOf(ServerMsg.LoadGame.class);
+        assertThat(second).containsExactlyElementsOf(first);
     }
 
     @Test
-    @DisplayName("입장하지 않은 연결은 게임을 시작할 수 없다")
+    @DisplayName("입장하지 않은 연결은 로딩을 시작할 수 없다")
     void ignoresUnjoinedStart() {
         // given
         List<ServerMsg> first = connect(100);
@@ -703,35 +703,56 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("시작 요청을 반복해도 START를 다시 보내지 않는다")
-    void startsOnlyOnce() {
+    @DisplayName("마지막 참가자가 로딩을 마치면 모두에게 START를 보낸다")
+    void startsWhenAllParticipantsLoaded() {
         // given
-        connect(300);
-        join(300, "추가참가자", 2);
         List<ServerMsg> first = connect(100);
         join(100, "모카", 0);
-        sessionManager.receive(100, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
+        List<ServerMsg> second = connect(200);
+        join(200, "구름", 1);
+        long loadingId = requestStart(100, first);
+        completeLoading(100, loadingId);
         first.clear();
+        second.clear();
 
         // when
-        sessionManager.receive(100, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
+        completeLoading(200, loadingId);
 
         // then
-        assertThat(first).isEmpty();
+        assertThat(first).containsExactly(new ServerMsg.Start());
+        assertThat(second).containsExactly(new ServerMsg.Start());
     }
 
     @Test
-    @DisplayName("시작 직후 퇴장한 참가자는 LEFT로 알리고 응답 기록을 제거한다")
-    void removesPlayerLeavingAfterStart() {
+    @DisplayName("시작 요청 직전에 승인한 이동은 LOAD_GAME보다 먼저 보낸다")
+    void sendsPendingMoveBeforeLoadGame() {
         // given
         connect(100);
         join(100, "모카", 0);
+        List<ServerMsg> second = connect(200);
+        join(200, "구름", 1);
+        second.clear();
+        sessionManager.receive(100, new ClientMsg.Move(100, 200, Direction.DOWN));
+        sessionManager.receive(200, new ClientMsg.StartRequest());
+
+        // when
+        dispatcherLoop.tick(0);
+
+        // then
+        assertThat(second).hasExactlyElementsOfTypes(ServerMsg.Moved.class, ServerMsg.LoadGame.class);
+    }
+
+    @Test
+    @DisplayName("경기 시작 후 퇴장한 참가자는 LEFT로 알리고 응답 기록을 제거한다")
+    void removesPlayerLeavingAfterStart() {
+        // given
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
         List<ServerMsg> remaining = connect(200);
         join(200, "구름", 1);
-        sessionManager.receive(100, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
+        long loadingId = requestStart(100, first);
+        completeLoading(100, loadingId);
+        completeLoading(200, loadingId);
         remaining.clear();
 
         // when
@@ -751,8 +772,9 @@ class DispatcherLoopTest {
         join(300, "추가참가자", 2);
         List<ServerMsg> responses = connect(100);
         join(100, "모카", 0);
-        sessionManager.receive(100, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
+        long loadingId = requestStart(100, responses);
+        completeLoading(100, loadingId);
+        completeLoading(300, loadingId);
         responses.clear();
         sessionManager.receive(100, new ClientMsg.Pong(0));
 
@@ -765,16 +787,17 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("시작 후 퇴장해 빈자리가 생겨도 신규 입장은 거절한다")
+    @DisplayName("경기 시작 후 퇴장해 빈자리가 생겨도 신규 입장은 거절한다")
     void continuesAfterStartAndLeave() {
         // given
         connect(300);
         join(300, "추가참가자", 2);
-        connect(100);
+        List<ServerMsg> first = connect(100);
         join(100, "모카", 0);
-        sessionManager.receive(100, new ClientMsg.StartRequest());
-        sessionManager.leave(100);
-        dispatcherLoop.tick(0);
+        long loadingId = requestStart(100, first);
+        completeLoading(100, loadingId);
+        completeLoading(300, loadingId);
+        leave(100);
         List<ServerMsg> newcomer = connect(200);
 
         // when
@@ -892,6 +915,22 @@ class DispatcherLoopTest {
 
     private void move(long sessionId, double x, double y, Direction direction) {
         sessionManager.receive(sessionId, new ClientMsg.Move(x, y, direction));
+        dispatcherLoop.tick(0);
+    }
+
+    private long requestStart(long sessionId, List<ServerMsg> responses) {
+        sessionManager.receive(sessionId, new ClientMsg.StartRequest());
+        dispatcherLoop.tick(0);
+        return responses.stream()
+                .filter(ServerMsg.LoadGame.class::isInstance)
+                .map(ServerMsg.LoadGame.class::cast)
+                .findFirst()
+                .orElseThrow()
+                .loadingId();
+    }
+
+    private void completeLoading(long sessionId, long loadingId) {
+        sessionManager.receive(sessionId, new ClientMsg.LoadComplete(loadingId));
         dispatcherLoop.tick(0);
     }
 }
