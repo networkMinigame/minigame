@@ -2,6 +2,7 @@ package networkgame.protocol;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
+import java.util.Set;
 
 /**
  * 클라이언트가 서버로 보내는 메시지. 한 줄에 JSON 하나로 보내고, {@code type} 필드로 어떤 record인지 구분한다.
@@ -27,6 +28,14 @@ public sealed interface ClientMsg {
     /** 로비에서 내 고양이의 위치와 바라보는 방향. */
     @JsonTypeName("MOVE")
     record Move(double x, double y, Direction direction) implements ClientMsg {}
+
+    /** 경기에서 현재 누른 방향 전체를 보낸다. 대각선은 두 방향, 모든 키 해제는 빈 집합이다. */
+    @JsonTypeName("GAME_MOVE_INPUT")
+    record GameMoveInput(Set<Direction> pressedDirections) implements ClientMsg {
+        public GameMoveInput {
+            pressedDirections = Set.copyOf(pressedDirections);
+        }
+    }
 
     /** MVP에서 입장자가 즉시 게임 시작을 요청한다. */
     @JsonTypeName("START_REQUEST")
