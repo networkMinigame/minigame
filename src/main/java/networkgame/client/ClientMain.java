@@ -10,6 +10,7 @@ import javax.swing.SwingUtilities;
 import networkgame.client.assets.ClientAssets;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ReconnectController;
+import networkgame.client.dodge.controller.DodgeController;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.lobby.controller.LobbyController;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
@@ -17,6 +18,7 @@ import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.client.network.Client;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
+import networkgame.protocol.Direction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -79,7 +81,15 @@ public class ClientMain {
         LobbyController lobby = new LobbyController(assets.lobby(), walkArea, client::send);
         ReconnectController reconnect =
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
-        new ClientFrontController(window, client, join, lobby, () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."))
+        new ClientFrontController(
+                        window,
+                        client,
+                        join,
+                        lobby,
+                        () -> new DodgeController(
+                                assets.dodge(),
+                                character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)),
+                        () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."))
                 .start();
     }
 
