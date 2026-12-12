@@ -21,11 +21,11 @@ final class GameProgress {
         return phase.acceptsClientMessage(message);
     }
 
-    LoadingRound startLoadingFromLobby(List<Long> participantSessionIds) {
+    LoadingRound startLoadingFromLobby(List<Long> participantSessionIds, long nowMillis) {
         if (!isInLobby()) {
             return null;
         }
-        loadingRound = new LoadingRound(lastLoadingId + 1, participantSessionIds);
+        loadingRound = new LoadingRound(lastLoadingId + 1, participantSessionIds, nowMillis);
         lastLoadingId = loadingRound.getLoadingId();
         phase = GamePhase.LOADING;
         log.info("단계 전환 LOBBY -> LOADING loadingId={}", lastLoadingId);
@@ -44,6 +44,37 @@ final class GameProgress {
         loadingRound = null;
         log.info("단계 전환 LOADING -> PLAYING loadingId={}", completedLoadingId);
         return true;
+    }
+
+    LoadingRound cancelLoadingIfParticipantLeft(long sessionId) {
+        if (!isLoadingParticipant(sessionId)) {
+            return null;
+        }
+        log.info("로딩 취소 LOADING -> LOBBY loadingId={} leftSessionId={}", lastLoadingId, sessionId);
+        return cancelLoading();
+    }
+
+    LoadingRound cancelLoadingIfTimedOut(long nowMillis) {
+        if (!isLoadingTimedOut(nowMillis)) {
+            return null;
+        }
+        log.warn("로딩 시간 초과로 취소 LOADING -> LOBBY loadingId={}", lastLoadingId);
+        return cancelLoading();
+    }
+
+    private LoadingRound cancelLoading() {
+        LoadingRound cancelledRound = loadingRound;
+        phase = GamePhase.LOBBY;
+        loadingRound = null;
+        return cancelledRound;
+    }
+
+    private boolean isLoadingParticipant(long sessionId) {
+        return isLoading() && loadingRound.hasParticipant(sessionId);
+    }
+
+    private boolean isLoadingTimedOut(long nowMillis) {
+        return isLoading() && loadingRound.hasTimedOut(nowMillis);
     }
 
     private boolean isInLobby() {

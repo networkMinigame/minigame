@@ -54,6 +54,10 @@ public sealed interface ServerMsg {
     @JsonTypeName("LOAD_GAME")
     record LoadGame(long loadingId) implements ServerMsg {}
 
+    /** 로딩 중 퇴장이나 시간 초과로 이번 경기를 취소한다. 받은 클라이언트는 로비로 돌아간다. */
+    @JsonTypeName("LOADING_CANCELLED")
+    record LoadingCancelled(long loadingId) implements ServerMsg {}
+
     /** 전원 준비가 끝나 게임을 시작한다. */
     @JsonTypeName("START")
     record Start() implements ServerMsg {}

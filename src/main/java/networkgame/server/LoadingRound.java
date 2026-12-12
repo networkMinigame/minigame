@@ -8,12 +8,14 @@ import org.slf4j.LoggerFactory;
 
 final class LoadingRound {
     private static final Logger log = LoggerFactory.getLogger(LoadingRound.class);
+    private static final long TIMEOUT_MILLIS = 10_000;
 
     private final long loadingId;
     private final List<Long> participantSessionIds;
     private final Set<Long> pendingSessionIds;
+    private final long startedMillis;
 
-    LoadingRound(long loadingId, List<Long> participantSessionIds) {
+    LoadingRound(long loadingId, List<Long> participantSessionIds, long startedMillis) {
         if (participantSessionIds.isEmpty()) {
             throw new IllegalArgumentException("로딩 참가자가 필요합니다.");
         }
@@ -21,6 +23,7 @@ final class LoadingRound {
         this.loadingId = loadingId;
         this.participantSessionIds = List.copyOf(participantSessionIds);
         this.pendingSessionIds = new HashSet<>(this.participantSessionIds);
+        this.startedMillis = startedMillis;
 
         log.info("로딩 회차 생성 loadingId={} participants={}", loadingId, this.participantSessionIds);
     }
@@ -31,6 +34,14 @@ final class LoadingRound {
 
     List<Long> getParticipantSessionIds() {
         return participantSessionIds;
+    }
+
+    boolean hasParticipant(long sessionId) {
+        return participantSessionIds.contains(sessionId);
+    }
+
+    boolean hasTimedOut(long nowMillis) {
+        return nowMillis - startedMillis >= TIMEOUT_MILLIS;
     }
 
     boolean markReadyAndCheckAllReady(long sessionId, long completedLoadingId) {
