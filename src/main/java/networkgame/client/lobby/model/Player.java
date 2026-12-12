@@ -12,9 +12,17 @@ import networkgame.protocol.PlayerInfo;
  * @param y         로비 지도 좌표. 고양이 발밑 가운데 지점이다
  * @param direction 바라보는 방향. 멈춘 뒤에도 마지막 방향을 유지한다
  * @param walking   {@code true}면 걷기 프레임을 돌려 그린다. 프로토콜에는 없는 값이라 클라이언트가 정한다
+ * @param ready     {@code true}면 닉네임 옆에 준비 체크를 그린다. 서버의 READY_STATE로 정해진다
  */
 public record Player(
-        int playerId, String name, int character, double x, double y, Direction direction, boolean walking) {
+        int playerId,
+        String name,
+        int character,
+        double x,
+        double y,
+        Direction direction,
+        boolean walking,
+        boolean ready) {
 
     /** 화면에 그리는 고양이의 한 변 길이(지도 px). */
     public static final int CAT_SIZE = 104;
@@ -25,7 +33,7 @@ public record Player(
      */
     Player moveTo(double x, double y, Direction direction) {
         boolean walking = x != this.x || y != this.y;
-        return new Player(playerId, name, character, x, y, direction, walking);
+        return new Player(playerId, name, character, x, y, direction, walking, ready);
     }
 
     /**
@@ -36,10 +44,14 @@ public record Player(
         return moveTo(x, y, direction);
     }
 
+    Player withReady(boolean ready) {
+        return new Player(playerId, name, character, x, y, direction, walking, ready);
+    }
+
     /**
      * 서버가 보낸 PlayerInfo를 멈춰 있는 Player로 바꾸는 메서드
      * @param playerInfo 플레이어 정보 walking 정보만 빼고 Player와 동일합니다.
-     * @return Player(walking = false)
+     * @return Player(walking = false, ready = false)
      */
     public static Player from(PlayerInfo playerInfo) {
         return new Player(
@@ -49,6 +61,7 @@ public record Player(
                 playerInfo.x(),
                 playerInfo.y(),
                 playerInfo.direction(),
+                false,
                 false);
     }
 }
