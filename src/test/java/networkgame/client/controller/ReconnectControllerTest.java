@@ -7,6 +7,7 @@ import java.awt.GraphicsEnvironment;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -94,7 +95,11 @@ class ReconnectControllerTest {
             reconnectedClient.set(connected);
             JFrame nextWindow = new JFrame();
             reconnectedWindow.set(nextWindow);
-            new ClientFrontController(nextWindow, connected, join, new TestScreen(), () -> {}).start();
+            ScreenRouter router = new ScreenRouter(
+                    Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.DODGE, TestScreen::new),
+                    ScreenType.DODGE,
+                    connected::send);
+            new ClientFrontController(nextWindow, connected, join, router, () -> {}).start();
             started.countDown();
         });
 
@@ -155,7 +160,7 @@ class ReconnectControllerTest {
         }
 
         @Override
-        public void handle(ServerMsg serverMsg) {}
+        public void handleServerMessage(ServerMsg serverMsg) {}
 
         @Override
         public void updateFrame(Set<Direction> pressed) {}

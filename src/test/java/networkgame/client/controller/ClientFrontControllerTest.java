@@ -10,9 +10,11 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -33,9 +35,12 @@ class ClientFrontControllerTest {
     private ServerSocket listener;
     private Socket peer;
     private Client client;
-    private ClientFrontController controller;
     private JFrame window;
     private RecordingScreen first;
+    private RecordingScreen game;
+    private int gameCreations;
+    private boolean failPreparation;
+    private Utf8LineReader input;
 
     @BeforeAll
     static void requireDisplay() {
@@ -51,10 +56,20 @@ class ClientFrontControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             window = new JFrame();
             first = new RecordingScreen("첫 화면");
-            controller = new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), first, () -> {});
-            controller.start();
+            Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
+                    ScreenType.LOBBY, () -> first,
+                    ScreenType.DODGE,
+                            () -> {
+                                if (failPreparation) throw new IllegalStateException("화면 준비 실패");
+                                gameCreations++;
+                                game = new RecordingScreen("경기 화면");
+                                return game;
+                            });
+            ScreenRouter router = new ScreenRouter(factories, ScreenType.DODGE, client::send);
+            new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), router, () -> {}).start();
         });
-        new Utf8LineReader(peer.getInputStream()).readLine();
+        input = new Utf8LineReader(peer.getInputStream());
+        input.readLine();
     }
 
     @AfterEach
@@ -80,20 +95,18 @@ class ClientFrontControllerTest {
     @DisplayName("화면 교체 시 창 내용과 서버 메시지 수신 대상이 함께 바뀐다")
     void switchesViewAndMessageRecipientTogether() throws Exception {
         // given
-        RecordingScreen next = new RecordingScreen("다음 화면");
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1), new ServerMsg.Start(List.of()));
+        RecordingScreen next = game;
+        SwingUtilities.invokeAndWait(() -> next.messages.clear());
         ServerMsg.Left message = new ServerMsg.Left(2);
 
         // when
-        SwingUtilities.invokeAndWait(() -> controller.switchToScreen(next));
-        peer.getOutputStream().write((MessageCodec.encode(message) + "\n").getBytes(StandardCharsets.UTF_8));
-        peer.getOutputStream().flush();
-        boolean messageArrived = next.messageReceived.await(3, TimeUnit.SECONDS);
+        sendAndWaitForEdt(message);
 
         // then
-        assertThat(messageArrived).isTrue();
         SwingUtilities.invokeAndWait(() -> {
             assertThat(window.getContentPane()).isSameAs(next.view());
-            assertThat(window.getTitle()).isEqualTo("다음 화면");
+            assertThat(window.getTitle()).isEqualTo("경기 화면");
             assertThat(first.messages).isEmpty();
             assertThat(next.messages).containsExactly(message);
             assertThat(next.messageHandledOnEdt).isTrue();
@@ -104,11 +117,12 @@ class ClientFrontControllerTest {
     @DisplayName("화면 교체 후 프레임 갱신과 입력 전송은 새 화면에만 전달한다")
     void sendsFramesAndInputOnlyToCurrentScreen() throws Exception {
         // given
-        RecordingScreen next = new RecordingScreen("다음 화면");
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+        RecordingScreen next = game;
 
         // when
+        sendAndWaitForEdt(new ServerMsg.Start(List.of()));
         SwingUtilities.invokeAndWait(() -> {
-            controller.switchToScreen(next);
             first.frames = 0;
             first.inputSends = 0;
         });
@@ -130,7 +144,7 @@ class ClientFrontControllerTest {
     @DisplayName("창을 닫으면 현재 화면과 관계없이 서버 연결을 닫는다")
     void closesConnectionWhenWindowCloses() throws Exception {
         // given
-        SwingUtilities.invokeAndWait(() -> controller.switchToScreen(new RecordingScreen("다음 화면")));
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1), new ServerMsg.Start(List.of()));
 
         // when
         SwingUtilities.invokeAndWait(window::dispose);
@@ -138,6 +152,156 @@ class ClientFrontControllerTest {
 
         // then
         assertThat(received).isEqualTo(-1);
+    }
+
+    @Test
+    @DisplayName("LOAD_GAME에서 경기 화면을 준비하고 같은 loadingId로 완료를 보낸다")
+    void preparesGameBeforeAcknowledgingLoad() throws Exception {
+        // when
+        List<ClientMsg> replies = sendAndWaitForEdt(new ServerMsg.LoadGame(5));
+
+        // then
+        assertThat(replies).containsExactly(new ClientMsg.LoadComplete(5));
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(window.getContentPane()).isSameAs(game.view());
+            assertThat(game.messages).isEmpty();
+            assertThat(gameCreations).isEqualTo(1);
+        });
+    }
+
+    @Test
+    @DisplayName("START는 화면을 새로 만들지 않고 준비한 경기 화면에 전달한다")
+    void startsPreparedScreen() throws Exception {
+        // given
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+        ServerMsg.Start start = new ServerMsg.Start(List.of());
+
+        // when
+        sendAndWaitForEdt(start);
+
+        // then
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(gameCreations).isEqualTo(1);
+            assertThat(game.messages).containsExactly(start);
+            assertThat(first.messages).isEmpty();
+            assertThat(game.messageHandledOnEdt).isTrue();
+        });
+    }
+
+    @Test
+    @DisplayName("중복 LOAD_GAME은 화면과 완료 알림을 다시 만들지 않는다")
+    void ignoresDuplicateLoad() throws Exception {
+        // given
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+
+        // when
+        List<ClientMsg> replies = sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+
+        // then
+        assertThat(replies).isEmpty();
+        SwingUtilities.invokeAndWait(() -> assertThat(gameCreations).isEqualTo(1));
+    }
+
+    @Test
+    @DisplayName("중복 START는 경기 화면에 다시 전달하지 않는다")
+    void ignoresDuplicateStart() throws Exception {
+        // given
+        ServerMsg.Start start = new ServerMsg.Start(List.of());
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1), start);
+
+        // when
+        sendAndWaitForEdt(start);
+
+        // then
+        SwingUtilities.invokeAndWait(() -> assertThat(game.messages).containsExactly(start));
+    }
+
+    @Test
+    @DisplayName("로딩 취소 시 로비로 복귀하고 로딩 중 받은 퇴장을 반영한다")
+    void returnsToLobbyWithDepartures() throws Exception {
+        // given
+        ServerMsg.Left left = new ServerMsg.Left(2);
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1), left);
+        ServerMsg.LoadingCancelled cancelled = new ServerMsg.LoadingCancelled(1);
+
+        // when
+        sendAndWaitForEdt(cancelled);
+
+        // then
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(window.getContentPane()).isSameAs(first.view());
+            assertThat(first.messages).containsExactly(left, cancelled);
+            assertThat(game.messages).containsExactly(left);
+        });
+    }
+
+    @Test
+    @DisplayName("현재 로딩과 다른 취소 알림은 경기 화면을 바꾸지 않는다")
+    void ignoresStaleCancellation() throws Exception {
+        // given
+        sendAndWaitForEdt(new ServerMsg.LoadGame(2));
+
+        // when
+        sendAndWaitForEdt(new ServerMsg.LoadingCancelled(1));
+
+        // then
+        SwingUtilities.invokeAndWait(() -> assertThat(window.getContentPane()).isSameAs(game.view()));
+    }
+
+    @Test
+    @DisplayName("화면 준비에 실패하면 완료 알림을 보내지 않는다")
+    void doesNotAcknowledgeFailedPreparation() throws Exception {
+        // given
+        SwingUtilities.invokeAndWait(() -> failPreparation = true);
+
+        // when
+        List<ClientMsg> replies = sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+
+        // then
+        assertThat(replies).isEmpty();
+    }
+
+    @Test
+    @DisplayName("로딩 중에는 이전 로비와 준비한 경기의 입력을 전송하지 않는다")
+    void blocksInputDuringLoading() throws Exception {
+        // given
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+        SwingUtilities.invokeAndWait(() -> first.inputSends = 0);
+
+        // when
+        boolean frameArrived = game.frameReceived.await(3, TimeUnit.SECONDS);
+
+        // then
+        assertThat(frameArrived).isTrue();
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(first.inputSends).isZero();
+            assertThat(game.inputSends).isZero();
+        });
+    }
+
+    private List<ClientMsg> sendAndWaitForEdt(ServerMsg... messages) throws Exception {
+        for (ServerMsg message : messages) {
+            peer.getOutputStream().write((MessageCodec.encode(message) + "\n").getBytes(StandardCharsets.UTF_8));
+        }
+        peer.getOutputStream()
+                .write((MessageCodec.encode(new ServerMsg.Ping(123)) + "\n").getBytes(StandardCharsets.UTF_8));
+        peer.getOutputStream().flush();
+        List<ClientMsg> replies = readUntilPong();
+        SwingUtilities.invokeAndWait(() -> {});
+        peer.getOutputStream()
+                .write((MessageCodec.encode(new ServerMsg.Ping(124)) + "\n").getBytes(StandardCharsets.UTF_8));
+        peer.getOutputStream().flush();
+        replies.addAll(readUntilPong());
+        return replies;
+    }
+
+    private List<ClientMsg> readUntilPong() throws Exception {
+        List<ClientMsg> replies = new ArrayList<>();
+        while (true) {
+            ClientMsg reply = MessageCodec.decodeClient(input.readLine());
+            if (reply instanceof ClientMsg.Pong) return replies;
+            replies.add(reply);
+        }
     }
 
     private static final class RecordingScreen implements ScreenController {
@@ -166,8 +330,8 @@ class ClientFrontControllerTest {
         }
 
         @Override
-        public void handle(ServerMsg message) {
-            messages.add(message);
+        public void handleServerMessage(ServerMsg serverMsg) {
+            messages.add(serverMsg);
             messageHandledOnEdt = SwingUtilities.isEventDispatchThread();
             messageReceived.countDown();
         }

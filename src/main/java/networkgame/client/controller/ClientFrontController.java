@@ -24,21 +24,18 @@ public final class ClientFrontController {
     private final Client client;
     private final ClientMsg.Join join;
     private final Runnable onDisconnected;
-    private ScreenController currentScreen;
+    private final ScreenRouter screenRouter;
     private boolean closing;
     private Timer[] timers;
 
     public ClientFrontController(
-            JFrame window,
-            Client client,
-            ClientMsg.Join join,
-            ScreenController initialScreen,
-            Runnable onDisconnected) {
+            JFrame window, Client client, ClientMsg.Join join, ScreenRouter screenRouter, Runnable onDisconnected) {
         this.window = window;
         this.client = client;
         this.join = join;
-        this.currentScreen = initialScreen;
+        this.screenRouter = screenRouter;
         this.onDisconnected = onDisconnected;
+        screenRouter.setScreenChangeListener(this::applyScreenToWindow);
     }
 
     public void start() {
@@ -48,12 +45,12 @@ public final class ClientFrontController {
         for (Timer timer : timers) {
             timer.start();
         }
-        startMessageHandlersAndJoin();
+        startReceivingAndSendJoin();
     }
 
     private void configureWindow() {
         window.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        switchToScreen(currentScreen);
+        applyScreenToWindow(screenRouter.currentScreen());
         window.setMinimumSize(new Dimension(620, 380));
         window.pack();
         window.setLocationRelativeTo(null);
@@ -71,50 +68,38 @@ public final class ClientFrontController {
     private void configureInputAndTimers() {
         ArrowKeys keys = new ArrowKeys(window);
         timers = new Timer[] {
-            new Timer(FRAME_MILLIS, event -> currentScreen.updateFrame(keys.pressed())),
-            new Timer(INPUT_SEND_MILLIS, event -> currentScreen.sendPendingInput())
+            new Timer(FRAME_MILLIS, event -> screenRouter.updateFrame(keys.pressed())),
+            new Timer(INPUT_SEND_MILLIS, event -> screenRouter.sendPendingInput())
         };
     }
 
-    private void startMessageHandlersAndJoin() {
+    private void startReceivingAndSendJoin() {
         client.start(
-                serverMsg -> SwingUtilities.invokeLater(() -> handleIfOpen(serverMsg)),
-                () -> SwingUtilities.invokeLater(this::connectionLost));
+                serverMsg -> SwingUtilities.invokeLater(() -> handleServerMessageIfOpen(serverMsg)),
+                () -> SwingUtilities.invokeLater(this::handleConnectionLost));
         client.send(join);
     }
 
-    private void handleIfOpen(ServerMsg serverMsg) {
+    private void handleServerMessageIfOpen(ServerMsg serverMsg) {
         if (closing) {
             return;
         }
         if (serverMsg instanceof ServerMsg.Reject reject) {
-            closeOnReject(reject.reason());
+            showRejectionAndClose(reject.reason());
             return;
         }
-        currentScreen.handle(serverMsg);
-        window.setTitle(currentScreen.windowTitle());
+        screenRouter.routeServerMessage(serverMsg);
+        window.setTitle(screenRouter.currentScreen().windowTitle());
     }
 
-    public void switchToScreen(ScreenController screen) {
-        if (closing) {
-            return;
-        }
-        if (currentScreen != null && !currentScreen.equals(screen)) {
-            currentScreen.deactivate();
-        }
-        currentScreen = screen;
-        applyCurrentScreenToWindow();
-        log.info("화면 전환 controller={}", screen.getClass().getSimpleName());
-    }
-
-    private void applyCurrentScreenToWindow() {
-        window.setContentPane(currentScreen.view());
-        window.setTitle(currentScreen.windowTitle());
+    private void applyScreenToWindow(ScreenController screen) {
+        window.setContentPane(screen.view());
+        window.setTitle(screen.windowTitle());
         window.revalidate();
         window.repaint();
     }
 
-    private void closeOnReject(RejectReason reason) {
+    private void showRejectionAndClose(RejectReason reason) {
         log.info("입장 거절 reason={}", reason);
         closing = true;
         stopScreenUpdates();
@@ -130,7 +115,7 @@ public final class ClientFrontController {
         };
     }
 
-    private void connectionLost() {
+    private void handleConnectionLost() {
         if (shouldSkipDisconnectDialog()) {
             return;
         }
@@ -145,7 +130,7 @@ public final class ClientFrontController {
     }
 
     private void stopScreenUpdates() {
-        currentScreen.deactivate();
+        screenRouter.deactivateCurrentScreen();
         if (timers != null) {
             for (Timer timer : timers) {
                 timer.stop();

@@ -1,97 +1,55 @@
-# 클라이언트 패키지 구조
+# 클라이언트 구조
 
-클라이언트는 화면별로 먼저 나누고, 화면 안에서 Model·View·Controller로 나눈다. 미니게임 화면이 붙으면 `lobby/`와 같은 모양으로 `client/<화면>/{model,view,controller}`를 하나 더 만든다. 스레드와 큐 규칙은 [스레드 구조도 v2](thread-diagram/v2/README.md)를 따른다.
+Main은 에셋과 화면 생성 방법을 준비하고, Front는 공통 요청 입구, Router는 화면 선택·전환을 맡는다. 화면별 코드는 Model·View·Controller로 나눈다. 스레드·큐 규칙은 [현재 스레드 구조도](thread-diagram/v2/README.md)를 따른다.
 
 ```mermaid
-flowchart TB
-    subgraph client["client · 진입점"]
-        ClientMain
-        NamePrompt
-    end
-
-    subgraph screens["client.controller · 화면 공용"]
-        ClientFrontController
-        ScreenController
-        ReconnectController
-    end
-
-    subgraph input["client.input · 화면 공용"]
-        ArrowKeys
-    end
-
-    subgraph lobby["client.lobby · 로비 화면"]
-        direction TB
-        subgraph controller["controller"]
-            LobbyController
-            MoveSender
-        end
-        subgraph view["view"]
-            LobbyView
-            LobbyStyle
-            subgraph assets["view.assets"]
-                LobbyAssetLoader
-                LobbyAssets
-            end
-        end
-        subgraph model["model · Swing·View·네트워크 모름"]
-            LobbyState
-            LobbyMovement
-            Player
-        end
-    end
-
-    subgraph network["client.network · 화면 공용"]
-        Client
-        ReadHandler
-        WriteHandler
-    end
-
-    ClientMain --> NamePrompt
-    ClientMain --> LobbyAssetLoader
-    ClientMain --> Client
-    ClientMain --> ClientFrontController
-    ClientFrontController --> ScreenController
-    ClientMain --> LobbyController
-    ClientMain --> ReconnectController
-    ReconnectController -- "reconnect" --> Client
-    ClientFrontController -- "start·send·close" --> Client
-    ClientFrontController -- "pressed()" --> ArrowKeys
-    LobbyController -. "implements" .-> ScreenController
-
-    LobbyController --> LobbyView
-    LobbyController --> LobbyState
-    LobbyController --> LobbyMovement
-    LobbyController --> MoveSender
-
-    LobbyView -- "읽기만" --> Player
-    LobbyView --> LobbyAssets
-    LobbyView --> LobbyStyle
-    MoveSender --> Player
-    LobbyState --> Player
-    LobbyMovement --> Player
-
-    Client --> ReadHandler
-    Client --> WriteHandler
+flowchart TD
+    Main[ClientMain] --> Front[ClientFrontController]
+    Main -->|화면 생성 Map · 이번 경기 종류| Router[ScreenRouter]
+    Front -->|start · send · close| Client[Client · 네트워크]
+    Front -->|메시지 · 프레임 · 입력| Router
+    Router -. 화면 변경 알림 .-> Front
+    Router --> Screen[현재 ScreenController]
+    Lobby[LobbyController] -. implements .-> Screen
+    Dodge[DodgeController] -. implements .-> Screen
+    Lobby --> LobbyState
+    Lobby --> LobbyView
+    Dodge --> DodgeState
+    Dodge --> DodgeView
+    DodgeView --> DodgeViewport
 ```
 
-화살표는 import해서 쓰는 쪽에서 쓰이는 쪽으로 향한다. `LobbyView`는 `LobbyState`를 import하지 않고, `LobbyController`가 넘긴 `state::findAll`로 `Player` 목록만 받는다.
+실선은 사용·호출 방향이고, implements 점선은 구현 관계다. 화면 변경 알림 점선은 Front가 등록한 콜백이다. Router는 Front나 창을 참조하지 않는다.
 
-## 의존 규칙
+## 역할과 의존 방향
 
-- **Model**은 Swing·AWT·View·Controller·network를 import하지 않는다. 그래서 창 없이 단위 테스트할 수 있다.
-- **View**는 Model을 읽기만 한다. `LobbyView`는 `LobbyState` 대신 `Supplier<List<Player>>`를 받는다. `LobbyState`의 상태 변경 메서드가 패키지 분리로 `public`이 됐기 때문에, View 코드가 상태를 바꿀 수 없게 의존을 좁혔다.
-- **ClientFrontController**는 창·연결 종료·공용 타이머를 관리한다. 초기 화면은 ClientMain이 생성해 ScreenController로 전달한다. 재접속 안내와 작업 스레드의 연결 시도·성공 후 시작 콜백은 ReconnectController가 담당한다. 서버 메시지는 EDT로 넘긴 뒤 현재 `ScreenController`에 전달한다. `switchToScreen`은 창 내용과 메시지·프레임·입력 전송 대상을 함께 바꾼다. 입장 거절·연결 끊김·창 닫힘은 공통으로 처리한다.
-- **화면 Controller**는 자기 화면의 Model·View와 입력을 다룬다. `LobbyController`는 전송 함수만 받아 로비 이동과 메시지를 처리하고, `LEFT`도 로비 상태에 반영한다. 화면 교체·연결 종료 시 `deactivate`로 입력 UI를 비활성화한다. 기존 LOAD_GAME의 경기장 준비·완료 알림과 START 이후 이동 재개를 유지한다. 이 변경은 공통 화면 관리 책임만 분리한다.
-- **network**는 화면을 모른다. 바깥에 보이는 것은 `Client`의 `start`·`send`·`close`·`reconnect`뿐이고, `ReadHandler`·`WriteHandler`는 패키지 안에서만 보인다.
+- **ClientMain**은 main 스레드에서 로비·경기 에셋을 읽고 서버에 연결한다. EDT에서는 화면 생성 함수를 Map에 등록하고 Router와 Front를 연결해 실행한다. 실제 화면 생성 함수는 사전 로딩한 에셋을 사용하므로 파일을 다시 읽지 않는다.
+- **ClientFrontController**는 Client의 메시지·종료 콜백을 등록하고 EDT로 넘긴다. 창·키 수집·공용 타이머·JOIN 전송·거절 안내·연결 종료를 관리한다. 화면별 요청은 Router에 전달하고 화면 변경 알림을 받으면 창 내용을 교체한다. 재접속 작업은 ReconnectController에 맡긴다.
+- **ScreenRouter**는 주입받은 Map에서 화면 생성 함수를 찾아 현재 화면을 선택하고 RoutePhase를 관리한다. 메시지·프레임·입력은 현재 ScreenController 한 곳에만 넘긴다. Client·JFrame·Timer에 직접 의존하지 않는다.
+- **화면 Controller**는 ScreenController를 구현하며 자기 화면의 상태·입력·View만 관리한다. 교체·종료 시 deactivate로 입력 UI를 비활성화한다.
+- **Model**은 Swing·AWT·View·Controller·network에 의존하지 않는다. **View**는 Controller가 전달한 조회 함수로 상태를 읽어 그리며 Model을 변경하지 않는다.
+- **network**는 화면과 Swing을 모른다. 실제 소켓 읽기·쓰기는 Reader·Writer가 담당한다.
 
-## 정한 것과 이유
+## 에셋과 화면 등록
 
-- **화면 → MVC 순서로 나눈다.** `model/lobby`처럼 MVC를 먼저 나누면, 화면 하나를 고칠 때 디렉터리 세 곳을 오가야 한다.
-- **로비 안에서는 지형을 자유롭게 가로지른다.** 고양이와 이름표가 화면 안에 보이도록 발밑 중심의 이동 범위를 정한다. 가장자리에서는 대각선 입력 중 움직일 수 있는 축을 따라간다.
-- **화면 진입 클래스에만 `View`·`Controller` 접미사를 붙인다.** `PlayerModel`처럼 패키지 이름을 반복하는 접미사는 붙이지 않는다. Model 쪽 중심 클래스는 담는 내용이 드러나도록 `LobbyState`로 둔다.
-- **클라이언트 핸들러는 공통 부모 없이 각자 `Runnable`을 구현한다.** 구현이 두 개뿐이라 추상 클래스(옛 `ClientHandler`)를 없앴다. 서버 쪽은 `SessionHandler` 부모를 그대로 쓴다.
-- **패키지 밖으로 연 `LobbyState`의 상태 변경 메서드:** `welcome`, `save`, `moveRemote`, `removeByPlayerId`, `stopIdleRemotePlayers`. 모두 EDT에서만 부른다.
+ClientMain은 이름 입력 뒤 LobbyAssetLoader와 DodgeAssetLoader로 ClientAssets를 준비한다. 경기장 이미지는 로비 에셋에서 읽은 객체를 공유한다. 재접속할 때도 같은 에셋 묶음을 사용한다.
 
-## 에셋 로딩
+화면 생성 방법은 Map<ScreenType, Supplier<ScreenController>>로 등록한다. Router는 로비를 한 번 생성해 보관하고 로딩 취소 시 복귀한다. 경기 화면은 새 로딩마다 생성하여 이전 경기 상태를 재사용하지 않는다.
 
-ClientMain은 이름 입력 뒤 main 스레드에서 로비 에셋과 경기 에셋을 한 번 읽고 ClientAssets로 보관한다. 경기장 이미지는 LobbyAssets에서 읽은 객체를 DodgeAssetLoader에 전달해 공유한다. 로딩이 끝난 뒤 서버에 연결하고, 재접속 시에도 같은 ClientAssets를 새 창에 넘겨 파일을 다시 읽지 않는다. 경기 화면에 DodgeAssets를 전달하는 연결은 #110에서 다룬다.
+현재 LOAD_GAME에는 게임 종류가 없으므로 사용할 경기 화면 종류도 Main에서 Router에 전달한다. 여러 게임 중 서버가 고르는 기능은 게임 종류를 프로토콜에 추가할 때 연결한다. Router에는 DodgeController 생성 코드나 DODGE 분기가 없다.
+
+## 로딩·시작·취소
+
+- LOAD_GAME은 등록된 경기 화면을 준비하고 이전 화면을 비활성화한 뒤 화면 변경을 알린다. Front가 창에 반영하면 같은 loadingId의 LOAD_COMPLETE를 전송한다.
+- START는 준비된 화면에 한 번만 전달한다. DodgeController가 서버의 닉네임·색상·시작 좌표를 반영한다.
+- LOADING에서는 빈 키 입력으로 프레임을 갱신하고 입력 메시지 전송을 막는다. 로딩 중 LEFT는 현재 화면에 전달하고 취소에 대비해 보관한다.
+- 현재 loadingId의 LOADING_CANCELLED는 로비로 복귀하고 보관한 LEFT를 로비에 반영한 뒤 로비 입력을 재개한다.
+- 생성 실패는 ERROR로 기록하며 LOAD_COMPLETE를 보내지 않는다. 중복·이전 LOAD_GAME, 준비 화면 없는 START, 다른 loadingId의 취소는 무시한다.
+- RoutePhase는 LOAD_GAME에서 LOBBY → LOADING, START에서 LOADING → GAME, 로딩 취소에서 LOADING → LOBBY로 바뀐다. GAME → LOBBY는 경기 종료 메시지를 정의하는 후속 이슈에서 연결한다.
+- DodgeViewport는 배경 비율을 유지하고 중앙 정사각형에 5×5 경기 좌표를 변환한다. View는 파일·소켓을 다루지 않는다.
+
+## 화면별 코드 구성
+
+화면별 패키지 안에서 Model·View·Controller를 나누며, 화면 진입 클래스에 View·Controller 접미사를 붙인다. 플레이어 상태처럼 담는 내용이 명확한 모델에는 접미사를 반복하지 않는다.
+
+LobbyView는 LobbyState 대신 Controller가 전달한 state::findAll로 플레이어 목록만 읽는다. LobbyState의 공개 변경 메서드는 EDT에서만 호출한다. 로비에서는 고양이와 이름표가 화면 안에 보이는 범위로 이동하고, 가장자리의 대각선 입력은 움직일 수 있는 축을 따라간다.
