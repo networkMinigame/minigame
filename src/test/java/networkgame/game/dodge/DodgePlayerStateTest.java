@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import networkgame.game.MiniGame;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PlayerInfo;
@@ -28,10 +29,13 @@ class DodgePlayerStateTest {
     }
 
     @Test
-    @DisplayName("경기 시작 상태는 로비 좌표 대신 경기 시작 좌표와 DOWN 방향을 담는다")
-    void exportsInitialGameState() {
+    @DisplayName("공통 게임 인터페이스로 경기 시작 좌표와 DOWN 방향을 조회한다")
+    void exportsInitialStateThroughMiniGame() {
+        // given
+        MiniGame game = match;
+
         // when
-        List<GamePlayerState> states = match.playerMoveStates();
+        List<GamePlayerState> states = game.playerMoveStates();
 
         // then
         assertThat(states)
@@ -162,11 +166,12 @@ class DodgePlayerStateTest {
     @DisplayName("조회한 상태 목록은 이후 경기 갱신으로 변하지 않는다")
     void preservesEarlierStateSnapshot() {
         // given
-        List<GamePlayerState> before = match.playerMoveStates();
-        match.setPressedDirections(7, Set.of(Direction.RIGHT));
+        MiniGame game = match;
+        List<GamePlayerState> before = game.playerMoveStates();
+        game.setPressedDirections(7, Set.of(Direction.RIGHT));
 
         // when
-        match.updateGame(100);
+        game.updateGame(100);
 
         // then
         assertThat(before)

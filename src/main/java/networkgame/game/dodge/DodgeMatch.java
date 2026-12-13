@@ -121,7 +121,7 @@ public final class DodgeMatch implements MiniGame {
         return Math.clamp(coordinate, DodgeArena.PLAYER_RADIUS, DodgeArena.GRID_SIZE - DodgeArena.PLAYER_RADIUS);
     }
 
-    /** 현재 위치·방향의 변경 불가능한 스냅샷을 반환한다. */
+    @Override
     public List<GamePlayerState> playerMoveStates() {
         return participants.stream()
                 .map(participant -> new GamePlayerState(
