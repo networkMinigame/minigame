@@ -5,7 +5,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import networkgame.game.MiniGame;
 import networkgame.protocol.ClientMsg;
+import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
@@ -17,20 +19,27 @@ import org.slf4j.LoggerFactory;
 public final class DispatcherLoop implements Runnable {
     private static final Logger log = LoggerFactory.getLogger(DispatcherLoop.class);
     private static final long TICK_MILLIS = 33;
+    private static final long GAME_STATE_SEND_INTERVAL_MILLIS = 33;
     private static final long PING_INTERVAL_MILLIS = 3_000;
     private static final long RESPONSE_TIMEOUT_MILLIS = 10_000;
 
     private final PlayerManager playerManager = new PlayerManager();
     private final SessionManager sessionManager;
     private Long lastPingMillis;
-    private final GameManager gameManager = new GameManager();
+    private final GameManager gameManager;
+    private Long lastGameStateSentMillis;
     private final Set<Long> rejectedSessions = new HashSet<>();
     // DispatcherLoop 스레드만 접근한다. JOIN 시각을 첫 응답 대기의 기준으로 사용한다.
     private final Map<Long, Long> lastResponseMillisBySession = new HashMap<>();
 
     /** 서버와 연결 목록을 공유하는 요청 처리 루프를 구성한다. */
     DispatcherLoop(SessionManager sessionManager) {
+        this(sessionManager, new GameManager());
+    }
+
+    DispatcherLoop(SessionManager sessionManager, GameManager gameManager) {
         this.sessionManager = sessionManager;
+        this.gameManager = gameManager;
     }
 
     /**
@@ -66,7 +75,46 @@ public final class DispatcherLoop implements Runnable {
         cancelTimedOutLoading(nowMillis);
         processPendingEvents(nowMillis);
         disconnectTimedOut(nowMillis);
+        sendGameMoveStateIfDue(nowMillis);
         sendPingIfDue(nowMillis);
+    }
+
+    /** 경기 시작 후 첫 주기를 기준으로 33ms마다 상태를 전송한다. 밀린 전송을 몰아서 보내지 않는다. */
+    private void sendGameMoveStateIfDue(long nowMillis) {
+        if (gameManager.phase() != GamePhase.PLAYING) {
+            lastGameStateSentMillis = null;
+            return;
+        }
+        MiniGame game = gameManager.currentGame();
+        if (game == null) {
+            lastGameStateSentMillis = null;
+            return;
+        }
+        if (lastGameStateSentMillis == null) {
+            lastGameStateSentMillis = nowMillis;
+            return;
+        }
+        if (nowMillis - lastGameStateSentMillis < GAME_STATE_SEND_INTERVAL_MILLIS) {
+            return;
+        }
+
+        lastGameStateSentMillis = nowMillis;
+        List<GamePlayerState> playerMoveStates = joinedPlayerMoveStates(game);
+        if (playerMoveStates.isEmpty()) {
+            return;
+        }
+        sendToJoinedPlayers(new ServerMsg.GameMoveState(playerMoveStates));
+        log.trace("경기 이동 상태 전송 playerCount={}", playerMoveStates.size());
+    }
+
+    private List<GamePlayerState> joinedPlayerMoveStates(MiniGame game) {
+        Set<Integer> joinedPlayerIds = new HashSet<>();
+        for (PlayerInfo player : playerManager.players()) {
+            joinedPlayerIds.add(player.id());
+        }
+        return game.playerMoveStates().stream()
+                .filter(player -> joinedPlayerIds.contains(player.id()))
+                .toList();
     }
 
     /** 응답 이후 10초가 지난 연결을 닫고 퇴장시킨다. 뒤늦은 LEAVE는 기존 퇴장 처리에서 무시한다. */
