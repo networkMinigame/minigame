@@ -61,14 +61,21 @@ public final class SoundPlayer implements AutoCloseable {
 
     static SoundPlayer loadWith(SoundOpener opener) throws IOException {
         Map<Effect, Sound> effects = new EnumMap<>(Effect.class);
-        for (Effect effect : Effect.values()) {
-            effects.put(effect, opener.open(effect.path));
-        }
         Map<Music, Sound> musics = new EnumMap<>(Music.class);
-        for (Music music : Music.values()) {
-            musics.put(music, opener.open(music.path));
+        SoundPlayer player = new SoundPlayer(effects, musics);
+        try {
+            for (Effect effect : Effect.values()) {
+                effects.put(effect, opener.open(effect.path));
+            }
+            for (Music music : Music.values()) {
+                musics.put(music, opener.open(music.path));
+            }
+            return player;
+        } catch (IOException | RuntimeException e) {
+            // 반환하지 못한 플레이어는 호출부가 닫을 수 없으므로, 지금까지 연 소리를 여기서 닫는다.
+            player.close();
+            throw e;
         }
-        return new SoundPlayer(effects, musics);
     }
 
     public void play(Effect effect) {

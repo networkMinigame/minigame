@@ -1,6 +1,7 @@
 package networkgame.client.audio;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -53,11 +54,11 @@ class SoundPlayerTest {
         player = SoundPlayer.loadWith(path -> sounds.computeIfAbsent(path, ignored -> new RecordingSound()));
     }
 
-    private List<String> callsOf(Effect effect) {
+    private List<String> effectCalls(Effect effect) {
         return sounds.get(effect.path).calls;
     }
 
-    private List<String> callsOf(Music music) {
+    private List<String> musicCalls(Music music) {
         return sounds.get(music.path).calls;
     }
 
@@ -84,7 +85,7 @@ class SoundPlayerTest {
         player.play(effect);
 
         // then
-        assertThat(callsOf(effect)).containsExactly("playFromStart");
+        assertThat(effectCalls(effect)).containsExactly("playFromStart");
     }
 
     @Test
@@ -97,7 +98,7 @@ class SoundPlayerTest {
         player.play(Effect.MEOW);
 
         // then
-        assertThat(callsOf(Effect.MEOW)).isEmpty();
+        assertThat(effectCalls(Effect.MEOW)).isEmpty();
     }
 
     @Test
@@ -110,7 +111,7 @@ class SoundPlayerTest {
         player.playMusic(music);
 
         // then
-        assertThat(callsOf(music)).containsExactly("rewind", "loop");
+        assertThat(musicCalls(music)).containsExactly("rewind", "loop");
     }
 
     @Test
@@ -124,7 +125,7 @@ class SoundPlayerTest {
         player.playMusic(music);
 
         // then
-        assertThat(callsOf(music)).containsExactly("rewind", "loop");
+        assertThat(musicCalls(music)).containsExactly("rewind", "loop");
     }
 
     @Test
@@ -139,7 +140,7 @@ class SoundPlayerTest {
         player.playMusic(music);
 
         // then
-        assertThat(callsOf(music)).containsExactly("rewind", "loop", "stop", "rewind", "loop");
+        assertThat(musicCalls(music)).containsExactly("rewind", "loop", "stop", "rewind", "loop");
     }
 
     @Test
@@ -154,7 +155,7 @@ class SoundPlayerTest {
         player.toggleMute();
 
         // then
-        assertThat(callsOf(music)).containsExactly("rewind", "loop", "stop", "loop");
+        assertThat(musicCalls(music)).containsExactly("rewind", "loop", "stop", "loop");
         assertThat(player.isMuted()).isFalse();
     }
 
@@ -170,7 +171,7 @@ class SoundPlayerTest {
         player.toggleMute();
 
         // then
-        assertThat(callsOf(music)).containsExactly("rewind", "loop");
+        assertThat(musicCalls(music)).containsExactly("rewind", "loop");
     }
 
     @Test
@@ -186,7 +187,24 @@ class SoundPlayerTest {
         player.toggleMute();
 
         // then
-        assertThat(callsOf(music)).containsExactly("rewind", "loop", "stop");
+        assertThat(musicCalls(music)).containsExactly("rewind", "loop", "stop");
+    }
+
+    @Test
+    @DisplayName("배경음악을 열지 못하면 먼저 연 효과음을 닫고 예외를 던진다")
+    void closesOpenedSoundsWhenLoadingFails() {
+        // given
+        Map<String, RecordingSound> opened = new HashMap<>();
+        SoundPlayer.SoundOpener failOnMusic = path -> {
+            if (path.startsWith("audio/bgm/")) {
+                throw new IOException("깨진 파일");
+            }
+            return opened.computeIfAbsent(path, ignored -> new RecordingSound());
+        };
+
+        // when, then
+        assertThatThrownBy(() -> SoundPlayer.loadWith(failOnMusic)).isInstanceOf(IOException.class);
+        assertThat(opened.get(Effect.MEOW.path).calls).containsExactly("close");
     }
 
     @Test
