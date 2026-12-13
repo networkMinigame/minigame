@@ -25,6 +25,7 @@
 
 - **소켓에 쓰는 건 Writer뿐이다.** 다른 스레드가 직접 쓰면 두 메시지가 한 줄에 섞인다. DispatcherLoop도 `SessionManager.send()`로 sendQueue에 넣기만 한다.
 - **게임 상태는 DispatcherLoop 스레드만 바꾼다.** PlayerManager의 입장자 목록, GameManager가 소유한 GameProgress의 진행 단계·로딩 회차와 현재 경기, `lastResponseMillisBySession`은 이 스레드에서만 읽고 쓴다. 그래서 이 객체들에는 락이 없다.
+- **현재 게임의 호출 계약:** GameManager.currentGame()은 MiniGame 인터페이스로 현재 경기를 제공한다. 방향 입력 설정은 MiniGame.setPressedDirections로, 경과 시간 갱신은 MiniGame.updateGame으로 호출하며, 이동 계산은 구현체인 DodgeMatch가 맡는다. 실제 DispatcherLoop의 입력·주기 갱신 연결은 다음 단계에서 추가한다.
 - **스레드끼리 공유하는 데이터는 세 곳이다.** 종료 플래그(`Server.closing`, `Session.closed`)는 [서버 전체 종료](#서버-전체-종료)와 [연결 닫기](#연결-닫기)에서 다룬다.
 
   | 공유 대상 | 타입 | 넣는 쪽 | 꺼내거나 읽는 쪽 |

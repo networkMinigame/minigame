@@ -184,6 +184,7 @@ public final class DispatcherLoop implements Runnable {
         switch (message) {
             case ClientMsg.Join join -> join(sessionId, join, nowMillis);
             case ClientMsg.Move move -> playerManager.move(sessionId, move.x(), move.y(), move.direction());
+            case ClientMsg.GameMoveInput gameMoveInput -> {}
             case ClientMsg.StartRequest ignored -> tryStartGame(sessionId, nowMillis);
             case ClientMsg.Ready ignored -> {}
             case ClientMsg.Chat ignored -> {}

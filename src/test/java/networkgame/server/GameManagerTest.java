@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.util.List;
 import java.util.Optional;
-import networkgame.game.dodge.DodgeMatch;
+import networkgame.game.MiniGame;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.PlayerInfo;
@@ -57,14 +57,14 @@ class GameManagerTest {
     void preservesCreatedMatch() {
         // given
         manager.tryStartGame(100, players, sessionIds, 0);
-        DodgeMatch original = manager.currentMatch();
+        MiniGame original = manager.currentGame();
 
         // when
         Optional<ServerMsg.LoadGame> result = manager.tryStartGame(200, players, sessionIds, 1);
 
         // then
         assertThat(result).isEmpty();
-        assertThat(manager.currentMatch()).isSameAs(original);
+        assertThat(manager.currentGame()).isSameAs(original);
     }
 
     @Test
@@ -78,7 +78,7 @@ class GameManagerTest {
 
         // then
         assertThat(result).isEmpty();
-        assertThat(manager.currentMatch()).isNull();
+        assertThat(manager.currentGame()).isNull();
         assertThat(manager.phase()).isEqualTo(GamePhase.LOBBY);
     }
 
@@ -93,7 +93,7 @@ class GameManagerTest {
 
         // then
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
-        assertThat(manager.currentMatch()).isNull();
+        assertThat(manager.currentGame()).isNull();
         assertThat(manager.phase()).isEqualTo(GamePhase.LOBBY);
     }
 
@@ -109,7 +109,7 @@ class GameManagerTest {
 
         // then
         assertThat(result).contains(new ServerMsg.LoadingCancelled(loadingId));
-        assertThat(manager.currentMatch()).isNull();
+        assertThat(manager.currentGame()).isNull();
         assertThat(manager.phase()).isEqualTo(GamePhase.LOBBY);
     }
 
@@ -126,7 +126,7 @@ class GameManagerTest {
 
         // then
         assertThat(result).contains(new ServerMsg.LoadingCancelled(loadingId));
-        assertThat(manager.currentMatch()).isNull();
+        assertThat(manager.currentGame()).isNull();
         assertThat(manager.phase()).isEqualTo(GamePhase.LOBBY);
     }
 
@@ -138,14 +138,14 @@ class GameManagerTest {
                 manager.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
         manager.completeLoading(100, loadingId);
         manager.completeLoading(200, loadingId);
-        DodgeMatch original = manager.currentMatch();
+        MiniGame original = manager.currentGame();
 
         // when
         Optional<ServerMsg.LoadingCancelled> result = manager.cancelLoadingIfTimedOut(10_000);
 
         // then
         assertThat(result).isEmpty();
-        assertThat(manager.currentMatch()).isSameAs(original);
+        assertThat(manager.currentGame()).isSameAs(original);
         assertThat(manager.phase()).isEqualTo(GamePhase.PLAYING);
     }
 }
