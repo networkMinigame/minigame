@@ -33,7 +33,6 @@ class ClientFrontControllerTest {
     private ServerSocket listener;
     private Socket peer;
     private Client client;
-    private ClientFrontController controller;
     private JFrame window;
     private RecordingScreen first;
     private RecordingScreen game;
@@ -55,18 +54,17 @@ class ClientFrontControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             window = new JFrame();
             first = new RecordingScreen("첫 화면");
-            ScreenRouter screenRouter = new ScreenRouter(
-                    first,
-                    () -> {
-                        if (failPreparation) throw new IllegalStateException("화면 준비 실패");
-                        gameCreations++;
-                        game = new RecordingScreen("경기 화면");
-                        return game;
-                    },
-                    client::send);
-            controller =
-                    new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), screenRouter, () -> {});
-            controller.start();
+            new ScreenRouter(
+                            first,
+                            () -> {
+                                if (failPreparation) throw new IllegalStateException("화면 준비 실패");
+                                gameCreations++;
+                                game = new RecordingScreen("경기 화면");
+                                return game;
+                            },
+                            client::send,
+                            new ClientFrontController(window, client, () -> {}))
+                    .start(client, new ClientMsg.Join("테스트", 0));
         });
         input = new Utf8LineReader(peer.getInputStream());
         input.readLine();

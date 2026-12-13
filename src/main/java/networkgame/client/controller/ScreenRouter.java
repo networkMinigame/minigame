@@ -5,41 +5,93 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import networkgame.client.network.Client;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.ServerMsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** EDT에서 로딩·시작·취소에 따른 화면 전환을 처리한다. */
+/**
+ * 서버 메시지·프레임·입력을 받아 현재 화면에 넘기고 로딩·시작·취소에 따라 화면을 바꾼다.
+ * 창 표시와 종료는 {@link ScreenWindow}에 맡긴다. 네트워크 콜백은 EDT로 넘겨 처리한다.
+ */
 public final class ScreenRouter {
     private static final Logger log = LoggerFactory.getLogger(ScreenRouter.class);
+    private static final int FRAME_MILLIS = 16;
+    private static final int INPUT_SEND_MILLIS = 33;
     private final ScreenController lobbyScreen;
     private final Supplier<ScreenController> createGameScreen;
     private final Consumer<ClientMsg> send;
+    private final ScreenWindow window;
     private final List<ServerMsg.Left> departuresDuringLoading = new ArrayList<>();
-    private Consumer<ScreenController> screenChangeListener = screen -> {};
     private ScreenController currentScreen;
     private RoutePhase routePhase = RoutePhase.LOBBY;
     private boolean gameScreenPrepared;
     private Long loadingId;
     private long latestLoadingId;
+    private Timer[] timers = {};
 
     public ScreenRouter(
-            ScreenController lobbyScreen, Supplier<ScreenController> createGameScreen, Consumer<ClientMsg> send) {
+            ScreenController lobbyScreen,
+            Supplier<ScreenController> createGameScreen,
+            Consumer<ClientMsg> send,
+            ScreenWindow window) {
         this.lobbyScreen = lobbyScreen;
         this.createGameScreen = createGameScreen;
         this.currentScreen = lobbyScreen;
         this.send = send;
+        this.window = window;
+    }
+
+    /** 창을 띄우고 타이머와 메시지 수신을 시작한 뒤 JOIN을 보낸다. EDT에서 호출한다. */
+    public void start(Client client, ClientMsg.Join join) {
+        window.open(currentScreen, this::stopScreenUpdates);
+        timers = new Timer[] {
+            new Timer(FRAME_MILLIS, event -> updateFrame(window.pressedKeys())),
+            new Timer(INPUT_SEND_MILLIS, event -> sendPendingInput())
+        };
+        for (Timer timer : timers) {
+            timer.start();
+        }
+        client.start(
+                serverMsg -> SwingUtilities.invokeLater(() -> handleServerMessageIfOpen(serverMsg)),
+                () -> SwingUtilities.invokeLater(this::closeOnConnectionLost));
+        client.send(join);
     }
 
     public ScreenController currentScreen() {
         return currentScreen;
     }
 
-    /** 현재 화면이 다른 화면으로 바뀔 때 새 화면을 받을 리스너를 등록한다. */
-    public void setScreenChangeListener(Consumer<ScreenController> listener) {
-        this.screenChangeListener = listener;
+    private void handleServerMessageIfOpen(ServerMsg serverMsg) {
+        if (window.isClosing()) {
+            return;
+        }
+        if (serverMsg instanceof ServerMsg.Reject reject) {
+            stopScreenUpdates();
+            window.closeOnReject(reject.reason());
+            return;
+        }
+        routeServerMessage(serverMsg);
+        window.updateTitle(currentScreen.windowTitle());
+    }
+
+    private void closeOnConnectionLost() {
+        if (window.isClosing()) {
+            return;
+        }
+        stopScreenUpdates();
+        window.closeOnConnectionLost();
+    }
+
+    private void stopScreenUpdates() {
+        currentScreen.deactivate();
+        for (Timer timer : timers) {
+            timer.stop();
+        }
     }
 
     public void routeServerMessage(ServerMsg serverMsg) {
@@ -61,10 +113,6 @@ public final class ScreenRouter {
 
     public void sendPendingInput() {
         if (routePhase != RoutePhase.LOADING) currentScreen.sendPendingInput();
-    }
-
-    public void deactivateCurrentScreen() {
-        currentScreen.deactivate();
     }
 
     private boolean isDuplicateOrOlderLoadingRequest(long requestedLoadingId) {
@@ -132,6 +180,6 @@ public final class ScreenRouter {
         currentScreen.deactivate();
         currentScreen = screen;
         log.info("화면 전환 phase={} controller={}", routePhase, screen.getClass().getSimpleName());
-        screenChangeListener.accept(screen);
+        window.showScreen(screen);
     }
 }

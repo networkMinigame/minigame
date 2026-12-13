@@ -63,7 +63,7 @@ sequenceDiagram
 ## 연결 끊김과 재연결
 
 Reader 또는 Writer가 끝나면 Client.close()의 CAS를 통과한 한 번의 종료만 콜백으로 전달한다.
-ClientFrontController는 콜백을 EDT로 넘기고 이동 전송·프레임 타이머를 중단한다.
+ScreenRouter는 콜백을 EDT로 넘기고 이동 전송·프레임 타이머를 중단한 뒤 ClientFrontController에 연결 종료 안내를 맡긴다.
 사용자가 창을 닫았거나 REJECT를 받은 경우에는 추가 연결 종료 안내를 생략한다.
 
 연결 종료 안내는 확인과 재연결 시도 버튼을 제공한다. 확인은 창을 닫는다.

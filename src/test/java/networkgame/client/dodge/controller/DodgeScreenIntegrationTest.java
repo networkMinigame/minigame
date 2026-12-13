@@ -64,19 +64,14 @@ class DodgeScreenIntegrationTest {
             JFrame[] window = new JFrame[1];
             SwingUtilities.invokeAndWait(() -> {
                 window[0] = new JFrame();
-                new ClientFrontController(
-                                window[0],
-                                client,
-                                new ClientMsg.Join(name, 0),
-                                new ScreenRouter(
-                                        new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
-                                        () -> new DodgeController(
-                                                assets.dodge(),
-                                                character ->
-                                                        assets.lobby().sprite(character, Direction.DOWN, false, 0)),
-                                        client::send),
-                                () -> {})
-                        .start();
+                new ScreenRouter(
+                                new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
+                                () -> new DodgeController(
+                                        assets.dodge(),
+                                        character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)),
+                                client::send,
+                                new ClientFrontController(window[0], client, () -> {}))
+                        .start(client, new ClientMsg.Join(name, 0));
             });
             Peer peer = new Peer(client, socket, new Utf8LineReader(socket.getInputStream()), window[0]);
             peers.add(peer);

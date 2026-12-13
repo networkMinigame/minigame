@@ -10,28 +10,28 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
+import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class ScreenRouterTest {
     @Test
-    @DisplayName("LOAD_GAME은 이전 화면을 비활성화하고 새 경기 화면을 리스너에 알린다")
-    void preparesAndNotifiesGameScreen() throws Exception {
+    @DisplayName("LOAD_GAME은 이전 화면을 비활성화하고 새 경기 화면을 창에 띄운다")
+    void preparesAndShowsGameScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
             TestScreen lobby = new TestScreen();
             TestScreen game = new TestScreen();
             List<ClientMsg> sent = new ArrayList<>();
-            List<ScreenController> changed = new ArrayList<>();
-            ScreenRouter router = new ScreenRouter(lobby, () -> game, sent::add);
-            router.setScreenChangeListener(changed::add);
+            TestWindow window = new TestWindow();
+            ScreenRouter router = new ScreenRouter(lobby, () -> game, sent::add, window);
 
             // when
             router.routeServerMessage(new ServerMsg.LoadGame(1));
 
             // then
-            assertThat(changed).containsExactly(game);
+            assertThat(window.shown).containsExactly(game);
             assertThat(router.currentScreen()).isSameAs(game);
             assertThat(lobby.deactivations).isEqualTo(1);
             assertThat(sent).containsExactly(new ClientMsg.LoadComplete(1));
@@ -44,7 +44,7 @@ class ScreenRouterTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             TestScreen game = new TestScreen();
-            ScreenRouter router = new ScreenRouter(new TestScreen(), () -> game, message -> {});
+            ScreenRouter router = new ScreenRouter(new TestScreen(), () -> game, message -> {}, new TestWindow());
             router.routeServerMessage(new ServerMsg.LoadGame(1));
 
             // when
@@ -63,7 +63,7 @@ class ScreenRouterTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             TestScreen game = new TestScreen();
-            ScreenRouter router = new ScreenRouter(new TestScreen(), () -> game, message -> {});
+            ScreenRouter router = new ScreenRouter(new TestScreen(), () -> game, message -> {}, new TestWindow());
             router.routeServerMessage(new ServerMsg.LoadGame(1));
             router.routeServerMessage(new ServerMsg.Start(List.of()));
 
@@ -84,7 +84,7 @@ class ScreenRouterTest {
             // given
             TestScreen lobby = new TestScreen();
             TestScreen game = new TestScreen();
-            ScreenRouter router = new ScreenRouter(lobby, () -> game, message -> {});
+            ScreenRouter router = new ScreenRouter(lobby, () -> game, message -> {}, new TestWindow());
             router.routeServerMessage(new ServerMsg.LoadGame(1));
             router.routeServerMessage(new ServerMsg.LoadingCancelled(1));
 
@@ -114,7 +114,8 @@ class ScreenRouterTest {
                         if (++creations[0] > 1) throw new IllegalStateException("준비 실패");
                         return game;
                     },
-                    sent::add);
+                    sent::add,
+                    new TestWindow());
             router.routeServerMessage(new ServerMsg.LoadGame(1));
             router.routeServerMessage(new ServerMsg.LoadGame(2));
 
@@ -125,6 +126,39 @@ class ScreenRouterTest {
             assertThat(game.messages).isEmpty();
             assertThat(sent).containsExactly(new ClientMsg.LoadComplete(1));
         });
+    }
+
+    private static final class TestWindow implements ScreenWindow {
+        private final List<ScreenController> shown = new ArrayList<>();
+
+        @Override
+        public void open(ScreenController firstScreen, Runnable onClosed) {
+            shown.add(firstScreen);
+        }
+
+        @Override
+        public void showScreen(ScreenController screen) {
+            shown.add(screen);
+        }
+
+        @Override
+        public void updateTitle(String title) {}
+
+        @Override
+        public Set<Direction> pressedKeys() {
+            return Set.of();
+        }
+
+        @Override
+        public boolean isClosing() {
+            return false;
+        }
+
+        @Override
+        public void closeOnReject(RejectReason reason) {}
+
+        @Override
+        public void closeOnConnectionLost() {}
     }
 
     private static final class TestScreen implements ScreenController {

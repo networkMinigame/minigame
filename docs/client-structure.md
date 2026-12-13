@@ -10,11 +10,12 @@ flowchart TB
     end
 
     subgraph screens["client.controller · 화면 공용"]
-        ClientFrontController
-        ScreenController
-        ReconnectController
         ScreenRouter
         RoutePhase
+        ScreenController
+        ScreenWindow
+        ClientFrontController
+        ReconnectController
     end
 
     subgraph input["client.input · 화면 공용"]
@@ -64,12 +65,14 @@ flowchart TB
     ClientMain --> LobbyController
     ClientMain --> DodgeController
 
-    ClientFrontController --> ScreenRouter
-    ClientFrontController -- "start·send·close" --> Client
-    ClientFrontController -- "pressed()" --> ArrowKeys
-    ReconnectController -- "reconnect" --> Client
     ScreenRouter --> RoutePhase
     ScreenRouter --> ScreenController
+    ScreenRouter --> ScreenWindow
+    ScreenRouter -- "start·send" --> Client
+    ClientFrontController -. "implements" .-> ScreenWindow
+    ClientFrontController -- "close" --> Client
+    ClientFrontController -- "pressed()" --> ArrowKeys
+    ReconnectController -- "reconnect" --> Client
 
     LobbyController -. "implements" .-> ScreenController
     DodgeController -. "implements" .-> ScreenController
@@ -99,7 +102,8 @@ flowchart TB
 
 - **Model**은 Swing·AWT·View·Controller·network를 import하지 않는다. 그래서 창 없이 단위 테스트할 수 있다.
 - **View**는 Model을 읽기만 한다. `LobbyView`는 `LobbyState` 대신 `Supplier<List<Player>>`를 받는다. `LobbyState`의 상태 변경 메서드가 패키지 분리로 `public`이 됐기 때문에, View 코드가 상태를 바꿀 수 없게 의존을 좁혔다.
-- **ClientFrontController**는 창·공용 타이머·연결 종료를 관리한다. 입장 거절·연결 끊김·창 닫힘은 화면과 상관없이 여기서 처리하고, 재접속 안내는 ReconnectController가 맡는다. 화면별 처리는 ScreenRouter를 거쳐 화면 Controller로 간다. 구조는 [경기 화면 전환](#경기-화면-전환)을 본다.
+- **ScreenRouter**가 맨 위에서 서버 메시지·프레임 타이머·입력 전송을 받아 현재 화면 Controller에 넘긴다. 창은 `ScreenWindow`로만 다루고 ClientFrontController를 직접 알지 못한다. 구조는 [경기 화면 전환](#경기-화면-전환)을 본다.
+- **ClientFrontController**는 `ScreenWindow` 구현체로 창 표시·키 입력 수집·입장 거절·연결 끊김·창 닫힘만 맡는다. ScreenRouter를 import하지 않는다. 재접속 안내는 ReconnectController가 맡는다.
 - **화면 Controller**는 `ScreenController`를 구현하고 자기 화면의 Model·View와 입력만 다룬다. 화면 교체·연결 종료 때 `deactivate`로 입력 UI를 끈다.
 - **network**는 화면을 모른다. 바깥에 보이는 것은 `Client`의 `start`·`send`·`close`·`reconnect`뿐이고, `ReadHandler`·`WriteHandler`는 패키지 안에서만 보인다.
 
@@ -123,8 +127,8 @@ flowchart TD
     Main --> Front[ClientFrontController]
     Main --> Lobby[LobbyController]
     Main --> Factory[경기 화면 생성 함수]
-    Front --> Router
-    Router -. 화면 변경 알림 .-> Front
+    Router -- "창 표시·종료" --> Window[ScreenWindow]
+    Front -. implements .-> Window
     Router --> Phase[RoutePhase enum]
     Router --> Lobby
     Router --> Factory
@@ -139,7 +143,8 @@ flowchart TD
     DodgeView --> DodgeViewport
 ```
 
-- **화면 변경 알림**은 Front가 생성될 때 `setScreenChangeListener`로 등록한 콜백이다. 라우터는 Front 타입을 import하지 않고 `Consumer<ScreenController>`만 안다. ClientMain이 라우터를 먼저 만들어 Front에 주입하기 때문에 생성자 대신 등록 메서드로 받는다.
+- **Router → Front 한 방향**: ClientMain이 Front를 만들어 Router에 주입하고 `start`를 부른다. Router가 창을 띄우고, 타이머와 메시지 수신을 시작하고, JOIN을 보낸다. 화면을 바꿀 때는 `showScreen`을 부른다. Front에서 Router로 가는 호출은 창이 닫힐 때 `open`에 넘긴 콜백 하나뿐이다.
+- **ScreenWindow 인터페이스**를 둔 이유는 CI가 화면 없는 환경이라 `ScreenRouterTest`에서 `JFrame`을 만들 수 없기 때문이다. 테스트는 가짜 창으로 라우팅만 검증한다.
 - **경기 화면 생성 함수**는 `Supplier<ScreenController>` 하나다. LOAD_GAME에 게임 종류가 없어서다. 프로토콜에 게임 종류가 생기면 게임별 생성 함수 등록으로 넓힌다.
 - **RoutePhase**: LOAD_GAME에서 LOBBY → LOADING, START에서 LOADING → GAME, 현재 로딩 취소에서 LOADING → LOBBY. GAME → LOBBY는 경기 종료 메시지를 정의하는 후속 이슈에서 연결한다.
 - **LOADING 동안**에는 빈 키 입력으로 프레임만 갱신하고 입력 메시지를 보내지 않는다. 받은 LEFT는 보관했다가 취소 시 로비에도 반영한다.

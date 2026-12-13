@@ -82,14 +82,16 @@ public class ClientMain {
         LobbyController lobby = new LobbyController(assets.lobby(), walkArea, client::send);
         ReconnectController reconnect =
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
-        ScreenRouter screenRouter = new ScreenRouter(
-                lobby,
-                () -> new DodgeController(
-                        assets.dodge(), character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)),
-                client::send);
-        new ClientFrontController(
-                        window, client, join, screenRouter, () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."))
-                .start();
+        ClientFrontController front =
+                new ClientFrontController(window, client, () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."));
+        new ScreenRouter(
+                        lobby,
+                        () -> new DodgeController(
+                                assets.dodge(),
+                                character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)),
+                        client::send,
+                        front)
+                .start(client, join);
     }
 
     // 대화상자도 Swing 화면이라 EDT에서 띄운다.
