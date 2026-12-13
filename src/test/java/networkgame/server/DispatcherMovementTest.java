@@ -1,0 +1,280 @@
+package networkgame.server;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.data.Offset.offset;
+
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import networkgame.game.dodge.DodgeArena;
+import networkgame.game.dodge.DodgeMatch;
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.Direction;
+import networkgame.protocol.ServerMsg;
+import networkgame.server.session.Session;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class DispatcherMovementTest {
+    private final SessionManager sessionManager = new SessionManager();
+    private final GameManager gameManager = new GameManager();
+    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, gameManager);
+    private final Map<Long, List<ServerMsg>> outgoing = new LinkedHashMap<>();
+    private final List<Socket> sockets = new ArrayList<>();
+    private final List<Long> participantSessions = new ArrayList<>();
+
+    @AfterEach
+    void closeSockets() throws Exception {
+        for (Socket socket : sockets) socket.close();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2, 3, 4})
+    @DisplayName("세션 ID와 다른 playerId를 찾아 2~4명 중 입력한 참가자만 이동시킨다")
+    void routesInputToAssignedPlayer(int count) {
+        // given
+        startMatch(count);
+        List<DodgeMatch.Participant> before = currentMatch().participants();
+        int target = count - 1;
+        sessionManager.receive(participantSessions.get(target), new ClientMsg.GameMoveInput(Set.of(Direction.UP)));
+        dispatcherLoop.tick(0);
+
+        // when
+        dispatcherLoop.tick(500);
+
+        // then
+        for (int index = 0; index < count; index++) {
+            DodgeMatch.Participant after = currentMatch().participants().get(index);
+            if (index == target) {
+                assertThat(after.position().y())
+                        .isCloseTo(before.get(index).position().y() - 1, offset(0.000001));
+            } else {
+                assertThat(after).isEqualTo(before.get(index));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("이번 주기에 도착한 입력을 지난 시간 전체에 소급 적용하지 않는다")
+    void doesNotApplyNewInputRetroactively() {
+        // given
+        startMatch(2);
+        DodgeArena.Position before = positionOf(0);
+        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+
+        // when
+        dispatcherLoop.tick(500);
+
+        // then
+        assertThat(positionOf(0)).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("빈 방향 입력을 받은 뒤에는 기존 방향으로 계속 이동하지 않는다")
+    void clearsPreviousInputOnRelease() {
+        // given
+        startMatch(2);
+        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(500);
+        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of()));
+        dispatcherLoop.tick(500);
+        DodgeArena.Position before = positionOf(0);
+
+        // when
+        dispatcherLoop.tick(1000);
+
+        // then
+        assertThat(positionOf(0)).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("연결만 하고 JOIN하지 않은 세션의 경기 이동 입력은 무시한다")
+    void ignoresInputFromUnjoinedSession() {
+        // given
+        startMatch(2);
+        registerSession(900);
+        List<DodgeMatch.Participant> before = currentMatch().participants();
+        sessionManager.receive(900, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+
+        // when
+        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(500);
+
+        // then
+        assertThat(currentMatch().participants()).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("경기 중에는 로비 좌표 MOVE를 반영하거나 다른 참가자에게 보내지 않는다")
+    void ignoresLobbyCoordinatesDuringMatch() {
+        // given
+        startMatch(2);
+        outgoing.values().forEach(List::clear);
+        sessionManager.receive(100, new ClientMsg.Move(900, 500, Direction.RIGHT));
+
+        // when
+        dispatcherLoop.tick(500);
+
+        // then
+        assertThat(outgoing.get(200L)).noneMatch(ServerMsg.Moved.class::isInstance);
+        assertThat(positionOf(0)).isEqualTo(new DodgeArena.Position(1.5, 1.5));
+    }
+
+    @Test
+    @DisplayName("로딩 중 받은 방향 입력은 경기 시작 뒤에도 남지 않는다")
+    void ignoresInputDuringLoading() {
+        // given
+        long loadingId = beginLoading(2);
+        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+        dispatcherLoop.tick(0);
+        completeLoadingForAllPlayers(loadingId, 0);
+
+        // when
+        dispatcherLoop.tick(500);
+
+        // then
+        assertThat(positionOf(0)).isEqualTo(new DodgeArena.Position(1.5, 1.5));
+    }
+
+    @Test
+    @DisplayName("로비에서 보낸 경기 방향 입력은 시작 후에도 적용되지 않는다")
+    void ignoresGameInputInLobby() {
+        // given
+        joinPlayers(2);
+        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+        dispatcherLoop.tick(0);
+        long loadingId = requestStart();
+        completeLoadingForAllPlayers(loadingId, 0);
+
+        // when
+        dispatcherLoop.tick(500);
+
+        // then
+        assertThat(positionOf(0)).isEqualTo(new DodgeArena.Position(1.5, 1.5));
+    }
+
+    @Test
+    @DisplayName("첫 이동 경과 시간에 로딩 대기 시간을 포함하지 않는다")
+    void startsMovementClockWhenMatchStarts() {
+        // given
+        long loadingId = beginLoading(2);
+        completeLoadingForAllPlayers(loadingId, 4000);
+        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+        dispatcherLoop.tick(4000);
+
+        // when
+        dispatcherLoop.tick(4500);
+
+        // then
+        assertThat(positionOf(0)).isEqualTo(new DodgeArena.Position(2.5, 1.5));
+    }
+
+    @Test
+    @DisplayName("같은 시각으로 여러 번 tick해도 이동 시간이 중복 적용되지 않는다")
+    void doesNotCountElapsedTimeTwice() {
+        // given
+        startMatch(2);
+        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(500);
+        DodgeArena.Position before = positionOf(0);
+
+        // when
+        dispatcherLoop.tick(500);
+
+        // then
+        assertThat(positionOf(0)).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("퇴장 후 늦게 온 입력은 무시하고 기존 이동 입력도 비운다")
+    void stopsDepartedPlayerAndIgnoresLateInput() {
+        // given
+        startMatch(2);
+        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(100);
+        sessionManager.leave(100);
+        dispatcherLoop.tick(100);
+        DodgeArena.Position before = positionOf(0);
+
+        // when
+        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.DOWN)));
+        dispatcherLoop.tick(600);
+
+        // then
+        assertThat(positionOf(0)).isEqualTo(before);
+    }
+
+    private void startMatch(int count) {
+        long loadingId = beginLoading(count);
+        completeLoadingForAllPlayers(loadingId, 0);
+    }
+
+    private long beginLoading(int count) {
+        joinPlayers(count);
+        return requestStart();
+    }
+
+    private void joinPlayers(int count) {
+        for (int index = 0; index < count; index++) {
+            long sessionId = 100L * (index + 1);
+            registerSession(sessionId);
+            participantSessions.add(sessionId);
+            sessionManager.receive(sessionId, new ClientMsg.Join("참가자" + index, 0));
+        }
+        dispatcherLoop.tick(0);
+    }
+
+    private long requestStart() {
+        sessionManager.receive(100, new ClientMsg.StartRequest());
+        dispatcherLoop.tick(0);
+        return outgoing.get(100L).stream()
+                .filter(ServerMsg.LoadGame.class::isInstance)
+                .map(ServerMsg.LoadGame.class::cast)
+                .findFirst()
+                .orElseThrow()
+                .loadingId();
+    }
+
+    private void completeLoadingForAllPlayers(long loadingId, long nowMillis) {
+        for (long sessionId : participantSessions)
+            sessionManager.receive(sessionId, new ClientMsg.LoadComplete(loadingId));
+        dispatcherLoop.tick(nowMillis);
+    }
+
+    private void registerSession(long sessionId) {
+        Socket socket = new Socket();
+        sockets.add(socket);
+        List<ServerMsg> messages = new ArrayList<>();
+        outgoing.put(sessionId, messages);
+        sessionManager.register(sessionId, new Session(socket, sessionId, sessionManager) {
+            @Override
+            public void send(ServerMsg message) {
+                messages.add(message);
+            }
+
+            @Override
+            public void close() {}
+        });
+    }
+
+    private DodgeMatch currentMatch() {
+        return (DodgeMatch) gameManager.currentGame();
+    }
+
+    private DodgeArena.Position positionOf(int playerId) {
+        return currentMatch().participants().stream()
+                .filter(player -> player.playerId() == playerId)
+                .findFirst()
+                .orElseThrow()
+                .position();
+    }
+}

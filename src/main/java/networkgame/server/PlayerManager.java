@@ -91,6 +91,10 @@ final class PlayerManager {
         return null;
     }
 
+    PlayerInfo findBySessionId(long sessionId) {
+        return players.get(sessionId);
+    }
+
     /** 현재 입장자 정보를 등록 순서대로 복사해 반환한다. */
     List<PlayerInfo> players() {
         return List.copyOf(players.values());
