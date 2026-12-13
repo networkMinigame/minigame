@@ -13,6 +13,7 @@ enum GamePhase {
             case ClientMsg.Join join -> this == LOBBY;
             case ClientMsg.Pong pong -> true;
             case ClientMsg.Move move -> allowsMove();
+            case ClientMsg.GameMoveInput gameMoveInput -> false;
             case ClientMsg.StartRequest startRequest -> this == LOBBY;
             case ClientMsg.Ready ready -> this == LOBBY;
             case ClientMsg.Chat chat -> false;

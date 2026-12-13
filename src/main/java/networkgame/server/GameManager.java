@@ -2,6 +2,7 @@ package networkgame.server;
 
 import java.util.List;
 import java.util.Optional;
+import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeArena;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
@@ -81,7 +82,7 @@ final class GameManager {
         return new ServerMsg.Start(startingPlayers);
     }
 
-    DodgeMatch currentMatch() {
+    MiniGame currentGame() {
         return currentMatch;
     }
 }
