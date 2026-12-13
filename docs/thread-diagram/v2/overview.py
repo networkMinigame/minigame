@@ -31,9 +31,9 @@ d.lines(84, 182, [
 # EDT
 d.panel(60, 330, 590, 470, "edt", "EDT × 1  (Swing 화면 스레드)", "로비 상태는 EDT만 바꾼다")
 d.rect(90, 380, 530, 120, "thread")
-d.text(355, 404, "ScreenRouter → 현재 ScreenController", weight=600)
+d.text(355, 404, "ClientFrontController → 현재 ScreenController", weight=600)
 d.lines(110, 436, [
-    "start(): 창(ScreenWindow) · 타이머 → 핸들러 시작 → send(JOIN)",
+    "start(): 창 · 입력 · 타이머 → 핸들러 시작 → send(JOIN)",
     "받은 메시지 → 현재 화면, 로비 메시지는 LobbyController가 처리",
     "windowClosed: timer.stop() → client.close()",
 ], size=12, gap=20)
@@ -86,7 +86,7 @@ d.rect(1200, 570, 280, 230, "note", r=10)
 d.text(1220, 598, "책임 구분", size=16, weight=700, anchor="start")
 for i, (head, body) in enumerate([
     ("Client", "소켓과 스레드만 안다. Swing은 모름"),
-    ("ClientFrontController", "Router가 부르는 창, 닫으면 연결 닫기"),
+    ("ClientFrontController", "현재 화면에 위임, 창 닫으면 연결 닫기"),
     ("LobbyState", "EDT 전용이라 락 없음"),
     ("main", "연결해서 넘기고 닫지 않음"),
 ]):

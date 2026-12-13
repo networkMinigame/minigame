@@ -3,35 +3,54 @@ package networkgame.client.controller;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.Set;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import networkgame.client.input.ArrowKeys;
 import networkgame.client.network.Client;
-import networkgame.protocol.Direction;
+import networkgame.protocol.ClientMsg;
 import networkgame.protocol.RejectReason;
+import networkgame.protocol.ServerMsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** 창·키 입력·연결 종료를 맡는다. ScreenRouter가 EDT에서 호출한다. */
-public final class ClientFrontController implements ScreenWindow {
+/** 창과 현재 화면의 수명주기를 관리한다. 생성자와 화면 관련 메서드는 EDT에서 호출한다. */
+public final class ClientFrontController {
     private static final Logger log = LoggerFactory.getLogger(ClientFrontController.class);
+    private static final int FRAME_MILLIS = 16;
+    private static final int INPUT_SEND_MILLIS = 33;
     private final JFrame window;
     private final Client client;
+    private final ClientMsg.Join join;
     private final Runnable onDisconnected;
-    private ArrowKeys keys;
+    private final ScreenRouter screenRouter;
     private boolean closing;
+    private Timer[] timers;
 
-    public ClientFrontController(JFrame window, Client client, Runnable onDisconnected) {
+    public ClientFrontController(
+            JFrame window, Client client, ClientMsg.Join join, ScreenRouter screenRouter, Runnable onDisconnected) {
         this.window = window;
         this.client = client;
+        this.join = join;
+        this.screenRouter = screenRouter;
         this.onDisconnected = onDisconnected;
+        screenRouter.setScreenChangeListener(this::applyScreenToWindow);
     }
 
-    @Override
-    public void open(ScreenController firstScreen, Runnable onClosed) {
+    public void start() {
+        configureWindow();
+        configureInputAndTimers();
+        window.setVisible(true);
+        for (Timer timer : timers) {
+            timer.start();
+        }
+        startMessageHandlersAndJoin();
+    }
+
+    private void configureWindow() {
         window.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        showScreen(firstScreen);
+        applyScreenToWindow(screenRouter.currentScreen());
         window.setMinimumSize(new Dimension(620, 380));
         window.pack();
         window.setLocationRelativeTo(null);
@@ -39,42 +58,51 @@ public final class ClientFrontController implements ScreenWindow {
             @Override
             public void windowClosed(WindowEvent event) {
                 closing = true;
-                onClosed.run();
+                stopScreenUpdates();
                 log.info("클라이언트 창 종료");
                 client.close();
             }
         });
-        keys = new ArrowKeys(window);
-        window.setVisible(true);
     }
 
-    @Override
-    public void showScreen(ScreenController screen) {
+    private void configureInputAndTimers() {
+        ArrowKeys keys = new ArrowKeys(window);
+        timers = new Timer[] {
+            new Timer(FRAME_MILLIS, event -> screenRouter.updateFrame(keys.pressed())),
+            new Timer(INPUT_SEND_MILLIS, event -> screenRouter.sendPendingInput())
+        };
+    }
+
+    private void startMessageHandlersAndJoin() {
+        client.start(
+                serverMsg -> SwingUtilities.invokeLater(() -> handleServerMessageIfOpen(serverMsg)),
+                () -> SwingUtilities.invokeLater(this::connectionLost));
+        client.send(join);
+    }
+
+    private void handleServerMessageIfOpen(ServerMsg serverMsg) {
+        if (closing) {
+            return;
+        }
+        if (serverMsg instanceof ServerMsg.Reject reject) {
+            closeOnReject(reject.reason());
+            return;
+        }
+        screenRouter.routeServerMessage(serverMsg);
+        window.setTitle(screenRouter.currentScreen().windowTitle());
+    }
+
+    private void applyScreenToWindow(ScreenController screen) {
         window.setContentPane(screen.view());
         window.setTitle(screen.windowTitle());
         window.revalidate();
         window.repaint();
     }
 
-    @Override
-    public void updateTitle(String title) {
-        window.setTitle(title);
-    }
-
-    @Override
-    public Set<Direction> pressedKeys() {
-        return keys.pressed();
-    }
-
-    @Override
-    public boolean isClosing() {
-        return closing || !window.isDisplayable();
-    }
-
-    @Override
-    public void closeOnReject(RejectReason reason) {
+    private void closeOnReject(RejectReason reason) {
         log.info("입장 거절 reason={}", reason);
         closing = true;
+        stopScreenUpdates();
         JOptionPane.showMessageDialog(window, rejectMessage(reason), "입장 거절", JOptionPane.WARNING_MESSAGE);
         window.dispose();
     }
@@ -87,10 +115,26 @@ public final class ClientFrontController implements ScreenWindow {
         };
     }
 
-    @Override
-    public void closeOnConnectionLost() {
+    private void connectionLost() {
+        if (shouldSkipDisconnectDialog()) {
+            return;
+        }
         closing = true;
+        stopScreenUpdates();
         log.warn("서버 연결 끊김 안내");
         onDisconnected.run();
+    }
+
+    private boolean shouldSkipDisconnectDialog() {
+        return closing || !window.isDisplayable();
+    }
+
+    private void stopScreenUpdates() {
+        screenRouter.deactivateCurrentScreen();
+        if (timers != null) {
+            for (Timer timer : timers) {
+                timer.stop();
+            }
+        }
     }
 }
