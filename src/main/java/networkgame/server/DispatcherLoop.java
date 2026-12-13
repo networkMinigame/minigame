@@ -5,8 +5,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import networkgame.game.dodge.DodgeArena;
-import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
@@ -25,8 +23,7 @@ public final class DispatcherLoop implements Runnable {
     private final PlayerManager playerManager = new PlayerManager();
     private final SessionManager sessionManager;
     private Long lastPingMillis;
-    private final GameProgress gameProgress = new GameProgress();
-    private DodgeMatch dodgeMatch;
+    private final GameManager gameManager = new GameManager();
     private final Set<Long> rejectedSessions = new HashSet<>();
     // DispatcherLoop 스레드만 접근한다. JOIN 시각을 첫 응답 대기의 기준으로 사용한다.
     private final Map<Long, Long> lastResponseMillisBySession = new HashMap<>();
@@ -141,24 +138,11 @@ public final class DispatcherLoop implements Runnable {
     }
 
     private void cancelTimedOutLoading(long nowMillis) {
-        LoadingRound cancelledRound = gameProgress.cancelLoadingIfTimedOut(nowMillis);
-        if (cancelledRound == null) {
-            return;
-        }
-        cancelMatch(cancelledRound);
+        gameManager.cancelLoadingIfTimedOut(nowMillis).ifPresent(this::sendToJoinedPlayers);
     }
 
     private void cancelLoadingIfParticipantLeft(long sessionId) {
-        LoadingRound cancelledRound = gameProgress.cancelLoadingIfParticipantLeft(sessionId);
-        if (cancelledRound == null) {
-            return;
-        }
-        cancelMatch(cancelledRound);
-    }
-
-    private void cancelMatch(LoadingRound cancelledRound) {
-        dodgeMatch = null;
-        sendToJoinedPlayers(new ServerMsg.LoadingCancelled(cancelledRound.getLoadingId()));
+        gameManager.cancelLoadingIfParticipantLeft(sessionId).ifPresent(this::sendToJoinedPlayers);
     }
 
     private void processClientMessage(long sessionId, ClientMsg message, long nowMillis) {
@@ -170,7 +154,7 @@ public final class DispatcherLoop implements Runnable {
             return;
         }
         if (message instanceof ClientMsg.StartRequest) {
-            log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", sessionId, gameProgress.phase());
+            log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", sessionId, gameManager.phase());
             return;
         }
         if (!isJoinMessage(message)) {
@@ -185,7 +169,7 @@ public final class DispatcherLoop implements Runnable {
     }
 
     private boolean canProcess(ClientMsg message) {
-        return gameProgress.acceptsClientMessage(message);
+        return gameManager.acceptsClientMessage(message);
     }
 
     private boolean isJoinMessage(ClientMsg message) {
@@ -258,45 +242,25 @@ public final class DispatcherLoop implements Runnable {
             log.info("게임 시작 거절 sessionId={} reason=NOT_JOINED", sessionId);
             return;
         }
-        List<PlayerInfo> participants = playerManager.players();
-        if (!DodgeArena.canStartWith(participants.size())) {
-            log.info(
-                    "게임 시작 거절 sessionId={} reason=INVALID_PLAYER_COUNT playerCount={}", sessionId, participants.size());
-            return;
-        }
-        LoadingRound round = gameProgress.startLoadingFromLobby(playerManager.sessionIds(), nowMillis);
-        if (round == null) {
-            return;
-        }
-        dodgeMatch = new DodgeMatch(participants);
-        log.info("게임 시작 sessionId={} participants={}", sessionId, dodgeMatch.participants());
-        broadcastMoves();
-        sendToParticipants(round, new ServerMsg.LoadGame(round.getLoadingId()));
+        gameManager
+                .tryStartGame(sessionId, playerManager.players(), playerManager.sessionIds(), nowMillis)
+                .ifPresent(loadGame -> {
+                    broadcastMoves();
+                    sendToJoinedPlayers(loadGame);
+                });
     }
 
     private void completeLoading(long sessionId, long loadingId) {
-        boolean started = gameProgress.markReadyAndStartIfAllReady(sessionId, loadingId);
-        if (!started) {
-            return;
-        }
-        log.info("로딩 완료 START 전송 loadingId={}", loadingId);
-        sendToJoinedPlayers(new ServerMsg.Start());
+        gameManager.completeLoading(sessionId, loadingId).ifPresent(start -> {
+            log.info("로딩 완료 START 전송 loadingId={}", loadingId);
+            sendToJoinedPlayers(start);
+        });
     }
 
-    private void sendToParticipants(LoadingRound round, ServerMsg message) {
-        for (long participantSessionId : round.getParticipantSessionIds()) {
-            sessionManager.send(participantSessionId, message);
-        }
-    }
-
-    private void sendToJoinedPlayers(ServerMsg message) {
+    private void sendToJoinedPlayers(ServerMsg serverMsg) {
         for (long joinedSessionId : playerManager.sessionIds()) {
-            sessionManager.send(joinedSessionId, message);
+            sessionManager.send(joinedSessionId, serverMsg);
         }
-    }
-
-    DodgeMatch currentMatch() {
-        return dodgeMatch;
     }
 
     private void broadcastMoves() {

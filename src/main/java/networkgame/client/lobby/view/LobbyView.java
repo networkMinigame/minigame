@@ -1,11 +1,13 @@
 package networkgame.client.lobby.view;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.Stroke;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
@@ -32,6 +34,8 @@ public final class LobbyView extends JPanel {
     private static final int LABEL_CORNER = 16;
     // INK에 투명도 225를 준 색.
     private static final Color LABEL_BACKGROUND = new Color(36, 59, 50, 225);
+    private static final BasicStroke READY_CHECK_STROKE =
+            new BasicStroke(3.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
 
     // 그릴 때마다 부른다. 부를 때마다 그 시점의 목록 복사본을 돌려준다.
     private final Supplier<List<Player>> players;
@@ -124,5 +128,21 @@ public final class LobbyView extends JPanel {
         canvas.fillRoundRect(left, top, width, LABEL_HEIGHT, LABEL_CORNER, LABEL_CORNER);
         canvas.setColor(LobbyStyle.PAPER);
         canvas.drawString(player.name(), left + LABEL_PADDING_X, top + LABEL_BASELINE);
+        if (!player.ready()) {
+            return;
+        }
+        drawReadyCheck(canvas, ReadyCheckMark.rightOfLabel(left, top, width, LABEL_HEIGHT));
+    }
+
+    // 지도 위에서도 보이도록 밝은 원을 깔고 그 위에 초록색 체크를 그린다.
+    private void drawReadyCheck(Graphics2D canvas, ReadyCheckMark mark) {
+        canvas.setColor(LobbyStyle.PAPER);
+        canvas.fillOval(mark.circleLeft(), mark.circleTop(), mark.circleDiameter(), mark.circleDiameter());
+        canvas.setColor(LobbyStyle.READY_CHECK_GREEN);
+        Stroke previousStroke = canvas.getStroke();
+        canvas.setStroke(READY_CHECK_STROKE);
+        int[] strokeXs = mark.checkStrokeXs();
+        canvas.drawPolyline(strokeXs, mark.checkStrokeYs(), strokeXs.length);
+        canvas.setStroke(previousStroke);
     }
 }

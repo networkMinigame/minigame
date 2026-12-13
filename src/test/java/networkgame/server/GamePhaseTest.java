@@ -61,7 +61,7 @@ class GamePhaseTest {
     }
 
     @Test
-    @DisplayName("LOBBY 단계에서 준비 요청을 무시한다")
+    @DisplayName("LOBBY 단계에서 준비 요청을 허용한다")
     void lobbyReady() {
         // given
         ClientMsg message = new ClientMsg.Ready(true);
@@ -70,7 +70,20 @@ class GamePhaseTest {
         boolean accepted = GamePhase.LOBBY.acceptsClientMessage(message);
 
         // then
-        assertThat(accepted).isFalse();
+        assertThat(accepted).isTrue();
+    }
+
+    @Test
+    @DisplayName("LOBBY 단계에서 준비 취소 요청을 허용한다")
+    void lobbyReadyCancel() {
+        // given
+        ClientMsg message = new ClientMsg.Ready(false);
+
+        // when
+        boolean accepted = GamePhase.LOBBY.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isTrue();
     }
 
     @Test
@@ -279,5 +292,18 @@ class GamePhaseTest {
 
         // then
         assertThat(accepted).isTrue();
+    }
+
+    @Test
+    @DisplayName("LOADING 단계에서 준비 요청을 무시한다")
+    void loadingReady() {
+        // given
+        ClientMsg message = new ClientMsg.Ready(true);
+
+        // when
+        boolean accepted = GamePhase.LOADING.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isFalse();
     }
 }

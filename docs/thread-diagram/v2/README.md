@@ -42,8 +42,8 @@
 
 - **로비 상태와 화면을 바꾸는 건 EDT뿐.** Reader는 직접 고치지 않고 `invokeLater`로 넘긴다. 그래서 `LobbyState`에 락이 없다
 - **EDT에서 소켓을 다루지 않는다.** 연결은 `main`에서, 쓰기는 Writer에서, 읽기는 Reader에서 한다. EDT가 기다리면 화면이 멈춘다
-- **`Client`는 Swing을 모른다.** 받은 메시지를 어디로 넘길지는 `client.start(콜백)`을 부르는 화면 쪽이 정한다
-- **연결은 넘겨받은 쪽이 닫는다.** `main`은 만들어 넘기기만 하고, 창을 닫을 때 `LobbyController`이 `close()`를 부른다
+- **`Client`는 Swing을 모른다.** 받은 메시지는 `ClientFrontController`가 EDT로 넘긴 뒤 현재 화면 컨트롤러에 전달한다
+- **연결은 넘겨받은 쪽이 닫는다.** `main`은 만들어 넘기기만 하고, 창을 닫을 때 `ClientFrontController`가 `close()`를 부른다
 
 ## 다시 그리기
 
@@ -52,3 +52,5 @@ python docs/thread-diagram/v2/overview.py
 python docs/thread-diagram/v2/detail.py
 python docs/thread-diagram/v2/server.py
 ```
+
+공통 창과 화면별 컨트롤러의 책임은 [클라이언트 구조](../../client-structure.md#의존-규칙)를 따른다.

@@ -18,13 +18,13 @@
 |---|---|---|---|
 | **Acceptor** | 1 | `ServerMain`의 main 스레드가 `Server.start()`에서 `accept()`를 반복한다. 받은 소켓에 `setTcpNoDelay(true)`를 켜고 Session을 만든 뒤 `Session.start()`로 등록과 스레드 시작을 맡긴다 | 서버 소켓, SessionManager 등록 |
 | **Reader** | 접속당 1 | 한 줄을 읽어 `ClientMsg`로 바꾸고 세션 ID와 함께 receiveQueue에 넣는다. 읽기가 끝나면 마지막으로 LEAVE를 넣는다. 해석에 실패한 줄은 WARN을 남기고 건너뛴다 | 자기 소켓 입력, receiveQueue (넣기만) |
-| **DispatcherLoop** | 1 | 33ms마다 receiveQueue를 비운다. 입장·이동·게임 시작·로딩 완료를 처리하고, PING 전송과 응답·로딩 시간 초과도 여기서 판단한다 | PlayerManager, GameProgress, 응답 시각 기록, SessionManager를 통한 전송 |
+| **DispatcherLoop** | 1 | 33ms마다 receiveQueue를 비운다. 입장·이동·게임 시작·로딩 완료를 처리하고, PING 전송과 응답·로딩 시간 초과도 여기서 판단한다 | PlayerManager, GameManager, 응답 시각 기록, SessionManager를 통한 전송 |
 | **Writer** | 접속당 1 | 자기 sendQueue에서 `take()`로 꺼내 JSON 한 줄로 쓴다. REJECT를 보낸 뒤에는 스스로 끝나며 연결을 닫는다 | 자기 소켓 출력 |
 
 ## 지켜야 할 것
 
 - **소켓에 쓰는 건 Writer뿐이다.** 다른 스레드가 직접 쓰면 두 메시지가 한 줄에 섞인다. DispatcherLoop도 `SessionManager.send()`로 sendQueue에 넣기만 한다.
-- **게임 상태는 DispatcherLoop 스레드만 바꾼다.** PlayerManager의 입장자 목록, GameProgress의 진행 단계와 로딩 회차, `lastResponseMillisBySession`은 이 스레드에서만 읽고 쓴다. 그래서 이 객체들에는 락이 없다.
+- **게임 상태는 DispatcherLoop 스레드만 바꾼다.** PlayerManager의 입장자 목록, GameManager가 소유한 GameProgress의 진행 단계·로딩 회차와 현재 경기, `lastResponseMillisBySession`은 이 스레드에서만 읽고 쓴다. 그래서 이 객체들에는 락이 없다.
 - **스레드끼리 공유하는 데이터는 세 곳이다.** 종료 플래그(`Server.closing`, `Session.closed`)는 [서버 전체 종료](#서버-전체-종료)와 [연결 닫기](#연결-닫기)에서 다룬다.
 
   | 공유 대상 | 타입 | 넣는 쪽 | 꺼내거나 읽는 쪽 |

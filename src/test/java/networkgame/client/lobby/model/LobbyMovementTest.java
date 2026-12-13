@@ -15,13 +15,13 @@ class LobbyMovementTest {
     void movesRight() {
         // given
         LobbyMovement movement = new LobbyMovement(LobbyWalkArea.standard());
-        Player player = new Player(1, "모카", 0, 500, 500, Direction.DOWN, false);
+        Player player = new Player(1, "모카", 0, 500, 500, Direction.DOWN, false, false);
 
         // when
         Player next = movement.moveOneFrame(player, EnumSet.of(Direction.RIGHT));
 
         // then
-        assertThat(next).isEqualTo(new Player(1, "모카", 0, 500 + LobbyMovement.STEP, 500, Direction.RIGHT, true));
+        assertThat(next).isEqualTo(new Player(1, "모카", 0, 500 + LobbyMovement.STEP, 500, Direction.RIGHT, true, false));
     }
 
     @Test
@@ -29,7 +29,7 @@ class LobbyMovementTest {
     void movesDiagonallyAtSameSpeed() {
         // given
         LobbyMovement movement = new LobbyMovement(LobbyWalkArea.standard());
-        Player player = new Player(1, "모카", 0, 500, 500, Direction.DOWN, false);
+        Player player = new Player(1, "모카", 0, 500, 500, Direction.DOWN, false, false);
 
         // when
         Player next = movement.moveOneFrame(player, EnumSet.of(Direction.RIGHT, Direction.DOWN));
@@ -47,13 +47,13 @@ class LobbyMovementTest {
     void stopsWhenOppositeKeysCancel() {
         // given
         LobbyMovement movement = new LobbyMovement(LobbyWalkArea.standard());
-        Player player = new Player(1, "모카", 0, 500, 500, Direction.UP, true);
+        Player player = new Player(1, "모카", 0, 500, 500, Direction.UP, true, false);
 
         // when
         Player next = movement.moveOneFrame(player, EnumSet.of(Direction.LEFT, Direction.RIGHT));
 
         // then
-        assertThat(next).isEqualTo(new Player(1, "모카", 0, 500, 500, Direction.UP, false));
+        assertThat(next).isEqualTo(new Player(1, "모카", 0, 500, 500, Direction.UP, false, false));
     }
 
     @Test
@@ -61,13 +61,13 @@ class LobbyMovementTest {
     void stopsWhenNoKeyPressed() {
         // given
         LobbyMovement movement = new LobbyMovement(LobbyWalkArea.standard());
-        Player player = new Player(1, "모카", 0, 500, 500, Direction.LEFT, true);
+        Player player = new Player(1, "모카", 0, 500, 500, Direction.LEFT, true, false);
 
         // when
         Player next = movement.moveOneFrame(player, EnumSet.noneOf(Direction.class));
 
         // then
-        assertThat(next).isEqualTo(new Player(1, "모카", 0, 500, 500, Direction.LEFT, false));
+        assertThat(next).isEqualTo(new Player(1, "모카", 0, 500, 500, Direction.LEFT, false, false));
     }
 
     @Test
@@ -75,7 +75,7 @@ class LobbyMovementTest {
     void moveUpAlongRightEdge() {
         // given
         LobbyMovement movement = new LobbyMovement(LobbyWalkArea.standard());
-        Player player = new Player(1, "모카", 0, 1620, 500, Direction.DOWN, false);
+        Player player = new Player(1, "모카", 0, 1620, 500, Direction.DOWN, false, false);
         double expectedY = player.y() - LobbyMovement.STEP / Math.sqrt(2);
 
         // when

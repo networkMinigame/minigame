@@ -1,0 +1,163 @@
+package networkgame.client.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+
+import java.awt.GraphicsEnvironment;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.JComponent;
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import networkgame.client.network.Client;
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.Direction;
+import networkgame.protocol.MessageCodec;
+import networkgame.protocol.ServerMsg;
+import networkgame.util.Utf8LineReader;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class ReconnectControllerTest {
+    private ServerSocket listener;
+    private Socket originalPeer;
+    private Client client;
+    private JFrame window;
+    private final AtomicReference<Client> reconnectedClient = new AtomicReference<>();
+    private final AtomicReference<JFrame> reconnectedWindow = new AtomicReference<>();
+
+    @BeforeAll
+    static void requireDisplay() {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "실제 Swing 창을 사용하는 테스트입니다.");
+    }
+
+    @BeforeEach
+    void openOriginalConnection() throws Exception {
+        listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        listener.setSoTimeout(3000);
+        client = new Client(listener.getInetAddress().getHostAddress(), listener.getLocalPort());
+        originalPeer = listener.accept();
+        client.close();
+        SwingUtilities.invokeAndWait(() -> {
+            window = new JFrame();
+            window.pack();
+        });
+    }
+
+    @AfterEach
+    void closeConnections() throws Exception {
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                if (window != null) {
+                    window.dispose();
+                }
+                if (reconnectedWindow.get() != null) {
+                    reconnectedWindow.get().dispose();
+                }
+            });
+        } finally {
+            if (reconnectedClient.get() != null) {
+                reconnectedClient.get().close();
+            }
+            if (client != null) {
+                client.close();
+            }
+            if (originalPeer != null) {
+                originalPeer.close();
+            }
+            if (listener != null) {
+                listener.close();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("재접속 성공 시 EDT에서 새 클라이언트를 시작하고 같은 이름과 캐릭터로 JOIN한다")
+    void startsReconnectedClientWithSameIdentity() throws Exception {
+        // given
+        ClientMsg.Join join = new ClientMsg.Join("테스트", 2);
+        CountDownLatch started = new CountDownLatch(1);
+        AtomicBoolean startedOnEdt = new AtomicBoolean();
+        ReconnectController reconnect = new ReconnectController(window, client, connected -> {
+            startedOnEdt.set(SwingUtilities.isEventDispatchThread());
+            reconnectedClient.set(connected);
+            JFrame nextWindow = new JFrame();
+            reconnectedWindow.set(nextWindow);
+            new ClientFrontController(nextWindow, connected, join, new TestScreen(), () -> {}).start();
+            started.countDown();
+        });
+
+        // when
+        SwingUtilities.invokeAndWait(reconnect::reconnect);
+        ClientMsg received;
+        try (Socket nextPeer = listener.accept()) {
+            nextPeer.setSoTimeout(3000);
+            received = MessageCodec.decodeClient(new Utf8LineReader(nextPeer.getInputStream()).readLine());
+            boolean clientStarted = started.await(3, TimeUnit.SECONDS);
+
+            // then
+            assertThat(clientStarted).isTrue();
+            assertThat(startedOnEdt).isTrue();
+            assertThat(received).isEqualTo(join);
+            SwingUtilities.invokeAndWait(
+                    () -> assertThat(window.isDisplayable()).isFalse());
+        }
+    }
+
+    @Test
+    @DisplayName("재접속 대기 중 기존 창을 닫으면 새 연결을 시작하지 않고 닫는다")
+    void closesNewConnectionWhenWindowWasClosed() throws Exception {
+        // given
+        AtomicInteger starts = new AtomicInteger();
+        ReconnectController reconnect = new ReconnectController(window, client, connected -> {
+            starts.incrementAndGet();
+            reconnectedClient.set(connected);
+        });
+
+        // when
+        SwingUtilities.invokeAndWait(() -> {
+            reconnect.reconnect();
+            window.dispose();
+        });
+        int received;
+        try (Socket nextPeer = listener.accept()) {
+            nextPeer.setSoTimeout(3000);
+            received = nextPeer.getInputStream().read();
+        }
+
+        // then
+        assertThat(received).isEqualTo(-1);
+        assertThat(starts).hasValue(0);
+    }
+
+    private static final class TestScreen implements ScreenController {
+        private final JPanel view = new JPanel();
+
+        @Override
+        public JComponent view() {
+            return view;
+        }
+
+        @Override
+        public String windowTitle() {
+            return "재접속 화면";
+        }
+
+        @Override
+        public void handle(ServerMsg serverMsg) {}
+
+        @Override
+        public void updateFrame(Set<Direction> pressed) {}
+    }
+}

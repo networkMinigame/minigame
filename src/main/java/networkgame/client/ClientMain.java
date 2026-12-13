@@ -4,18 +4,24 @@ import com.formdev.flatlaf.FlatLightLaf;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import networkgame.client.assets.ClientAssets;
+import networkgame.client.controller.ClientFrontController;
+import networkgame.client.controller.ReconnectController;
+import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.lobby.controller.LobbyController;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.client.network.Client;
 import networkgame.lobby.LobbyWalkArea;
+import networkgame.protocol.ClientMsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * 클라이언트 실행 진입점. 로비 그림을 읽고 서버에 연결한 뒤 로비 창을 띄운다.
+ * 클라이언트 실행 진입점. 로비·경기 에셋을 읽고 서버에 연결한 뒤 로비 창을 띄운다.
  */
 public class ClientMain {
     private static final Logger log = LoggerFactory.getLogger(ClientMain.class);
@@ -42,11 +48,14 @@ public class ClientMain {
         if (playerName == null) {
             return;
         }
-        LobbyAssets assets;
+        ClientAssets assets;
         try {
-            assets = LobbyAssetLoader.load();
+            LobbyAssets lobbyAssets = LobbyAssetLoader.load();
+            assets = new ClientAssets(lobbyAssets, DodgeAssetLoader.load(lobbyAssets.arena()));
+            log.info("클라이언트 에셋 준비 완료");
         } catch (IOException e) {
-            showError("로비 에셋 오류", e.getMessage());
+            log.error("클라이언트 에셋 로딩 실패", e);
+            showError("에셋 오류", e.getMessage());
             return;
         }
 
@@ -61,8 +70,17 @@ public class ClientMain {
         }
 
         SwingUtilities.invokeLater(() -> {
-            new LobbyController(assets, walkArea, client, playerName, CHARACTER_INDEX).show();
+            startClient(client, assets, walkArea, new ClientMsg.Join(playerName, CHARACTER_INDEX));
         });
+    }
+
+    private static void startClient(Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
+        JFrame window = new JFrame();
+        LobbyController lobby = new LobbyController(assets.lobby(), walkArea, client::send);
+        ReconnectController reconnect =
+                new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
+        new ClientFrontController(window, client, join, lobby, () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."))
+                .start();
     }
 
     // 대화상자도 Swing 화면이라 EDT에서 띄운다.

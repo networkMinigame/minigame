@@ -15,8 +15,8 @@ class LobbyStateTest {
     void addsPlayersById() {
         // given
         LobbyState state = new LobbyState();
-        Player player = new Player(7, "모카", 0, 100, 200, Direction.DOWN, false);
-        Player guest = new Player(8, "구름", 0, 200, 300, Direction.LEFT, false);
+        Player player = new Player(7, "모카", 0, 100, 200, Direction.DOWN, false, false);
+        Player guest = new Player(8, "구름", 0, 200, 300, Direction.LEFT, false, false);
         state.save(player);
 
         // when
@@ -31,7 +31,7 @@ class LobbyStateTest {
     void removesPlayer() {
         // given
         LobbyState state = new LobbyState();
-        Player player = new Player(7, "모카", 0, 100, 200, Direction.DOWN, false);
+        Player player = new Player(7, "모카", 0, 100, 200, Direction.DOWN, false, false);
         state.save(player);
 
         // when
@@ -46,27 +46,53 @@ class LobbyStateTest {
     void movesPlayer() {
         // given
         LobbyState state = new LobbyState();
-        Player player = new Player(7, "모카", 0, 100, 200, Direction.DOWN, false);
+        Player player = new Player(7, "모카", 0, 100, 200, Direction.DOWN, false, false);
         state.save(player);
 
         // when
         state.moveTo(player.playerId(), 110, 200, Direction.RIGHT);
 
         // then
-        assertThat(state.findAll()).containsExactly(new Player(7, "모카", 0, 110, 200, Direction.RIGHT, true));
+        assertThat(state.findAll()).containsExactly(new Player(7, "모카", 0, 110, 200, Direction.RIGHT, true, false));
     }
 
     @Test
     @DisplayName("같은 좌표로 옮기면 방향은 바뀌고 멈춘 그림이 된다")
     void stopsWhenPositionUnchanged() {
         // given
-        Player walking = new Player(7, "모카", 0, 100, 200, Direction.RIGHT, true);
+        Player walking = new Player(7, "모카", 0, 100, 200, Direction.RIGHT, true, false);
 
         // when
         Player stopped = walking.moveTo(100, 200, Direction.UP);
 
         // then
-        assertThat(stopped).isEqualTo(new Player(7, "모카", 0, 100, 200, Direction.UP, false));
+        assertThat(stopped).isEqualTo(new Player(7, "모카", 0, 100, 200, Direction.UP, false, false));
+    }
+
+    @Test
+    @DisplayName("준비한 플레이어가 움직여도 준비 상태는 그대로다")
+    void keepsReadyWhenMoving() {
+        // given
+        Player ready = new Player(7, "모카", 0, 100, 200, Direction.DOWN, false, true);
+
+        // when
+        Player moved = ready.moveTo(110, 200, Direction.RIGHT);
+
+        // then
+        assertThat(moved.ready()).isTrue();
+    }
+
+    @Test
+    @DisplayName("준비 상태를 바꾸면 위치와 걷기 상태는 그대로다")
+    void changesOnlyReady() {
+        // given
+        Player walking = new Player(7, "모카", 0, 100, 200, Direction.RIGHT, true, false);
+
+        // when
+        Player ready = walking.withReady(true);
+
+        // then
+        assertThat(ready).isEqualTo(new Player(7, "모카", 0, 100, 200, Direction.RIGHT, true, true));
     }
 
     @Test
@@ -107,7 +133,7 @@ class LobbyStateTest {
         state.save(Player.from(joined.player()));
 
         // then
-        assertThat(state.findAll()).containsExactly(new Player(2, "보리", 1, 1076, 470, Direction.DOWN, false));
+        assertThat(state.findAll()).containsExactly(new Player(2, "보리", 1, 1076, 470, Direction.DOWN, false, false));
     }
 
     @Test
@@ -127,9 +153,9 @@ class LobbyStateTest {
         // then
         assertThat(state.findAll())
                 .containsExactly(
-                        new Player(0, "모카", 2, 836, 470, Direction.DOWN, false),
-                        new Player(1, "구름", 0, 956, 470, Direction.DOWN, false));
-        assertThat(state.findLocalPlayer()).isEqualTo(new Player(1, "구름", 0, 956, 470, Direction.DOWN, false));
+                        new Player(0, "모카", 2, 836, 470, Direction.DOWN, false, false),
+                        new Player(1, "구름", 0, 956, 470, Direction.DOWN, false, false));
+        assertThat(state.findLocalPlayer()).isEqualTo(new Player(1, "구름", 0, 956, 470, Direction.DOWN, false, false));
     }
 
     @Test
@@ -137,13 +163,13 @@ class LobbyStateTest {
     void movesRemotePlayer() {
         // given
         LobbyState state = new LobbyState();
-        state.save(new Player(8, "구름", 0, 100, 200, Direction.DOWN, false));
+        state.save(new Player(8, "구름", 0, 100, 200, Direction.DOWN, false, false));
 
         // when
         state.moveRemote(8, 110, 200, Direction.RIGHT, 0);
 
         // then
-        assertThat(state.findByPlayerId(8)).isEqualTo(new Player(8, "구름", 0, 110, 200, Direction.RIGHT, true));
+        assertThat(state.findByPlayerId(8)).isEqualTo(new Player(8, "구름", 0, 110, 200, Direction.RIGHT, true, false));
     }
 
     @Test
@@ -151,7 +177,7 @@ class LobbyStateTest {
     void keepsWalkingBeforeIdle() {
         // given
         LobbyState state = new LobbyState();
-        state.save(new Player(8, "구름", 0, 100, 200, Direction.DOWN, false));
+        state.save(new Player(8, "구름", 0, 100, 200, Direction.DOWN, false, false));
         state.moveRemote(8, 110, 200, Direction.RIGHT, 0);
 
         // when
@@ -166,14 +192,14 @@ class LobbyStateTest {
     void stopsRemotePlayerWhenIdle() {
         // given
         LobbyState state = new LobbyState();
-        state.save(new Player(8, "구름", 0, 100, 200, Direction.DOWN, false));
+        state.save(new Player(8, "구름", 0, 100, 200, Direction.DOWN, false, false));
         state.moveRemote(8, 110, 200, Direction.RIGHT, 0);
 
         // when
         state.stopIdleRemotePlayers(LobbyState.REMOTE_IDLE_MILLS);
 
         // then
-        assertThat(state.findByPlayerId(8)).isEqualTo(new Player(8, "구름", 0, 110, 200, Direction.RIGHT, false));
+        assertThat(state.findByPlayerId(8)).isEqualTo(new Player(8, "구름", 0, 110, 200, Direction.RIGHT, false, false));
     }
 
     @Test
@@ -182,8 +208,8 @@ class LobbyStateTest {
         // given
         LobbyState state = new LobbyState();
         state.welcome(7, List.of());
-        state.save(new Player(7, "모카", 0, 500, 500, Direction.RIGHT, true));
-        state.save(new Player(8, "구름", 0, 100, 200, Direction.DOWN, false));
+        state.save(new Player(7, "모카", 0, 500, 500, Direction.RIGHT, true, false));
+        state.save(new Player(8, "구름", 0, 100, 200, Direction.DOWN, false, false));
         state.moveRemote(8, 110, 200, Direction.RIGHT, 0);
 
         // when
@@ -198,8 +224,8 @@ class LobbyStateTest {
     void preservesOtherPlayersOnLeave() {
         // given
         LobbyState state = new LobbyState();
-        Player departed = new Player(7, "모카", 0, 100, 200, Direction.DOWN, false);
-        Player remaining = new Player(8, "구름", 0, 200, 300, Direction.LEFT, false);
+        Player departed = new Player(7, "모카", 0, 100, 200, Direction.DOWN, false, false);
+        Player remaining = new Player(8, "구름", 0, 200, 300, Direction.LEFT, false, false);
         state.save(departed);
         state.save(remaining);
 
@@ -215,8 +241,8 @@ class LobbyStateTest {
     void ignoresRepeatedRemoval() {
         // given
         LobbyState state = new LobbyState();
-        Player departed = new Player(7, "모카", 0, 100, 200, Direction.DOWN, false);
-        Player remaining = new Player(8, "구름", 0, 200, 300, Direction.LEFT, false);
+        Player departed = new Player(7, "모카", 0, 100, 200, Direction.DOWN, false, false);
+        Player remaining = new Player(8, "구름", 0, 200, 300, Direction.LEFT, false, false);
         state.save(departed);
         state.save(remaining);
         state.removeByPlayerId(departed.playerId());
