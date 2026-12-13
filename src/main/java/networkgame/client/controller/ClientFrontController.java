@@ -78,10 +78,14 @@ public final class ClientFrontController {
         if (closing) {
             return;
         }
-        // 모달 대화상자가 떠 있는 동안 연결이 끊기거나 입장이 거절돼 창이 먼저 닫혔을 수 있다.
-        if (QuitDialog.confirm(window, quitDialogAssets) && window.isDisplayable()) {
+        if (confirmQuitWhileOpen()) {
             window.dispose();
         }
+    }
+
+    // 모달 대화상자가 떠 있는 동안 연결이 끊기거나 입장이 거절돼 창이 먼저 닫혔을 수 있다.
+    private boolean confirmQuitWhileOpen() {
+        return QuitDialog.confirm(window, quitDialogAssets) && window.isDisplayable();
     }
 
     private void configureInputAndTimers() {
