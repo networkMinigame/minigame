@@ -18,6 +18,7 @@ public final class ScreenRouter {
     private final Supplier<ScreenController> createGameScreen;
     private final Consumer<ClientMsg> send;
     private final List<ServerMsg.Left> departuresDuringLoading = new ArrayList<>();
+    private Consumer<ScreenController> screenChangeListener = screen -> {};
     private ScreenController currentScreen;
     private RoutePhase routePhase = RoutePhase.LOBBY;
     private boolean gameScreenPrepared;
@@ -36,7 +37,12 @@ public final class ScreenRouter {
         return currentScreen;
     }
 
-    public ScreenController routeServerMessage(ServerMsg serverMsg) {
+    /** 현재 화면이 다른 화면으로 바뀔 때 새 화면을 받을 리스너를 등록한다. */
+    public void setScreenChangeListener(Consumer<ScreenController> listener) {
+        this.screenChangeListener = listener;
+    }
+
+    public void routeServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
             case ServerMsg.LoadGame load -> prepareGameScreenAndSendLoadComplete(load.loadingId());
             case ServerMsg.Start start -> startPreparedGame(start);
@@ -47,7 +53,6 @@ public final class ScreenRouter {
             }
             default -> currentScreen.handle(serverMsg);
         }
-        return currentScreen;
     }
 
     public void updateFrame(Set<Direction> pressed) {
@@ -123,8 +128,10 @@ public final class ScreenRouter {
     }
 
     private void replaceCurrentScreen(ScreenController screen) {
-        if (!currentScreen.equals(screen)) currentScreen.deactivate();
+        if (currentScreen.equals(screen)) return;
+        currentScreen.deactivate();
         currentScreen = screen;
         log.info("화면 전환 phase={} controller={}", routePhase, screen.getClass().getSimpleName());
+        screenChangeListener.accept(screen);
     }
 }

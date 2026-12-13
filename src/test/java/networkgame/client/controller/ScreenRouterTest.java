@@ -16,20 +16,22 @@ import org.junit.jupiter.api.Test;
 
 class ScreenRouterTest {
     @Test
-    @DisplayName("LOAD_GAME은 이전 화면을 비활성화하고 새 경기 화면을 반환한다")
-    void preparesAndReturnsGameScreen() throws Exception {
+    @DisplayName("LOAD_GAME은 이전 화면을 비활성화하고 새 경기 화면을 리스너에 알린다")
+    void preparesAndNotifiesGameScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
             TestScreen lobby = new TestScreen();
             TestScreen game = new TestScreen();
             List<ClientMsg> sent = new ArrayList<>();
+            List<ScreenController> changed = new ArrayList<>();
             ScreenRouter router = new ScreenRouter(lobby, () -> game, sent::add);
+            router.setScreenChangeListener(changed::add);
 
             // when
-            ScreenController selected = router.routeServerMessage(new ServerMsg.LoadGame(1));
+            router.routeServerMessage(new ServerMsg.LoadGame(1));
 
             // then
-            assertThat(selected).isSameAs(game);
+            assertThat(changed).containsExactly(game);
             assertThat(router.currentScreen()).isSameAs(game);
             assertThat(lobby.deactivations).isEqualTo(1);
             assertThat(sent).containsExactly(new ClientMsg.LoadComplete(1));

@@ -35,6 +35,7 @@ public final class ClientFrontController {
         this.join = join;
         this.screenRouter = screenRouter;
         this.onDisconnected = onDisconnected;
+        screenRouter.setScreenChangeListener(this::applyScreenToWindow);
     }
 
     public void start() {
@@ -87,12 +88,8 @@ public final class ClientFrontController {
             closeOnReject(reject.reason());
             return;
         }
-        ScreenController previousScreen = screenRouter.currentScreen();
-        ScreenController currentScreen = screenRouter.routeServerMessage(serverMsg);
-        if (!currentScreen.equals(previousScreen)) {
-            applyScreenToWindow(currentScreen);
-        }
-        window.setTitle(currentScreen.windowTitle());
+        screenRouter.routeServerMessage(serverMsg);
+        window.setTitle(screenRouter.currentScreen().windowTitle());
     }
 
     private void applyScreenToWindow(ScreenController screen) {
