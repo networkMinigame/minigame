@@ -96,6 +96,94 @@ class LobbyStateTest {
     }
 
     @Test
+    @DisplayName("READY_STATE의 목록에 있는 플레이어만 준비로 표시한다")
+    void marksListedPlayersReady() {
+        // given
+        LobbyState state = new LobbyState();
+        state.save(new Player(0, "모카", 0, 100, 200, Direction.DOWN, false, false));
+        state.save(new Player(1, "구름", 1, 200, 200, Direction.DOWN, false, false));
+
+        // when
+        state.updateReady(List.of(0));
+
+        // then
+        assertThat(state.findAll()).extracting(Player::ready).containsExactly(true, false);
+    }
+
+    @Test
+    @DisplayName("READY_STATE의 목록에서 빠진 플레이어는 준비를 푼다")
+    void clearsReadyOfUnlistedPlayers() {
+        // given
+        LobbyState state = new LobbyState();
+        state.save(new Player(0, "모카", 0, 100, 200, Direction.DOWN, false, true));
+        state.save(new Player(1, "구름", 1, 200, 200, Direction.DOWN, false, true));
+
+        // when
+        state.updateReady(List.of(0));
+
+        // then
+        assertThat(state.findAll()).extracting(Player::ready).containsExactly(true, false);
+    }
+
+    @Test
+    @DisplayName("READY_STATE의 방장 id가 내 id면 내가 방장이다")
+    void recognizesLocalHost() {
+        // given
+        LobbyState state = new LobbyState();
+        state.welcome(1, List.of());
+
+        // when
+        state.changeHost(1);
+
+        // then
+        assertThat(state.isLocalHost()).isTrue();
+    }
+
+    @Test
+    @DisplayName("혼자 있으면 준비했어도 시작할 수 없다")
+    void cannotStartAlone() {
+        // given
+        LobbyState state = new LobbyState();
+        state.save(new Player(0, "모카", 0, 100, 200, Direction.DOWN, false, false));
+
+        // when
+        state.updateReady(List.of(0));
+
+        // then
+        assertThat(state.canStart()).isFalse();
+    }
+
+    @Test
+    @DisplayName("준비하지 않은 참가자가 있으면 시작할 수 없다")
+    void cannotStartBeforeAllReady() {
+        // given
+        LobbyState state = new LobbyState();
+        state.save(new Player(0, "모카", 0, 100, 200, Direction.DOWN, false, false));
+        state.save(new Player(1, "구름", 1, 200, 200, Direction.DOWN, false, false));
+
+        // when
+        state.updateReady(List.of(0));
+
+        // then
+        assertThat(state.canStart()).isFalse();
+    }
+
+    @Test
+    @DisplayName("2명 이상이 모두 준비하면 시작할 수 있다")
+    void canStartWhenAllReady() {
+        // given
+        LobbyState state = new LobbyState();
+        state.save(new Player(0, "모카", 0, 100, 200, Direction.DOWN, false, false));
+        state.save(new Player(1, "구름", 1, 200, 200, Direction.DOWN, false, false));
+
+        // when
+        state.updateReady(List.of(0, 1));
+
+        // then
+        assertThat(state.canStart()).isTrue();
+    }
+
+    @Test
     @DisplayName("목록에 없는 플레이어를 옮기면 아무도 생기지 않는다")
     void ignoresUnknownPlayer() {
         // given

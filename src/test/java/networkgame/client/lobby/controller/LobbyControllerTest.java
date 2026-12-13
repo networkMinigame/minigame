@@ -3,9 +3,11 @@ package networkgame.client.lobby.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.awt.BorderLayout;
+import java.awt.Image;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -13,6 +15,8 @@ import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
+import networkgame.protocol.Direction;
+import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,8 +24,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class LobbyControllerTest {
+    private static final List<PlayerInfo> TWO_PLAYERS = List.of(
+            new PlayerInfo(0, "모카", 0, 836, 470, Direction.DOWN), new PlayerInfo(1, "구름", 1, 956, 470, Direction.DOWN));
+
     private static LobbyAssets assets;
     private LobbyController controller;
+    private JButton readyButton;
     private JButton startButton;
     private final List<ClientMsg> sent = new ArrayList<>();
 
@@ -35,15 +43,31 @@ class LobbyControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             controller = new LobbyController(assets, LobbyWalkArea.standard(), sent::add);
             JPanel content = (JPanel) controller.view();
-            startButton = (JButton) ((BorderLayout) content.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+            JPanel lobby = (JPanel) ((BorderLayout) content.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+            JPanel south = (JPanel) ((BorderLayout) lobby.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+            readyButton = (JButton) south.getComponent(0);
+            startButton = (JButton) south.getComponent(1);
         });
     }
 
     @Test
-    @DisplayName("입장 후 시작 버튼을 누르면 전송 함수에 시작 요청을 전달한다")
-    void sendsStartRequest() throws Exception {
+    @DisplayName("READY_STATE를 받기 전에는 버튼을 보이지 않는다")
+    void hidesButtonsBeforeReadyState() throws Exception {
+        // when
+        receive(new ServerMsg.Welcome(0, TWO_PLAYERS));
+
+        // then
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(readyButton.isVisible()).isFalse();
+            assertThat(startButton.isVisible()).isFalse();
+        });
+    }
+
+    @Test
+    @DisplayName("방장 화면에서 전원 준비 후 게임 시작을 누르면 시작 요청을 보낸다")
+    void sendsStartRequestFromHost() throws Exception {
         // given
-        SwingUtilities.invokeAndWait(() -> controller.handleServerMessage(new ServerMsg.Welcome(0, List.of())));
+        receive(new ServerMsg.Welcome(0, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0, 1)));
 
         // when
         SwingUtilities.invokeAndWait(startButton::doClick);
@@ -53,35 +77,163 @@ class LobbyControllerTest {
     }
 
     @Test
-    @DisplayName("로딩 취소 후 로비의 제목과 시작 버튼을 복구한다")
-    void resumesLobbyAfterLoadingCancelled() throws Exception {
-        // given
-        SwingUtilities.invokeAndWait(() -> {
-            controller.handleServerMessage(new ServerMsg.Welcome(0, List.of()));
-            controller.deactivate();
-        });
-
+    @DisplayName("방장 화면이라도 준비하지 않은 참가자가 있으면 게임 시작을 누를 수 없다")
+    void disablesStartBeforeAllReady() throws Exception {
         // when
-        SwingUtilities.invokeAndWait(() -> controller.handleServerMessage(new ServerMsg.LoadingCancelled(1)));
+        receive(new ServerMsg.Welcome(0, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0)));
 
         // then
         SwingUtilities.invokeAndWait(() -> {
-            assertThat(controller.windowTitle()).isEqualTo("미니게임 · 로비");
-            assertThat(startButton.getText()).isEqualTo("게임 시작");
-            assertThat(startButton.isEnabled()).isTrue();
+            assertThat(readyButton.isVisible()).isFalse();
+            assertThat(startButton.isVisible()).isTrue();
+            assertThat(startButton.isEnabled()).isFalse();
         });
     }
 
     @Test
-    @DisplayName("로비를 비활성화하면 추가 시작 요청을 누를 수 없다")
-    void disablesStartWhenDeactivated() throws Exception {
+    @DisplayName("참가자 화면에서 준비를 누르면 준비 요청을 보낸다")
+    void sendsReadyFromGuest() throws Exception {
         // given
-        SwingUtilities.invokeAndWait(() -> controller.handleServerMessage(new ServerMsg.Welcome(0, List.of())));
+        receive(new ServerMsg.Welcome(1, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0)));
+
+        // when
+        SwingUtilities.invokeAndWait(readyButton::doClick);
+
+        // then
+        assertThat(sent).containsExactly(new ClientMsg.Ready(true));
+    }
+
+    @Test
+    @DisplayName("내 준비가 반영되면 준비 버튼이 눌린 그림으로 남는다")
+    void keepsReadyButtonPressedWhileReady() throws Exception {
+        // when
+        receive(new ServerMsg.Welcome(1, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0, 1)));
+
+        // then
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(iconImage(readyButton)).isSameAs(assets.readyButton().pressed());
+            assertThat(startButton.isVisible()).isFalse();
+        });
+    }
+
+    @Test
+    @DisplayName("준비 버튼을 누르면 서버 응답 전에도 눌린 그림을 유지한다")
+    void holdsPressedImageUntilReadyState() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(1, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0)));
+
+        // when
+        SwingUtilities.invokeAndWait(readyButton::doClick);
+
+        // then
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(iconImage(readyButton)).isSameAs(assets.readyButton().pressed());
+            assertThat(((ImageIcon) readyButton.getRolloverIcon()).getImage())
+                    .isSameAs(assets.readyButton().pressed());
+        });
+    }
+
+    @Test
+    @DisplayName("준비한 상태에서 준비 버튼을 다시 누르면 준비 해제 요청을 보낸다")
+    void sendsCancelReadyAfterReady() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(1, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0, 1)));
+
+        // when
+        SwingUtilities.invokeAndWait(readyButton::doClick);
+
+        // then
+        assertThat(sent).containsExactly(new ClientMsg.Ready(false));
+    }
+
+    @Test
+    @DisplayName("응답 전에 준비 버튼을 다시 누르면 준비 해제 요청을 보낸다")
+    void sendsCancelReadyBeforeReadyState() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(1, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0)));
+        SwingUtilities.invokeAndWait(readyButton::doClick);
+
+        // when
+        SwingUtilities.invokeAndWait(readyButton::doClick);
+
+        // then
+        assertThat(sent).containsExactly(new ClientMsg.Ready(true), new ClientMsg.Ready(false));
+    }
+
+    @Test
+    @DisplayName("방장이 나가면 다음 입장자 화면에 게임 시작 버튼이 보인다")
+    void movesStartButtonToNextHost() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(1, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0)));
+
+        // when
+        receive(new ServerMsg.Left(0), new ServerMsg.ReadyState(1, List.of(1)));
+
+        // then
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(readyButton.isVisible()).isFalse();
+            assertThat(startButton.isVisible()).isTrue();
+            assertThat(startButton.isEnabled()).isFalse();
+        });
+    }
+
+    @Test
+    @DisplayName("비활성화한 뒤에는 READY_STATE를 받아도 버튼을 다시 보이지 않는다")
+    void keepsButtonsHiddenAfterDeactivated() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(0, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0, 1)));
+        SwingUtilities.invokeAndWait(controller::deactivate);
+
+        // when
+        receive(new ServerMsg.ReadyState(0, List.of(0, 1)));
+
+        // then
+        SwingUtilities.invokeAndWait(() -> assertThat(startButton.isVisible()).isFalse());
+    }
+
+    @Test
+    @DisplayName("로딩 취소로 돌아온 뒤 READY_STATE를 받으면 버튼을 다시 보인다")
+    void showsButtonsAgainAfterLoadingCancelled() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(0, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0, 1)));
+        SwingUtilities.invokeAndWait(controller::deactivate);
+
+        // when
+        receive(new ServerMsg.LoadingCancelled(1), new ServerMsg.ReadyState(0, List.of(0)));
+
+        // then
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(controller.windowTitle()).isEqualTo("미니게임 · 로비");
+            assertThat(startButton.isVisible()).isTrue();
+            assertThat(startButton.isEnabled()).isFalse();
+        });
+    }
+
+    @Test
+    @DisplayName("로비를 비활성화하면 버튼을 모두 숨긴다")
+    void hidesButtonsWhenDeactivated() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(0, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0, 1)));
 
         // when
         SwingUtilities.invokeAndWait(controller::deactivate);
 
         // then
-        SwingUtilities.invokeAndWait(() -> assertThat(startButton.isEnabled()).isFalse());
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(readyButton.isVisible()).isFalse();
+            assertThat(startButton.isVisible()).isFalse();
+        });
+    }
+
+    private void receive(ServerMsg... messages) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (ServerMsg message : messages) {
+                controller.handleServerMessage(message);
+            }
+        });
+    }
+
+    private static Image iconImage(JButton button) {
+        return ((ImageIcon) button.getIcon()).getImage();
     }
 }

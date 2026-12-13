@@ -4,13 +4,13 @@ import java.awt.BorderLayout;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
-import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.lobby.model.LobbyMovement;
 import networkgame.client.lobby.model.LobbyState;
 import networkgame.client.lobby.model.Player;
+import networkgame.client.lobby.view.LobbyButtons;
 import networkgame.client.lobby.view.LobbyView;
 import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.lobby.LobbyWalkArea;
@@ -23,26 +23,28 @@ import org.slf4j.LoggerFactory;
 
 public final class LobbyController implements ScreenController {
     private static final Logger log = LoggerFactory.getLogger(LobbyController.class);
+    private final Consumer<ClientMsg> send;
     private final LobbyState state = new LobbyState();
     private final LobbyMovement movement;
     private final MoveSender moveSender;
+    // 비활성화된 뒤에는 READY_STATE가 와도 버튼을 다시 보이지 않는다. 로딩 취소로 돌아오면 다시 켠다.
     private boolean inputEnabled = true;
     private final LobbyView lobby;
     private final JPanel content = new JPanel(new BorderLayout());
-    private final JButton startButton = new JButton("게임 시작");
+    private final LobbyButtons buttons;
+    // 보낸 READY의 값. READY_STATE를 받기 전에 다시 누르면 이 값을 뒤집어 보낸다. 응답을 기다리지 않을 때는 null이다.
+    private Boolean requestedReady;
 
     public LobbyController(LobbyAssets assets, LobbyWalkArea walkArea, Consumer<ClientMsg> send) {
+        this.send = send;
         movement = new LobbyMovement(walkArea);
         moveSender = new MoveSender(send);
         lobby = new LobbyView(state::findAll, assets);
         content.add(lobby, BorderLayout.CENTER);
-        content.add(startButton, BorderLayout.SOUTH);
-        startButton.setEnabled(false);
-        startButton.setFocusable(false);
-        startButton.addActionListener(event -> {
-            log.info("게임 시작 요청 전송");
-            send.accept(new ClientMsg.StartRequest());
-        });
+        buttons = new LobbyButtons(assets, this::requestReadyToggle, this::requestStart);
+        // 버튼을 지도 위 오른쪽 아래에 올린다. 지도 아래에 따로 띠를 두지 않는다.
+        lobby.setLayout(new BorderLayout());
+        lobby.add(buttons.view(), BorderLayout.SOUTH);
     }
 
     @Override
@@ -58,17 +60,20 @@ public final class LobbyController implements ScreenController {
     @Override
     public void handleServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
-            case ServerMsg.Welcome(int id, List<PlayerInfo> players) -> {
-                state.welcome(id, players);
-                startButton.setEnabled(true);
-            }
+            case ServerMsg.Welcome(int id, List<PlayerInfo> players) -> state.welcome(id, players);
             case ServerMsg.Joined joined -> state.save(Player.from(joined.player()));
             case ServerMsg.Left left -> state.removeByPlayerId(left.id());
+            case ServerMsg.ReadyState(int hostId, List<Integer> readyIds) -> {
+                requestedReady = null;
+                state.changeHost(hostId);
+                state.updateReady(readyIds);
+                refreshButtons();
+            }
             case ServerMsg.Moved moved ->
                 state.moveRemote(moved.id(), moved.x(), moved.y(), moved.direction(), nowMillis());
             case ServerMsg.LoadingCancelled cancelled -> {
+                // 버튼은 서버가 곧이어 보내는 READY_STATE로 다시 보인다.
                 inputEnabled = true;
-                startButton.setEnabled(true);
                 log.info("로딩 취소 후 로비 입력 재개 loadingId={}", cancelled.loadingId());
             }
             default -> {}
@@ -96,7 +101,40 @@ public final class LobbyController implements ScreenController {
     @Override
     public void deactivate() {
         inputEnabled = false;
-        startButton.setEnabled(false);
+        buttons.hide();
+    }
+
+    private void requestStart() {
+        log.info("게임 시작 요청 전송");
+        send.accept(new ClientMsg.StartRequest());
+    }
+
+    /** 내 준비 상태의 반대를 요청한다. 응답 전이면 방금 보낸 값의 반대를 보낸다. 바뀐 결과는 READY_STATE로 받는다. */
+    private void requestReadyToggle() {
+        Player localPlayer = state.findLocalPlayer();
+        if (localPlayer == null) {
+            return;
+        }
+        boolean currentReady = requestedReady != null ? requestedReady : localPlayer.ready();
+        requestedReady = !currentReady;
+        send.accept(new ClientMsg.Ready(requestedReady));
+    }
+
+    /** 받은 READY_STATE로 방장에게는 게임 시작, 나머지에게는 준비 버튼을 보인다. */
+    private void refreshButtons() {
+        if (!inputEnabled) {
+            return;
+        }
+        if (state.isLocalHost()) {
+            buttons.showStart(state.canStart());
+            return;
+        }
+        Player localPlayer = state.findLocalPlayer();
+        if (localPlayer == null) {
+            buttons.hide();
+            return;
+        }
+        buttons.showReady(localPlayer.ready());
     }
 
     private static long nowMillis() {
