@@ -55,10 +55,7 @@ class ClientFrontControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             window = new JFrame();
             first = new RecordingScreen("첫 화면");
-            controller = new ClientFrontController(
-                    window,
-                    client,
-                    new ClientMsg.Join("테스트", 0),
+            ScreenRouter screenRouter = new ScreenRouter(
                     first,
                     () -> {
                         if (failPreparation) throw new IllegalStateException("화면 준비 실패");
@@ -66,7 +63,9 @@ class ClientFrontControllerTest {
                         game = new RecordingScreen("경기 화면");
                         return game;
                     },
-                    () -> {});
+                    client::send);
+            controller =
+                    new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), screenRouter, () -> {});
             controller.start();
         });
         input = new Utf8LineReader(peer.getInputStream());
@@ -96,20 +95,18 @@ class ClientFrontControllerTest {
     @DisplayName("화면 교체 시 창 내용과 서버 메시지 수신 대상이 함께 바뀐다")
     void switchesViewAndMessageRecipientTogether() throws Exception {
         // given
-        RecordingScreen next = new RecordingScreen("다음 화면");
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1), new ServerMsg.Start(List.of()));
+        RecordingScreen next = game;
+        SwingUtilities.invokeAndWait(() -> next.messages.clear());
         ServerMsg.Left message = new ServerMsg.Left(2);
 
         // when
-        SwingUtilities.invokeAndWait(() -> controller.switchToScreen(next));
-        peer.getOutputStream().write((MessageCodec.encode(message) + "\n").getBytes(StandardCharsets.UTF_8));
-        peer.getOutputStream().flush();
-        boolean messageArrived = next.messageReceived.await(3, TimeUnit.SECONDS);
+        sendAndWaitForEdt(message);
 
         // then
-        assertThat(messageArrived).isTrue();
         SwingUtilities.invokeAndWait(() -> {
             assertThat(window.getContentPane()).isSameAs(next.view());
-            assertThat(window.getTitle()).isEqualTo("다음 화면");
+            assertThat(window.getTitle()).isEqualTo("경기 화면");
             assertThat(first.messages).isEmpty();
             assertThat(next.messages).containsExactly(message);
             assertThat(next.messageHandledOnEdt).isTrue();
@@ -120,11 +117,12 @@ class ClientFrontControllerTest {
     @DisplayName("화면 교체 후 프레임 갱신과 입력 전송은 새 화면에만 전달한다")
     void sendsFramesAndInputOnlyToCurrentScreen() throws Exception {
         // given
-        RecordingScreen next = new RecordingScreen("다음 화면");
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+        RecordingScreen next = game;
 
         // when
+        sendAndWaitForEdt(new ServerMsg.Start(List.of()));
         SwingUtilities.invokeAndWait(() -> {
-            controller.switchToScreen(next);
             first.frames = 0;
             first.inputSends = 0;
         });
@@ -146,7 +144,7 @@ class ClientFrontControllerTest {
     @DisplayName("창을 닫으면 현재 화면과 관계없이 서버 연결을 닫는다")
     void closesConnectionWhenWindowCloses() throws Exception {
         // given
-        SwingUtilities.invokeAndWait(() -> controller.switchToScreen(new RecordingScreen("다음 화면")));
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1), new ServerMsg.Start(List.of()));
 
         // when
         SwingUtilities.invokeAndWait(window::dispose);

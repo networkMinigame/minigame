@@ -10,6 +10,7 @@ import javax.swing.SwingUtilities;
 import networkgame.client.assets.ClientAssets;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ReconnectController;
+import networkgame.client.controller.ScreenRouter;
 import networkgame.client.dodge.controller.DodgeController;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.lobby.controller.LobbyController;
@@ -81,15 +82,13 @@ public class ClientMain {
         LobbyController lobby = new LobbyController(assets.lobby(), walkArea, client::send);
         ReconnectController reconnect =
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
+        ScreenRouter screenRouter = new ScreenRouter(
+                lobby,
+                () -> new DodgeController(
+                        assets.dodge(), character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)),
+                client::send);
         new ClientFrontController(
-                        window,
-                        client,
-                        join,
-                        lobby,
-                        () -> new DodgeController(
-                                assets.dodge(),
-                                character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)),
-                        () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."))
+                        window, client, join, screenRouter, () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."))
                 .start();
     }
 

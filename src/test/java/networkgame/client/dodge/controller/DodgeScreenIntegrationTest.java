@@ -18,6 +18,7 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.ClientAssets;
 import networkgame.client.controller.ClientFrontController;
+import networkgame.client.controller.ScreenRouter;
 import networkgame.client.dodge.view.DodgeView;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.lobby.controller.LobbyController;
@@ -67,10 +68,13 @@ class DodgeScreenIntegrationTest {
                                 window[0],
                                 client,
                                 new ClientMsg.Join(name, 0),
-                                new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
-                                () -> new DodgeController(
-                                        assets.dodge(),
-                                        character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)),
+                                new ScreenRouter(
+                                        new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
+                                        () -> new DodgeController(
+                                                assets.dodge(),
+                                                character ->
+                                                        assets.lobby().sprite(character, Direction.DOWN, false, 0)),
+                                        client::send),
                                 () -> {})
                         .start();
             });

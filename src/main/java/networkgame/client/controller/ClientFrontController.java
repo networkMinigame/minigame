@@ -3,8 +3,6 @@ package networkgame.client.controller;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.Set;
-import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -26,24 +24,17 @@ public final class ClientFrontController {
     private final Client client;
     private final ClientMsg.Join join;
     private final Runnable onDisconnected;
-    private final GameScreenTransition gameTransition;
-    private ScreenController currentScreen;
+    private final ScreenRouter screenRouter;
     private boolean closing;
     private Timer[] timers;
 
     public ClientFrontController(
-            JFrame window,
-            Client client,
-            ClientMsg.Join join,
-            ScreenController initialScreen,
-            Supplier<ScreenController> createGameScreen,
-            Runnable onDisconnected) {
+            JFrame window, Client client, ClientMsg.Join join, ScreenRouter screenRouter, Runnable onDisconnected) {
         this.window = window;
         this.client = client;
         this.join = join;
-        this.currentScreen = initialScreen;
+        this.screenRouter = screenRouter;
         this.onDisconnected = onDisconnected;
-        gameTransition = new GameScreenTransition(initialScreen, createGameScreen, this::switchToScreen, client::send);
     }
 
     public void start() {
@@ -58,7 +49,7 @@ public final class ClientFrontController {
 
     private void configureWindow() {
         window.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        switchToScreen(currentScreen);
+        applyScreenToWindow(screenRouter.currentScreen());
         window.setMinimumSize(new Dimension(620, 380));
         window.pack();
         window.setLocationRelativeTo(null);
@@ -76,12 +67,8 @@ public final class ClientFrontController {
     private void configureInputAndTimers() {
         ArrowKeys keys = new ArrowKeys(window);
         timers = new Timer[] {
-            new Timer(
-                    FRAME_MILLIS,
-                    event -> currentScreen.updateFrame(gameTransition.isLoading() ? Set.of() : keys.pressed())),
-            new Timer(INPUT_SEND_MILLIS, event -> {
-                if (!gameTransition.isLoading()) currentScreen.sendPendingInput();
-            })
+            new Timer(FRAME_MILLIS, event -> screenRouter.updateFrame(keys.pressed())),
+            new Timer(INPUT_SEND_MILLIS, event -> screenRouter.sendPendingInput())
         };
     }
 
@@ -100,28 +87,17 @@ public final class ClientFrontController {
             closeOnReject(reject.reason());
             return;
         }
-        boolean handledByTransition = gameTransition.handleTransitionMessage(serverMsg);
-        if (!handledByTransition) {
-            currentScreen.handle(serverMsg);
+        ScreenController previousScreen = screenRouter.currentScreen();
+        ScreenController currentScreen = screenRouter.routeServerMessage(serverMsg);
+        if (!currentScreen.equals(previousScreen)) {
+            applyScreenToWindow(currentScreen);
         }
         window.setTitle(currentScreen.windowTitle());
     }
 
-    public void switchToScreen(ScreenController screen) {
-        if (closing) {
-            return;
-        }
-        if (currentScreen != null && !currentScreen.equals(screen)) {
-            currentScreen.deactivate();
-        }
-        currentScreen = screen;
-        applyCurrentScreenToWindow();
-        log.info("화면 전환 controller={}", screen.getClass().getSimpleName());
-    }
-
-    private void applyCurrentScreenToWindow() {
-        window.setContentPane(currentScreen.view());
-        window.setTitle(currentScreen.windowTitle());
+    private void applyScreenToWindow(ScreenController screen) {
+        window.setContentPane(screen.view());
+        window.setTitle(screen.windowTitle());
         window.revalidate();
         window.repaint();
     }
@@ -157,7 +133,7 @@ public final class ClientFrontController {
     }
 
     private void stopScreenUpdates() {
-        currentScreen.deactivate();
+        screenRouter.deactivateCurrentScreen();
         if (timers != null) {
             for (Timer timer : timers) {
                 timer.stop();
