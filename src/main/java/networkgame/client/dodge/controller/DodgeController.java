@@ -34,7 +34,7 @@ public final class DodgeController implements ScreenController {
     }
 
     @Override
-    public void handle(ServerMsg serverMsg) {
+    public void handleServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
             case ServerMsg.Left left -> {
                 state.removeByPlayerId(left.id());

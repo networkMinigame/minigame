@@ -14,11 +14,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.ClientAssets;
 import networkgame.client.controller.ClientFrontController;
+import networkgame.client.controller.ScreenController;
 import networkgame.client.controller.ScreenRouter;
+import networkgame.client.controller.ScreenType;
 import networkgame.client.dodge.view.DodgeView;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.lobby.controller.LobbyController;
@@ -64,14 +67,15 @@ class DodgeScreenIntegrationTest {
             JFrame[] window = new JFrame[1];
             SwingUtilities.invokeAndWait(() -> {
                 window[0] = new JFrame();
-                new ScreenRouter(
-                                new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
+                Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
+                        ScreenType.LOBBY,
+                                () -> new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
+                        ScreenType.DODGE,
                                 () -> new DodgeController(
                                         assets.dodge(),
-                                        character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)),
-                                client::send,
-                                new ClientFrontController(window[0], client, () -> {}))
-                        .start(client, new ClientMsg.Join(name, 0));
+                                        character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
+                ScreenRouter router = new ScreenRouter(factories, ScreenType.DODGE, client::send);
+                new ClientFrontController(window[0], client, new ClientMsg.Join(name, 0), router, () -> {}).start();
             });
             Peer peer = new Peer(client, socket, new Utf8LineReader(socket.getInputStream()), window[0]);
             peers.add(peer);

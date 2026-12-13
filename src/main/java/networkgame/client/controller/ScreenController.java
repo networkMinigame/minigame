@@ -11,7 +11,7 @@ public interface ScreenController {
 
     String windowTitle();
 
-    void handle(ServerMsg serverMsg);
+    void handleServerMessage(ServerMsg serverMsg);
 
     void updateFrame(Set<Direction> pressed);
 

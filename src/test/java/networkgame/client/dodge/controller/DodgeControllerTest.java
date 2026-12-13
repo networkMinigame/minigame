@@ -42,10 +42,10 @@ class DodgeControllerTest {
                 drawnCharacters.add(character);
                 return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
             });
-            controller.handle(start);
+            controller.handleServerMessage(start);
 
             // when
-            controller.handle(new ServerMsg.Left(0));
+            controller.handleServerMessage(new ServerMsg.Left(0));
             render(controller);
         });
 
@@ -66,11 +66,11 @@ class DodgeControllerTest {
                 drawnCharacters.add(character);
                 return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
             });
-            controller.handle(start);
-            controller.handle(new ServerMsg.Left(0));
+            controller.handleServerMessage(start);
+            controller.handleServerMessage(new ServerMsg.Left(0));
 
             // when
-            controller.handle(start);
+            controller.handleServerMessage(start);
             render(controller);
         });
 

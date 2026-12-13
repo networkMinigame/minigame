@@ -31,7 +31,7 @@ class ReadHandler implements Runnable {
     @Override
     public void run() {
         try {
-            handle();
+            readServerMessages();
         } catch (IOException e) {
             if (!socket.isClosed()) {
                 log.warn("연결 끊김", e);
@@ -42,7 +42,7 @@ class ReadHandler implements Runnable {
     }
 
     /** PING은 Reader에서 전송 큐로 응답하고, 다른 메시지는 화면 쪽 콜백으로 전달한다. */
-    private void handle() throws IOException {
+    private void readServerMessages() throws IOException {
         Utf8LineReader in = new Utf8LineReader(socket.getInputStream());
 
         String inputMessage;

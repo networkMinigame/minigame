@@ -56,7 +56,7 @@ public final class LobbyController implements ScreenController {
     }
 
     @Override
-    public void handle(ServerMsg serverMsg) {
+    public void handleServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
             case ServerMsg.Welcome(int id, List<PlayerInfo> players) -> {
                 state.welcome(id, players);

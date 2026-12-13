@@ -29,7 +29,7 @@ class WriteHandler implements Runnable {
     @Override
     public void run() {
         try {
-            handle();
+            writeClientMessages();
         } catch (IOException e) {
             if (!socket.isClosed()) {
                 log.warn("연결 끊김", e);
@@ -41,7 +41,7 @@ class WriteHandler implements Runnable {
         }
     }
 
-    private void handle() throws IOException, InterruptedException {
+    private void writeClientMessages() throws IOException, InterruptedException {
         BufferedOutputStream out = new BufferedOutputStream(socket.getOutputStream());
 
         while (true) {

@@ -10,9 +10,11 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -54,17 +56,17 @@ class ClientFrontControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             window = new JFrame();
             first = new RecordingScreen("첫 화면");
-            new ScreenRouter(
-                            first,
+            Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
+                    ScreenType.LOBBY, () -> first,
+                    ScreenType.DODGE,
                             () -> {
                                 if (failPreparation) throw new IllegalStateException("화면 준비 실패");
                                 gameCreations++;
                                 game = new RecordingScreen("경기 화면");
                                 return game;
-                            },
-                            client::send,
-                            new ClientFrontController(window, client, () -> {}))
-                    .start(client, new ClientMsg.Join("테스트", 0));
+                            });
+            ScreenRouter router = new ScreenRouter(factories, ScreenType.DODGE, client::send);
+            new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), router, () -> {}).start();
         });
         input = new Utf8LineReader(peer.getInputStream());
         input.readLine();
@@ -328,8 +330,8 @@ class ClientFrontControllerTest {
         }
 
         @Override
-        public void handle(ServerMsg message) {
-            messages.add(message);
+        public void handleServerMessage(ServerMsg serverMsg) {
+            messages.add(serverMsg);
             messageHandledOnEdt = SwingUtilities.isEventDispatchThread();
             messageReceived.countDown();
         }
