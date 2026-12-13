@@ -9,7 +9,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import networkgame.game.MiniGame;
-import networkgame.game.MovementGame;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,8 +33,7 @@ class DodgeMovementTest {
     void movesThroughMiniGameInterface(Direction direction, double x, double y) {
         // given
         MiniGame game = match;
-        MovementGame movement = match;
-        movement.setPressedDirections(7, Set.of(direction));
+        game.setPressedDirections(7, Set.of(direction));
 
         // when
         game.updateGame(500);

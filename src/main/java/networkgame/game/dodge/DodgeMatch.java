@@ -5,14 +5,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import networkgame.game.MovementGame;
+import networkgame.game.MiniGame;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** 경기 상태는 DispatcherLoop 스레드에서만 변경한다. */
-public final class DodgeMatch implements MovementGame {
+public final class DodgeMatch implements MiniGame {
     private static final Logger log = LoggerFactory.getLogger(DodgeMatch.class);
     private static final double MOVE_CELLS_PER_SECOND = 2.0;
 
