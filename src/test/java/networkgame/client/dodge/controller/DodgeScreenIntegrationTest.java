@@ -18,6 +18,7 @@ import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.ClientAssets;
+import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.controller.ScreenRouter;
@@ -54,7 +55,7 @@ class DodgeScreenIntegrationTest {
     static void loadAssets() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless(), "실제 TCP 연결과 Swing 창을 사용하는 테스트입니다.");
         LobbyAssets lobby = LobbyAssetLoader.load();
-        assets = new ClientAssets(lobby, DodgeAssetLoader.load(lobby.arena()));
+        assets = new ClientAssets(lobby, DodgeAssetLoader.load(lobby.arena()), QuitDialogAssets.load());
     }
 
     @BeforeEach
@@ -75,7 +76,9 @@ class DodgeScreenIntegrationTest {
                                         assets.dodge(),
                                         character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
                 ScreenRouter router = new ScreenRouter(factories, ScreenType.DODGE, client::send);
-                new ClientFrontController(window[0], client, new ClientMsg.Join(name, 0), router, () -> {}).start();
+                new ClientFrontController(
+                                window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
+                        .start();
             });
             Peer peer = new Peer(client, socket, new Utf8LineReader(socket.getInputStream()), window[0]);
             peers.add(peer);

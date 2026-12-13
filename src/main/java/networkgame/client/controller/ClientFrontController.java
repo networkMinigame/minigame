@@ -1,14 +1,16 @@
 package networkgame.client.controller;
 
-import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.input.ArrowKeys;
 import networkgame.client.network.Client;
+import networkgame.client.view.FullScreenWindow;
+import networkgame.client.view.QuitDialog;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
@@ -25,15 +27,22 @@ public final class ClientFrontController {
     private final ClientMsg.Join join;
     private final Runnable onDisconnected;
     private final ScreenRouter screenRouter;
+    private final QuitDialogAssets quitDialogAssets;
     private boolean closing;
     private Timer[] timers;
 
     public ClientFrontController(
-            JFrame window, Client client, ClientMsg.Join join, ScreenRouter screenRouter, Runnable onDisconnected) {
+            JFrame window,
+            Client client,
+            ClientMsg.Join join,
+            ScreenRouter screenRouter,
+            QuitDialogAssets quitDialogAssets,
+            Runnable onDisconnected) {
         this.window = window;
         this.client = client;
         this.join = join;
         this.screenRouter = screenRouter;
+        this.quitDialogAssets = quitDialogAssets;
         this.onDisconnected = onDisconnected;
         screenRouter.setScreenChangeListener(this::applyScreenToWindow);
     }
@@ -51,9 +60,9 @@ public final class ClientFrontController {
     private void configureWindow() {
         window.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         applyScreenToWindow(screenRouter.currentScreen());
-        window.setMinimumSize(new Dimension(620, 380));
-        window.pack();
-        window.setLocationRelativeTo(null);
+        FullScreenWindow.coverScreen(window);
+        // 제목 표시줄이 없어서 Esc로 닫는다. dispose하면 아래 windowClosed 정리 경로를 그대로 탄다.
+        FullScreenWindow.bindEscape(window, this::quitIfConfirmed);
         window.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent event) {
@@ -63,6 +72,16 @@ public final class ClientFrontController {
                 client.close();
             }
         });
+    }
+
+    private void quitIfConfirmed() {
+        if (closing) {
+            return;
+        }
+        // 모달 대화상자가 떠 있는 동안 연결이 끊기거나 입장이 거절돼 창이 먼저 닫혔을 수 있다.
+        if (QuitDialog.confirm(window, quitDialogAssets) && window.isDisplayable()) {
+            window.dispose();
+        }
     }
 
     private void configureInputAndTimers() {

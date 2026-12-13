@@ -10,6 +10,7 @@ import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.ClientAssets;
+import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ReconnectController;
 import networkgame.client.controller.ScreenController;
@@ -58,7 +59,7 @@ public class ClientMain {
         ClientAssets assets;
         try {
             LobbyAssets lobbyAssets = LobbyAssetLoader.load();
-            assets = new ClientAssets(lobbyAssets, DodgeAssetLoader.load(lobbyAssets.arena()));
+            assets = new ClientAssets(lobbyAssets, DodgeAssetLoader.load(lobbyAssets.arena()), QuitDialogAssets.load());
             log.info("클라이언트 에셋 준비 완료");
         } catch (IOException e) {
             log.error("클라이언트 에셋 로딩 실패", e);
@@ -93,7 +94,12 @@ public class ClientMain {
                                 character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
         ScreenRouter screenRouter = new ScreenRouter(screenFactories, ScreenType.DODGE, client::send);
         new ClientFrontController(
-                        window, client, join, screenRouter, () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."))
+                        window,
+                        client,
+                        join,
+                        screenRouter,
+                        assets.quitDialog(),
+                        () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."))
                 .start();
     }
 
