@@ -25,8 +25,8 @@ class DodgeMatchTest {
         // then
         assertThat(match.participants())
                 .containsExactly(
-                        new DodgeMatch.Participant(8, "구름", 2, new DodgeArena.Position(1.5, 1.5)),
-                        new DodgeMatch.Participant(3, "모카", 1, new DodgeArena.Position(3.5, 3.5)));
+                        new DodgeMatch.Participant(8, "구름", 2, new DodgeArena.Position(1.5, 1.5), Direction.DOWN),
+                        new DodgeMatch.Participant(3, "모카", 1, new DodgeArena.Position(3.5, 3.5), Direction.DOWN));
     }
 
     @Test
@@ -92,9 +92,9 @@ class DodgeMatchTest {
         // then
         assertThat(match.participants())
                 .containsExactly(
-                        new DodgeMatch.Participant(0, "참가자0", 0, new DodgeArena.Position(1.5, 1.5)),
-                        new DodgeMatch.Participant(1, "참가자1", 1, new DodgeArena.Position(3.5, 3.5)),
-                        new DodgeMatch.Participant(2, "참가자2", 2, new DodgeArena.Position(3.5, 1.5)));
+                        new DodgeMatch.Participant(0, "참가자0", 0, new DodgeArena.Position(1.5, 1.5), Direction.DOWN),
+                        new DodgeMatch.Participant(1, "참가자1", 1, new DodgeArena.Position(3.5, 3.5), Direction.DOWN),
+                        new DodgeMatch.Participant(2, "참가자2", 2, new DodgeArena.Position(3.5, 1.5), Direction.DOWN));
     }
 
     @Test
@@ -112,10 +112,10 @@ class DodgeMatchTest {
         // then
         assertThat(match.participants())
                 .containsExactly(
-                        new DodgeMatch.Participant(0, "참가자0", 0, new DodgeArena.Position(1.5, 1.5)),
-                        new DodgeMatch.Participant(1, "참가자1", 1, new DodgeArena.Position(3.5, 3.5)),
-                        new DodgeMatch.Participant(2, "참가자2", 2, new DodgeArena.Position(3.5, 1.5)),
-                        new DodgeMatch.Participant(3, "참가자3", 3, new DodgeArena.Position(1.5, 3.5)));
+                        new DodgeMatch.Participant(0, "참가자0", 0, new DodgeArena.Position(1.5, 1.5), Direction.DOWN),
+                        new DodgeMatch.Participant(1, "참가자1", 1, new DodgeArena.Position(3.5, 3.5), Direction.DOWN),
+                        new DodgeMatch.Participant(2, "참가자2", 2, new DodgeArena.Position(3.5, 1.5), Direction.DOWN),
+                        new DodgeMatch.Participant(3, "참가자3", 3, new DodgeArena.Position(1.5, 3.5), Direction.DOWN));
     }
 
     @Test

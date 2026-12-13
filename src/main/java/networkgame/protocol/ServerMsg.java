@@ -42,6 +42,14 @@ public sealed interface ServerMsg {
     @JsonTypeName("MOVED")
     record Moved(int id, double x, double y, Direction direction) implements ServerMsg {}
 
+    /** 본인을 포함한 경기 참가자의 서버 기준 위치와 방향 목록이다. */
+    @JsonTypeName("GAME_MOVE_STATE")
+    record GameMoveState(List<GamePlayerState> players) implements ServerMsg {
+        public GameMoveState {
+            players = List.copyOf(players);
+        }
+    }
+
     /** 준비한 사람의 playerId 목록. */
     @JsonTypeName("READY_STATE")
     record ReadyState(List<Integer> readyIds) implements ServerMsg {

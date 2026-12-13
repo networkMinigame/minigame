@@ -13,6 +13,10 @@ public final class MessageLog {
     }
 
     public static Level level(ServerMsg message) {
-        return message instanceof ServerMsg.Moved ? Level.TRACE : Level.DEBUG;
+        return switch (message) {
+            case ServerMsg.Moved moved -> Level.TRACE;
+            case ServerMsg.GameMoveState gameMoveState -> Level.TRACE;
+            default -> Level.DEBUG;
+        };
     }
 }
