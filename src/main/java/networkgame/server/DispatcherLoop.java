@@ -26,6 +26,7 @@ public final class DispatcherLoop implements Runnable {
     private Long lastPingMillis;
     private final GameManager gameManager;
     private Long lastGameUpdateMillis;
+    private final LobbyHostAndReady hostAndReady = new LobbyHostAndReady();
     private final Set<Long> rejectedSessions = new HashSet<>();
     // DispatcherLoop 스레드만 접근한다. JOIN 시각을 첫 응답 대기의 기준으로 사용한다.
     private final Map<Long, Long> lastResponseMillisBySession = new HashMap<>();
@@ -166,15 +167,46 @@ public final class DispatcherLoop implements Runnable {
         for (long recipient : playerManager.sessionIds()) {
             sessionManager.send(recipient, left);
         }
-        cancelLoadingIfParticipantLeft(sessionId);
+        hostAndReady.leave(departed.id());
+        gameManager.cancelLoadingIfParticipantLeft(sessionId).ifPresent(this::returnToLobby);
+        sendReadyState();
     }
 
     private void cancelTimedOutLoading(long nowMillis) {
-        gameManager.cancelLoadingIfTimedOut(nowMillis).ifPresent(this::sendToJoinedPlayers);
+        gameManager.cancelLoadingIfTimedOut(nowMillis).ifPresent(cancelled -> {
+            returnToLobby(cancelled);
+            sendReadyState();
+        });
     }
 
-    private void cancelLoadingIfParticipantLeft(long sessionId) {
-        gameManager.cancelLoadingIfParticipantLeft(sessionId).ifPresent(this::sendToJoinedPlayers);
+    /** 로딩 취소를 알리고, 방장을 뺀 참가자를 준비하지 않은 상태로 되돌린다. */
+    private void returnToLobby(ServerMsg.LoadingCancelled cancelled) {
+        sendToJoinedPlayers(cancelled);
+        hostAndReady.resetGuestsToNotReady();
+    }
+
+    /** 준비 상태가 바뀐 참가자가 있으면 로비 전원에게 알린다. */
+    private void changeReady(long sessionId, boolean ready) {
+        PlayerInfo player = playerManager.findBySessionId(sessionId);
+        if (player == null) {
+            return;
+        }
+        if (readyChanged(player, ready)) {
+            sendReadyState();
+        }
+    }
+
+    /** 준비 상태를 바꾸고 실제로 바뀌었는지 돌려준다. 방장의 요청이거나 이미 같은 상태면 {@code false} */
+    private boolean readyChanged(PlayerInfo player, boolean ready) {
+        return hostAndReady.tryChangeGuestReady(player.id(), ready);
+    }
+
+    /** 현재 방장과 준비 목록을 입장자 전원에게 보낸다. 입장자가 없으면 보내지 않는다. */
+    private void sendReadyState() {
+        hostAndReady
+                .hostId()
+                .ifPresent(hostId -> sendToJoinedPlayers(
+                        new ServerMsg.ReadyState(hostId, hostAndReady.readyOrHostIdsInEntryOrder())));
     }
 
     private void processClientMessage(long sessionId, ClientMsg message, long nowMillis) {
@@ -218,7 +250,7 @@ public final class DispatcherLoop implements Runnable {
             case ClientMsg.Move move -> playerManager.move(sessionId, move.x(), move.y(), move.direction());
             case ClientMsg.GameMoveInput gameMoveInput -> forwardMoveInputToGame(sessionId, gameMoveInput);
             case ClientMsg.StartRequest ignored -> tryStartGame(sessionId, nowMillis);
-            case ClientMsg.Ready ignored -> {}
+            case ClientMsg.Ready ready -> changeReady(sessionId, ready.ready());
             case ClientMsg.Chat ignored -> {}
             case ClientMsg.LoadComplete loadComplete ->
                 completeLoadingAndNotifyStart(sessionId, loadComplete.loadingId(), nowMillis);
@@ -294,12 +326,20 @@ public final class DispatcherLoop implements Runnable {
                 sessionManager.send(recipient, joined);
             }
         }
+        hostAndReady.joinNotReady(player.id());
+        sendReadyState();
     }
 
     /** 시작 요청을 승인하면 경기 명단을 만들고 참가자에게 LOAD_GAME을 보낸다. 직전에 승인한 이동을 먼저 보낸다. */
     private void tryStartGame(long sessionId, long nowMillis) {
-        if (!hasJoined(sessionId)) {
+        PlayerInfo requester = playerManager.findBySessionId(sessionId);
+        if (requester == null) {
             log.info("게임 시작 거절 sessionId={} reason=NOT_JOINED", sessionId);
+            return;
+        }
+        LobbyHostAndReady.StartCheck check = hostAndReady.checkStartRequestFrom(requester.id());
+        if (check != LobbyHostAndReady.StartCheck.ALLOWED) {
+            log.info("게임 시작 거절 sessionId={} playerId={} reason={}", sessionId, requester.id(), check);
             return;
         }
         gameManager

@@ -18,13 +18,13 @@
 |---|---|---|---|
 | **Acceptor** | 1 | `ServerMain`의 main 스레드가 `Server.start()`에서 `accept()`를 반복한다. 받은 소켓에 `setTcpNoDelay(true)`를 켜고 Session을 만든 뒤 `Session.start()`로 등록과 스레드 시작을 맡긴다 | 서버 소켓, SessionManager 등록 |
 | **Reader** | 접속당 1 | 한 줄을 읽어 `ClientMsg`로 바꾸고 세션 ID와 함께 receiveQueue에 넣는다. 읽기가 끝나면 마지막으로 LEAVE를 넣는다. 해석에 실패한 줄은 WARN을 남기고 건너뛴다 | 자기 소켓 입력, receiveQueue (넣기만) |
-| **DispatcherLoop** | 1 | 33ms마다 receiveQueue를 비운다. 입장·이동·게임 시작·로딩 완료를 처리하고, PING 전송과 응답·로딩 시간 초과도 여기서 판단한다 | PlayerManager, GameManager, 응답 시각 기록, SessionManager를 통한 전송 |
+| **DispatcherLoop** | 1 | 33ms마다 receiveQueue를 비운다. 입장·이동·준비·게임 시작·로딩 완료를 처리하고, PING 전송과 응답·로딩 시간 초과도 여기서 판단한다 | PlayerManager, LobbyHostAndReady, GameManager, 응답 시각 기록, SessionManager를 통한 전송 |
 | **Writer** | 접속당 1 | 자기 sendQueue에서 `take()`로 꺼내 JSON 한 줄로 쓴다. REJECT를 보낸 뒤에는 스스로 끝나며 연결을 닫는다 | 자기 소켓 출력 |
 
 ## 지켜야 할 것
 
 - **소켓에 쓰는 건 Writer뿐이다.** 다른 스레드가 직접 쓰면 두 메시지가 한 줄에 섞인다. DispatcherLoop도 `SessionManager.send()`로 sendQueue에 넣기만 한다.
-- **게임 상태는 DispatcherLoop 스레드만 바꾼다.** PlayerManager의 입장자 목록, GameManager가 소유한 GameProgress의 진행 단계·로딩 회차와 현재 경기, `lastResponseMillisBySession`은 이 스레드에서만 읽고 쓴다. 그래서 이 객체들에는 락이 없다.
+- **게임 상태는 DispatcherLoop 스레드만 바꾼다.** PlayerManager의 입장자 목록, LobbyHostAndReady의 입장 순서·준비 목록, GameManager가 소유한 GameProgress의 진행 단계·로딩 회차와 현재 경기, `lastResponseMillisBySession`은 이 스레드에서만 읽고 쓴다. 그래서 이 객체들에는 락이 없다.
 - **현재 게임의 호출 계약:** GameManager.currentGame()은 MiniGame 인터페이스로 현재 경기를 제공한다. 방향 입력 설정은 MiniGame.setPressedDirections로, 경과 시간 갱신은 MiniGame.updateGame으로 호출하며, 이동 계산은 구현체인 DodgeMatch가 맡는다. DispatcherLoop는 PLAYING에서만 현재 게임을 갱신한다. 직전 입력으로 경과 시간을 먼저 진행한 뒤 큐의 새 방향 입력을 저장하며, 경기 시작 시각을 첫 갱신 기준으로 삼는다. 세션에 배정된 playerId로 입력을 전달하고 퇴장 시 저장된 방향을 비운다. 경기 중 로비 좌표 MOVE는 무시한다. 경기 위치·방향 전송과 클라이언트 반영은 아직 연결하지 않았다.
 - **스레드끼리 공유하는 데이터는 세 곳이다.** 종료 플래그(`Server.closing`, `Session.closed`)는 [서버 전체 종료](#서버-전체-종료)와 [연결 닫기](#연결-닫기)에서 다룬다.
 
@@ -55,9 +55,11 @@ sequenceDiagram
     A->>R: JOIN
     R-->>GL: receiveQueue (A의 세션 ID, JOIN)
     Note over GL: 입장 등록, playerId 부여
-    GL-->>W: A에게 WELCOME, B에게 JOINED
+    GL-->>W: A에게 WELCOME, B에게 JOINED, 입장자 전원에게 READY_STATE
     W->>A: WELCOME
     W->>B: JOINED
+    W->>A: READY_STATE hostId, readyIds
+    W->>B: READY_STATE hostId, readyIds
 
     loop 3초마다
         GL-->>W: 입장자 전원에게 PING
@@ -67,9 +69,16 @@ sequenceDiagram
         Note over GL: 마지막 응답 시각 = 서버 현재 시각
     end
 
+    B->>R: READY true
+    R-->>GL: receiveQueue (READY)
+    Note over GL: 방장이 아닌 B의 준비 표시, 바뀌었을 때만 전송
+    GL-->>W: 입장자 전원에게 READY_STATE
+    W->>A: READY_STATE
+    W->>B: READY_STATE
+
     A->>R: START_REQUEST
     R-->>GL: receiveQueue (START_REQUEST)
-    Note over GL: 입장 여부와 인원(2~4명) 확인, LOADING
+    Note over GL: 방장 여부, 인원(2~4명), 전원 준비 확인, LOADING
     GL-->>W: 참가자에게 LOAD_GAME loadingId
     W->>A: LOAD_GAME
     W->>B: LOAD_GAME
@@ -84,20 +93,24 @@ sequenceDiagram
     else 로딩 중 A 퇴장
         R-->>GL: receiveQueue (Leave A)
         Note over GL: LOBBY
-        GL-->>W: 남은 입장자에게 LEFT, LOADING_CANCELLED loadingId
+        GL-->>W: 남은 입장자에게 LEFT, LOADING_CANCELLED loadingId, READY_STATE
         W->>B: LEFT
         W->>B: LOADING_CANCELLED
+        W->>B: READY_STATE
     else LOADING 전환 후 10초
         Note over GL: LOBBY
-        GL-->>W: 입장자 전원에게 LOADING_CANCELLED loadingId
+        GL-->>W: 입장자 전원에게 LOADING_CANCELLED loadingId, READY_STATE
         W->>A: LOADING_CANCELLED
         W->>B: LOADING_CANCELLED
+        W->>A: READY_STATE
+        W->>B: READY_STATE
     end
 ```
 
 - **입장 거절**: 정원 초과, 이름 중복, 게임 진행 중이면 REJECT를 보낸다. Writer가 REJECT를 쓴 뒤 연결을 닫는다.
 - **PING**: 값 `t`는 서버 단조 증가 시계의 밀리초다. 클라이언트는 해석하지 않고 그대로 돌려준다. 주기는 `DispatcherLoop.PING_INTERVAL_MILLIS`다.
 - **응답 없음**: 마지막 응답 뒤 `RESPONSE_TIMEOUT_MILLIS`(10초)가 지나면 DispatcherLoop가 연결을 닫고 퇴장 처리한다. 절전이나 네트워크 끊김처럼 연결 종료 신호가 오지 않을 때를 잡기 위한 것이다.
+- **시작 거절**: 방장이 아니거나, 2명 미만이거나, 준비하지 않은 참가자가 있으면 무시하고 사유(`NOT_HOST` 등)를 INFO 로그로 남긴다. 로딩이 취소되면 방장을 뺀 참가자의 준비가 풀린다.
 - **로딩**: 로딩 직전에 승인한 이동은 MOVED로 먼저 보내고 그다음 LOAD_GAME을 보낸다. 이전 회차, 비참가자, 중복으로 온 LOAD_COMPLETE는 무시한다. 참가자가 한 명이라도 나가면 준비를 마친 참가자라도 경기를 취소하고 LOBBY로 돌아간다. LOADING으로 바꾼 tick부터 10초가 지나도 같은 방식으로 취소한다. 클라이언트가 LOAD_GAME을 받았는지는 서버가 알 수 없다. 그래서 받은 시점이 아니라 보낸 시점부터 센다. 시간은 응답 시간 초과와 같은 단조 증가 시계의 밀리초다. 로딩 시간 초과는 그 tick의 메시지와 퇴장보다 먼저 확인한다. 그래서 10초가 된 tick에 들어온 LOAD_COMPLETE로는 시작하지 않고, LOADING_CANCELLED는 한 번만 보낸다.
 
 ## 연결 닫기

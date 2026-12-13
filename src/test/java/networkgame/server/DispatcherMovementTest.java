@@ -234,6 +234,11 @@ class DispatcherMovementTest {
     }
 
     private long requestStart() {
+        for (long sessionId : participantSessions) {
+            if (sessionId != 100) {
+                sessionManager.receive(sessionId, new ClientMsg.Ready(true));
+            }
+        }
         sessionManager.receive(100, new ClientMsg.StartRequest());
         dispatcherLoop.tick(0);
         return outgoing.get(100L).stream()
