@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 
 class ScreenRouterTest {
     @Test
-    @DisplayName("LOAD_GAME은 이전 화면을 비활성화하고 새 경기 화면 변경을 알린다")
+    @DisplayName("LOAD_GAME은 이전 화면을 비활성화하고 새 경기 화면을 리스너에 알린다")
     void preparesAndNotifiesGameScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given

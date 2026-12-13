@@ -17,7 +17,7 @@
 <text x="632" y="356" font-size="12" font-weight="400" text-anchor="end" dominant-baseline="middle" fill="#57606a">로비 상태는 EDT만 바꾼다</text>
 <rect x="90" y="380" width="530" height="120" rx="8" fill="#ffffff" stroke="#0969da" stroke-width="1.6"/>
 <text x="355" y="404" font-size="15" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#1f2328">Front → Router → 현재 화면</text>
-<text x="110" y="436" font-size="12" font-weight="400" text-anchor="start" dominant-baseline="middle" fill="#1f2328">start(): 창(ScreenWindow) · 타이머 → 핸들러 시작 → send(JOIN)</text>
+<text x="110" y="436" font-size="12" font-weight="400" text-anchor="start" dominant-baseline="middle" fill="#1f2328">start(): 창 · 입력 · 타이머 → 핸들러 시작 → send(JOIN)</text>
 <text x="110" y="456" font-size="12" font-weight="400" text-anchor="start" dominant-baseline="middle" fill="#1f2328">받은 메시지 → 현재 화면, 로비 메시지는 LobbyController가 처리</text>
 <text x="110" y="476" font-size="12" font-weight="400" text-anchor="start" dominant-baseline="middle" fill="#1f2328">windowClosed: timer.stop() → client.close()</text>
 <rect x="90" y="540" width="220" height="76" rx="8" fill="#ffffff" stroke="#0969da" stroke-width="1.6"/>
