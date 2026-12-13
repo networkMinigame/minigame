@@ -91,3 +91,7 @@ flowchart TB
 - **화면 진입 클래스에만 `View`·`Controller` 접미사를 붙인다.** `PlayerModel`처럼 패키지 이름을 반복하는 접미사는 붙이지 않는다. Model 쪽 중심 클래스는 담는 내용이 드러나도록 `LobbyState`로 둔다.
 - **클라이언트 핸들러는 공통 부모 없이 각자 `Runnable`을 구현한다.** 구현이 두 개뿐이라 추상 클래스(옛 `ClientHandler`)를 없앴다. 서버 쪽은 `SessionHandler` 부모를 그대로 쓴다.
 - **패키지 밖으로 연 `LobbyState`의 상태 변경 메서드:** `welcome`, `save`, `moveRemote`, `removeByPlayerId`, `stopIdleRemotePlayers`. 모두 EDT에서만 부른다.
+
+## 에셋 로딩
+
+ClientMain은 이름 입력 뒤 main 스레드에서 로비 에셋과 경기 에셋을 한 번 읽고 ClientAssets로 보관한다. 경기장 이미지는 LobbyAssets에서 읽은 객체를 DodgeAssetLoader에 전달해 공유한다. 로딩이 끝난 뒤 서버에 연결하고, 재접속 시에도 같은 ClientAssets를 새 창에 넘겨 파일을 다시 읽지 않는다. 경기 화면에 DodgeAssets를 전달하는 연결은 #110에서 다룬다.
