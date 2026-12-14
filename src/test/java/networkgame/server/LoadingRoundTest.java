@@ -17,10 +17,10 @@ class LoadingRoundTest {
         LoadingRound round = new LoadingRound(1L, List.of(10L, 20L), 0L);
 
         // when
-        boolean allReady = round.markReadyAndCheckAllReady(10L, 1L);
+        round.markReady(10L, 1L);
 
         // then
-        assertThat(allReady).isFalse();
+        assertThat(round.isAllReady()).isFalse();
     }
 
     @Test
@@ -28,27 +28,27 @@ class LoadingRoundTest {
     void lastReady() {
         // given
         LoadingRound round = new LoadingRound(1L, List.of(10L, 20L), 0L);
-        round.markReadyAndCheckAllReady(10L, 1L);
+        round.markReady(10L, 1L);
 
         // when
-        boolean allReady = round.markReadyAndCheckAllReady(20L, 1L);
+        round.markReady(20L, 1L);
 
         // then
-        assertThat(allReady).isTrue();
+        assertThat(round.isAllReady()).isTrue();
     }
 
     @Test
-    @DisplayName("이미 준비한 참가자가 다시 준비해도 전원 준비로 판정하지 않는다")
+    @DisplayName("이미 준비한 참가자가 다시 준비해도 남은 참가자를 준비로 치지 않는다")
     void duplicateReady() {
         // given
-        LoadingRound round = new LoadingRound(1L, List.of(10L), 0L);
-        round.markReadyAndCheckAllReady(10L, 1L);
+        LoadingRound round = new LoadingRound(1L, List.of(10L, 20L), 0L);
+        round.markReady(10L, 1L);
 
         // when
-        boolean allReady = round.markReadyAndCheckAllReady(10L, 1L);
+        round.markReady(10L, 1L);
 
         // then
-        assertThat(allReady).isFalse();
+        assertThat(round.isAllReady()).isFalse();
     }
 
     @Test
@@ -56,13 +56,13 @@ class LoadingRoundTest {
     void otherRoundReadyIgnored() {
         // given
         LoadingRound round = new LoadingRound(2L, List.of(10L, 20L), 0L);
-        round.markReadyAndCheckAllReady(10L, 1L);
+        round.markReady(10L, 1L);
 
         // when
-        boolean allReady = round.markReadyAndCheckAllReady(20L, 2L);
+        round.markReady(20L, 2L);
 
         // then
-        assertThat(allReady).isFalse();
+        assertThat(round.isAllReady()).isFalse();
     }
 
     @Test
@@ -72,10 +72,10 @@ class LoadingRoundTest {
         LoadingRound round = new LoadingRound(1L, List.of(10L), 0L);
 
         // when
-        boolean allReady = round.markReadyAndCheckAllReady(99L, 1L);
+        round.markReady(99L, 1L);
 
         // then
-        assertThat(allReady).isFalse();
+        assertThat(round.isAllReady()).isFalse();
     }
 
     @Test
@@ -115,6 +115,58 @@ class LoadingRoundTest {
 
         // then
         assertThat(timedOut).isTrue();
+    }
+
+    @Test
+    @DisplayName("로딩 시작 후 1,999ms에는 최소 로딩 시간이 지나지 않았다")
+    void minimumDurationNotReached() {
+        // given
+        LoadingRound round = new LoadingRound(1L, List.of(10L), 0L);
+
+        // when
+        boolean reached = round.hasReachedMinimumDuration(1_999L);
+
+        // then
+        assertThat(reached).isFalse();
+    }
+
+    @Test
+    @DisplayName("로딩 시작 후 2,000ms에는 최소 로딩 시간이 지났다")
+    void minimumDurationReached() {
+        // given
+        LoadingRound round = new LoadingRound(1L, List.of(10L), 0L);
+
+        // when
+        boolean reached = round.hasReachedMinimumDuration(2_000L);
+
+        // then
+        assertThat(reached).isTrue();
+    }
+
+    @Test
+    @DisplayName("입장자 목록에 참가자가 모두 있으면 전원 입장 중이다")
+    void allParticipantsJoined() {
+        // given
+        LoadingRound round = new LoadingRound(1L, List.of(10L, 20L), 0L);
+
+        // when
+        boolean allJoined = round.hasAllParticipantsIn(List.of(10L, 20L, 30L));
+
+        // then
+        assertThat(allJoined).isTrue();
+    }
+
+    @Test
+    @DisplayName("입장자 목록에서 참가자가 한 명이라도 빠지면 전원 입장 중이 아니다")
+    void participantMissing() {
+        // given
+        LoadingRound round = new LoadingRound(1L, List.of(10L, 20L), 0L);
+
+        // when
+        boolean allJoined = round.hasAllParticipantsIn(List.of(10L));
+
+        // then
+        assertThat(allJoined).isFalse();
     }
 
     @Test
