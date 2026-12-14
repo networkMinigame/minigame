@@ -91,6 +91,11 @@ final class PlayerManager {
         return null;
     }
 
+    /**
+     * 세션의 플레이어를 찾는다.
+     *
+     * @return 입장한 플레이어. 입장하지 않았거나 이미 나간 세션이면 {@code null}
+     */
     PlayerInfo findBySessionId(long sessionId) {
         return players.get(sessionId);
     }

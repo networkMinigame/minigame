@@ -42,9 +42,12 @@ public sealed interface ServerMsg {
     @JsonTypeName("MOVED")
     record Moved(int id, double x, double y, Direction direction) implements ServerMsg {}
 
-    /** 준비한 사람의 playerId 목록. */
+    /**
+     * 로비의 방장과 준비 상태. 입장·퇴장·준비 변경 때 로비 전원에게 보낸다.
+     * {@code readyIds}는 입장 순서이고, 늘 준비한 것으로 보는 방장도 들어 있다.
+     */
     @JsonTypeName("READY_STATE")
-    record ReadyState(List<Integer> readyIds) implements ServerMsg {
+    record ReadyState(int hostId, List<Integer> readyIds) implements ServerMsg {
         public ReadyState {
             readyIds = List.copyOf(readyIds);
         }

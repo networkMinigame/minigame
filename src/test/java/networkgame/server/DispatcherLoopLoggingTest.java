@@ -63,7 +63,7 @@ class DispatcherLoopLoggingTest {
     }
 
     @Test
-    @DisplayName("인원이 부족하면 시작 거절 사유와 현재 인원을 기록한다")
+    @DisplayName("인원이 부족하면 시작 거절 사유를 기록한다")
     void logsInsufficientPlayerCount() {
         // given
         join(100, "모카");
@@ -76,8 +76,27 @@ class DispatcherLoopLoggingTest {
         // then
         assertThat(capturedLogs.list).anySatisfy(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.INFO);
+            assertThat(event.getFormattedMessage()).contains("게임 시작 거절", "sessionId=100", "reason=NOT_ENOUGH_PLAYERS");
+        });
+    }
+
+    @Test
+    @DisplayName("방장이 아닌 참가자의 시작 거절 사유를 기록한다")
+    void logsStartFromGuest() {
+        // given
+        join(100, "모카");
+        join(200, "구름");
+        capturedLogs.list.clear();
+        sessionManager.receive(200, new ClientMsg.StartRequest());
+
+        // when
+        dispatcherLoop.tick(0);
+
+        // then
+        assertThat(capturedLogs.list).anySatisfy(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.INFO);
             assertThat(event.getFormattedMessage())
-                    .contains("게임 시작 거절", "sessionId=100", "reason=INVALID_PLAYER_COUNT", "playerCount=1");
+                    .contains("게임 시작 거절", "sessionId=200", "playerId=1", "reason=NOT_HOST");
         });
     }
 
@@ -87,6 +106,7 @@ class DispatcherLoopLoggingTest {
         // given
         join(100, "모카");
         join(200, "구름");
+        ready(200);
         capturedLogs.list.clear();
         sessionManager.receive(100, new ClientMsg.StartRequest());
 
@@ -110,6 +130,7 @@ class DispatcherLoopLoggingTest {
         // given
         join(100, "모카");
         join(200, "구름");
+        ready(200);
         sessionManager.receive(100, new ClientMsg.StartRequest());
         dispatcherLoop.tick(0);
         capturedLogs.list.clear();
@@ -136,6 +157,11 @@ class DispatcherLoopLoggingTest {
     private void join(long sessionId, String name) {
         connect(sessionId);
         sessionManager.receive(sessionId, new ClientMsg.Join(name, 0));
+        dispatcherLoop.tick(0);
+    }
+
+    private void ready(long sessionId) {
+        sessionManager.receive(sessionId, new ClientMsg.Ready(true));
         dispatcherLoop.tick(0);
     }
 }
