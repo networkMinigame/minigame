@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import networkgame.protocol.ClientMsg;
@@ -27,6 +28,7 @@ public final class ScreenRouter {
     private ScreenController preparedGameScreen;
     private Long loadingId;
     private long latestLoadingId;
+    private long loadingStartedNanos;
 
     public ScreenRouter(
             Map<ScreenType, Supplier<ScreenController>> screenFactories,
@@ -96,13 +98,14 @@ public final class ScreenRouter {
             showLoadingScreen();
             prepareGameScreen();
         } catch (RuntimeException error) {
-            log.error("경기 화면 준비 실패 loadingId={}", requestedLoadingId, error);
+            log.error("경기 화면 준비 실패 loadingId={} elapsedMs={}", requestedLoadingId, elapsedLoadingMillis(), error);
             return;
         }
         sendLoadComplete(requestedLoadingId);
     }
 
     private void enterLoadingPhase(long requestedLoadingId) {
+        loadingStartedNanos = System.nanoTime();
         latestLoadingId = requestedLoadingId;
         loadingId = requestedLoadingId;
         routePhase = RoutePhase.LOADING;
@@ -120,7 +123,11 @@ public final class ScreenRouter {
 
     private void sendLoadComplete(long requestedLoadingId) {
         send.accept(new ClientMsg.LoadComplete(requestedLoadingId));
-        log.info("경기 화면 준비 및 LOAD_COMPLETE 전송 loadingId={}", requestedLoadingId);
+        log.info("경기 화면 준비 및 LOAD_COMPLETE 전송 loadingId={} elapsedMs={}", requestedLoadingId, elapsedLoadingMillis());
+    }
+
+    private long elapsedLoadingMillis() {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadingStartedNanos);
     }
 
     private void handleStart(ServerMsg.Start start) {
