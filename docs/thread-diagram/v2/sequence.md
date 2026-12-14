@@ -34,8 +34,34 @@ sequenceDiagram
 
 - **연결은 `main`에서**: 서버가 없으면 몇 초 기다릴 수 있어서 EDT에서 하지 않는다. 실패하면 대화상자를 띄우고 여기서 끝난다
 - **Reader를 창보다 늦게 시작**: 첫 `WELCOME`이 왔을 때 반영할 창과 상태가 이미 있어야 한다
-- **다른 참가자의 퇴장**: Reader가 받은 `LEFT id`도 같은 콜백으로 EDT에 전달한다. 현재 화면 컨트롤러가 해당 ID를 자기 화면 상태에서 제거하면 다음 타이머 프레임부터 그리지 않는다. 로딩 취소 시 로비 상태 반영은 [경기 화면 전환](../../client-structure.md#경기-화면-전환)을 따른다. 이미 없는 ID는 무시한다.
+- **다른 참가자의 퇴장**: Reader가 받은 `LEFT id`도 같은 콜백으로 EDT에 전달한다. 현재 화면 컨트롤러가 해당 ID를 자기 화면 상태에서 제거하면 다음 타이머 프레임부터 그리지 않는다. 로딩 취소 시 로비 상태 반영은 [로딩·시작·취소](../../client-structure.md#로딩시작취소)을 따른다. 이미 없는 ID는 무시한다.
 - **화면 반영은 항상 EDT**: Reader는 `invokeLater`로 넘기기만 한다. `WELCOME` 전에는 내 고양이가 없어서 타이머가 이동을 건너뛴다
+
+## 경기 로딩
+
+```mermaid
+sequenceDiagram
+    box Client
+        participant E as EDT
+        participant W as Writer
+        participant R as Reader
+    end
+    participant S as Server
+
+    S->>R: LOAD_GAME loadingId
+    R-->>E: invokeLater(handleServerMessageIfOpen(LOAD_GAME))
+    Note over E: 로딩 화면으로 교체<br/>경기 화면은 만들어 두기만 함
+    E-->>W: send(LOAD_COMPLETE) → sendQueue
+    W->>S: LOAD_COMPLETE loadingId
+    Note over E: 전원 준비까지 로딩 배경 표시<br/>키 입력 전송 안 함
+    S->>R: START players
+    R-->>E: invokeLater(handleServerMessageIfOpen(START))
+    Note over E: 경기 화면에 START 반영 후 창에 표시
+```
+
+- **EDT에서 파일을 읽지 않는다**: 로딩 배경과 경기 에셋은 앱 시작 때 main 스레드가 미리 읽어 둔다. EDT는 이미 읽은 그림으로 화면 객체만 만든다
+- **준비 시간**: EDT가 LOAD_GAME 처리를 시작한 때부터 LOAD_COMPLETE를 sendQueue에 넣을 때까지를 로그에 남긴다. 다른 클라이언트를 기다리는 시간은 들어가지 않는다
+- 취소·실패·중복 처리 규칙은 [로딩·시작·취소](../../client-structure.md#로딩시작취소)에 있다
 
 ## 창 닫기
 
