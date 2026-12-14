@@ -18,6 +18,7 @@ import networkgame.client.controller.ScreenRouter;
 import networkgame.client.controller.ScreenType;
 import networkgame.client.dodge.controller.DodgeController;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
+import networkgame.client.loading.controller.LoadingController;
 import networkgame.client.lobby.controller.LobbyController;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
@@ -90,6 +91,7 @@ public class ClientMain {
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
         Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
                 ScreenType.LOBBY, () -> new LobbyController(assets.lobby(), walkArea, client::send),
+                ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground()),
                 ScreenType.DODGE,
                         () -> new DodgeController(
                                 assets.dodge(),
