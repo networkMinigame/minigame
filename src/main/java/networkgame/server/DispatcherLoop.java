@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import networkgame.game.MiniGame;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
@@ -23,14 +24,20 @@ public final class DispatcherLoop implements Runnable {
     private final PlayerManager playerManager = new PlayerManager();
     private final SessionManager sessionManager;
     private Long lastPingMillis;
-    private final GameManager gameManager = new GameManager();
+    private final GameManager gameManager;
+    private Long lastGameUpdateMillis;
     private final Set<Long> rejectedSessions = new HashSet<>();
     // DispatcherLoop 스레드만 접근한다. JOIN 시각을 첫 응답 대기의 기준으로 사용한다.
     private final Map<Long, Long> lastResponseMillisBySession = new HashMap<>();
 
     /** 서버와 연결 목록을 공유하는 요청 처리 루프를 구성한다. */
     DispatcherLoop(SessionManager sessionManager) {
+        this(sessionManager, new GameManager());
+    }
+
+    DispatcherLoop(SessionManager sessionManager, GameManager gameManager) {
         this.sessionManager = sessionManager;
+        this.gameManager = gameManager;
     }
 
     /**
@@ -64,9 +71,33 @@ public final class DispatcherLoop implements Runnable {
      */
     void tick(long nowMillis) {
         cancelTimedOutLoading(nowMillis);
+        updateCurrentGame(nowMillis);
         processPendingEvents(nowMillis);
         disconnectTimedOut(nowMillis);
         sendPingIfDue(nowMillis);
+    }
+
+    /** 새 입력을 지난 시간에 소급 적용하지 않도록 큐 처리 전에 직전 입력으로 갱신한다. */
+    private void updateCurrentGame(long nowMillis) {
+        if (gameManager.phase() != GamePhase.PLAYING) {
+            lastGameUpdateMillis = null;
+            return;
+        }
+        MiniGame currentGame = gameManager.currentGame();
+        if (currentGame == null) {
+            lastGameUpdateMillis = null;
+            return;
+        }
+        if (lastGameUpdateMillis == null) {
+            lastGameUpdateMillis = nowMillis;
+            return;
+        }
+        long elapsedMillis = nowMillis - lastGameUpdateMillis;
+        if (elapsedMillis <= 0) {
+            return;
+        }
+        lastGameUpdateMillis = nowMillis;
+        currentGame.updateGame(elapsedMillis);
     }
 
     /** 응답 이후 10초가 지난 연결을 닫고 퇴장시킨다. 뒤늦은 LEAVE는 기존 퇴장 처리에서 무시한다. */
@@ -129,6 +160,7 @@ public final class DispatcherLoop implements Runnable {
             return;
         }
 
+        clearPlayerMoveInput(departed.id());
         log.info("로비 퇴장 sessionId={} playerId={}", sessionId, departed.id());
         ServerMsg.Left left = new ServerMsg.Left(departed.id());
         for (long recipient : playerManager.sessionIds()) {
@@ -184,12 +216,39 @@ public final class DispatcherLoop implements Runnable {
         switch (message) {
             case ClientMsg.Join join -> join(sessionId, join, nowMillis);
             case ClientMsg.Move move -> playerManager.move(sessionId, move.x(), move.y(), move.direction());
-            case ClientMsg.GameMoveInput gameMoveInput -> {}
+            case ClientMsg.GameMoveInput gameMoveInput -> forwardMoveInputToGame(sessionId, gameMoveInput);
             case ClientMsg.StartRequest ignored -> tryStartGame(sessionId, nowMillis);
             case ClientMsg.Ready ignored -> {}
             case ClientMsg.Chat ignored -> {}
-            case ClientMsg.LoadComplete loadComplete -> completeLoading(sessionId, loadComplete.loadingId());
+            case ClientMsg.LoadComplete loadComplete ->
+                completeLoadingAndNotifyStart(sessionId, loadComplete.loadingId(), nowMillis);
             case ClientMsg.Pong ignored -> recordPong(sessionId, nowMillis);
+        }
+    }
+
+    private void forwardMoveInputToGame(long sessionId, ClientMsg.GameMoveInput gameMoveInput) {
+        PlayerInfo player = playerManager.findBySessionId(sessionId);
+        if (player == null) {
+            log.debug("경기 이동 입력 무시 sessionId={} reason=NOT_JOINED", sessionId);
+            return;
+        }
+        MiniGame currentGame = gameManager.currentGame();
+        if (currentGame == null) {
+            log.debug("경기 이동 입력 무시 sessionId={} reason=NO_CURRENT_GAME", sessionId);
+            return;
+        }
+        currentGame.setPressedDirections(player.id(), gameMoveInput.pressedDirections());
+        log.trace(
+                "경기 이동 입력 적용 sessionId={} playerId={} directions={}",
+                sessionId,
+                player.id(),
+                gameMoveInput.pressedDirections());
+    }
+
+    private void clearPlayerMoveInput(int playerId) {
+        MiniGame currentGame = gameManager.currentGame();
+        if (currentGame != null) {
+            currentGame.setPressedDirections(playerId, Set.of());
         }
     }
 
@@ -251,8 +310,9 @@ public final class DispatcherLoop implements Runnable {
                 });
     }
 
-    private void completeLoading(long sessionId, long loadingId) {
+    private void completeLoadingAndNotifyStart(long sessionId, long loadingId, long nowMillis) {
         gameManager.completeLoading(sessionId, loadingId).ifPresent(start -> {
+            lastGameUpdateMillis = nowMillis;
             log.info("로딩 완료 START 전송 loadingId={}", loadingId);
             sendToJoinedPlayers(start);
         });
