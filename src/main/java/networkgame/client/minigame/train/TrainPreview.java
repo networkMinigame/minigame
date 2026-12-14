@@ -8,10 +8,10 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
 import javax.swing.*;
-import networkgame.client.minigame.train.view.QuitDialog;
+import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.minigame.train.view.TrainView;
-import networkgame.client.minigame.train.view.assets.QuitDialogAssets;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
+import networkgame.client.view.QuitDialog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
