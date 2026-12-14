@@ -2,13 +2,15 @@ package networkgame.client.loading.controller;
 
 import java.awt.image.BufferedImage;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import javax.swing.JComponent;
 import networkgame.client.controller.ScreenController;
+import networkgame.client.loading.model.LoadingProgress;
 import networkgame.client.loading.view.LoadingView;
 import networkgame.protocol.Direction;
 import networkgame.protocol.ServerMsg;
 
-/** 경기 시작 전까지 로딩 배경만 보여 준다. 입력과 서버 메시지는 다루지 않는다. */
+/** 공용 프레임 타이머에 맞춰 로딩 진행률을 갱신한다. */
 public final class LoadingController implements ScreenController {
     private final LoadingView view;
     private final long loadingStartedNanos;
@@ -32,5 +34,9 @@ public final class LoadingController implements ScreenController {
     public void handleServerMessage(ServerMsg serverMsg) {}
 
     @Override
-    public void updateFrame(Set<Direction> pressed) {}
+    public void updateFrame(Set<Direction> pressed) {
+        long elapsedNanos = System.nanoTime() - loadingStartedNanos;
+        long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
+        view.setProgress(LoadingProgress.fractionAt(elapsedMillis));
+    }
 }
