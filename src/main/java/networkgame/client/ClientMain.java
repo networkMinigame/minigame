@@ -95,7 +95,7 @@ public class ClientMain {
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
         Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
                 ScreenType.LOBBY, () -> new LobbyController(assets.lobby(), walkArea, client::send),
-                ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground()),
+                ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()),
                 ScreenType.DODGE,
                         () -> new DodgeController(
                                 assets.dodge(),
