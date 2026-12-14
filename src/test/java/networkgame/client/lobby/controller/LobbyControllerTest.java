@@ -161,6 +161,23 @@ class LobbyControllerTest {
     }
 
     @Test
+    @DisplayName("앞선 요청의 READY_STATE를 받은 뒤 다시 누르면 마지막으로 보낸 값의 반대를 보낸다")
+    void togglesFromLastSentReadyAfterEarlierReadyState() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(1, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0)));
+        SwingUtilities.invokeAndWait(readyButton::doClick);
+        SwingUtilities.invokeAndWait(readyButton::doClick);
+        receive(new ServerMsg.ReadyState(0, List.of(0, 1)));
+
+        // when
+        SwingUtilities.invokeAndWait(readyButton::doClick);
+
+        // then
+        assertThat(sent)
+                .containsExactly(new ClientMsg.Ready(true), new ClientMsg.Ready(false), new ClientMsg.Ready(true));
+    }
+
+    @Test
     @DisplayName("방장이 나가면 다음 입장자 화면에 게임 시작 버튼이 보인다")
     void movesStartButtonToNextHost() throws Exception {
         // given
@@ -207,6 +224,23 @@ class LobbyControllerTest {
             assertThat(startButton.isVisible()).isTrue();
             assertThat(startButton.isEnabled()).isFalse();
         });
+    }
+
+    @Test
+    @DisplayName("준비한 참가자가 로딩 취소로 돌아온 뒤 준비 버튼을 누르면 준비 요청을 보낸다")
+    void sendsReadyAfterLoadingCancelledResetsReady() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(1, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0)));
+        SwingUtilities.invokeAndWait(readyButton::doClick);
+        receive(new ServerMsg.ReadyState(0, List.of(0, 1)));
+        SwingUtilities.invokeAndWait(controller::deactivate);
+        receive(new ServerMsg.LoadingCancelled(1), new ServerMsg.ReadyState(0, List.of(0)));
+
+        // when
+        SwingUtilities.invokeAndWait(readyButton::doClick);
+
+        // then
+        assertThat(sent).containsExactly(new ClientMsg.Ready(true), new ClientMsg.Ready(true));
     }
 
     @Test

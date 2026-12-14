@@ -32,7 +32,8 @@ public final class LobbyController implements ScreenController {
     private final LobbyView lobby;
     private final JPanel content = new JPanel(new BorderLayout());
     private final LobbyButtons buttons;
-    // 보낸 READY의 값. READY_STATE를 받기 전에 다시 누르면 이 값을 뒤집어 보낸다. 응답을 기다리지 않을 때는 null이다.
+    // 마지막으로 보낸 READY의 값. 서버는 내 READY를 보낸 순서대로 처리하므로 내 준비 상태는 결국 이 값이 된다.
+    // READY_STATE는 다른 참가자의 변경이나 앞선 요청의 응답일 수 있어서 이 값을 지우지 않는다. 보낸 적이 없거나 로딩이 취소된 뒤면 null이다.
     private Boolean requestedReady;
 
     public LobbyController(LobbyAssets assets, LobbyWalkArea walkArea, Consumer<ClientMsg> send) {
@@ -64,7 +65,6 @@ public final class LobbyController implements ScreenController {
             case ServerMsg.Joined joined -> state.save(Player.from(joined.player()));
             case ServerMsg.Left left -> state.removeByPlayerId(left.id());
             case ServerMsg.ReadyState(int hostId, List<Integer> readyIds) -> {
-                requestedReady = null;
                 state.changeHost(hostId);
                 state.updateReady(readyIds);
                 refreshButtons();
@@ -74,6 +74,8 @@ public final class LobbyController implements ScreenController {
             case ServerMsg.LoadingCancelled cancelled -> {
                 // 버튼은 서버가 곧이어 보내는 READY_STATE로 다시 보인다.
                 inputEnabled = true;
+                // 서버가 방장을 뺀 참가자의 준비를 풀었으므로 마지막으로 보낸 값은 더 이상 맞지 않는다.
+                requestedReady = null;
                 log.info("로딩 취소 후 로비 입력 재개 loadingId={}", cancelled.loadingId());
             }
             default -> {}
@@ -109,7 +111,7 @@ public final class LobbyController implements ScreenController {
         send.accept(new ClientMsg.StartRequest());
     }
 
-    /** 내 준비 상태의 반대를 요청한다. 응답 전이면 방금 보낸 값의 반대를 보낸다. 바뀐 결과는 READY_STATE로 받는다. */
+    /** 내 준비 상태의 반대를 요청한다. 보낸 적이 있으면 마지막으로 보낸 값의 반대를 보낸다. 바뀐 결과는 READY_STATE로 받는다. */
     private void requestReadyToggle() {
         Player localPlayer = state.findLocalPlayer();
         if (localPlayer == null) {
@@ -134,7 +136,7 @@ public final class LobbyController implements ScreenController {
             buttons.hide();
             return;
         }
-        buttons.showReady(localPlayer.ready());
+        buttons.showReady(requestedReady != null ? requestedReady : localPlayer.ready());
     }
 
     private static long nowMillis() {
