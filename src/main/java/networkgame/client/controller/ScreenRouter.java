@@ -24,7 +24,7 @@ public final class ScreenRouter {
     private final List<ServerMsg.Left> departuresDuringLoading = new ArrayList<>();
     private ScreenController currentScreen;
     private RoutePhase routePhase = RoutePhase.LOBBY;
-    private boolean gameScreenPrepared;
+    private ScreenController preparedGameScreen;
     private Long loadingId;
     private long latestLoadingId;
 
@@ -35,9 +35,8 @@ public final class ScreenRouter {
         this.screenFactories = Map.copyOf(screenFactories);
         this.gameScreenType = Objects.requireNonNull(gameScreenType);
         this.send = send;
-        if (!this.screenFactories.containsKey(gameScreenType)) {
-            throw new IllegalArgumentException("등록되지 않은 경기 화면: " + gameScreenType);
-        }
+        requireRegisteredScreen(ScreenType.LOADING);
+        requireRegisteredScreen(gameScreenType);
         this.lobbyScreen = createScreen(ScreenType.LOBBY);
         this.currentScreen = lobbyScreen;
     }
@@ -56,9 +55,9 @@ public final class ScreenRouter {
 
     public void routeServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
-            case ServerMsg.LoadGame load -> prepareGameScreenAndSendLoadComplete(load.loadingId());
-            case ServerMsg.Start start -> startPreparedGameScreen(start);
-            case ServerMsg.LoadingCancelled cancelled -> cancelLoadingAndReturnToLobby(cancelled);
+            case ServerMsg.LoadGame load -> startLoading(load.loadingId());
+            case ServerMsg.Start start -> handleStart(start);
+            case ServerMsg.LoadingCancelled cancelled -> handleLoadingCancelled(cancelled);
             case ServerMsg.Left left -> {
                 if (routePhase == RoutePhase.LOADING) departuresDuringLoading.add(left);
                 currentScreen.handleServerMessage(left);
@@ -80,59 +79,97 @@ public final class ScreenRouter {
     }
 
     private boolean hasPreparedGameScreen() {
-        return routePhase == RoutePhase.LOADING && gameScreenPrepared;
+        return routePhase == RoutePhase.LOADING && preparedGameScreen != null;
     }
 
     private boolean isCurrentLoading(long candidateLoadingId) {
         return loadingId != null && loadingId.longValue() == candidateLoadingId;
     }
 
-    private void prepareGameScreenAndSendLoadComplete(long requestedLoadingId) {
+    private void startLoading(long requestedLoadingId) {
         if (isDuplicateOrOlderLoadingRequest(requestedLoadingId)) {
             log.debug("중복 또는 이전 LOAD_GAME 무시 loadingId={}", requestedLoadingId);
             return;
         }
+        enterLoadingPhase(requestedLoadingId);
+        try {
+            showLoadingScreen();
+            prepareGameScreen();
+        } catch (RuntimeException error) {
+            log.error("경기 화면 준비 실패 loadingId={}", requestedLoadingId, error);
+            return;
+        }
+        sendLoadComplete(requestedLoadingId);
+    }
+
+    private void enterLoadingPhase(long requestedLoadingId) {
         latestLoadingId = requestedLoadingId;
         loadingId = requestedLoadingId;
         routePhase = RoutePhase.LOADING;
-        gameScreenPrepared = false;
+        preparedGameScreen = null;
         departuresDuringLoading.clear();
-        try {
-            ScreenController gameScreen = createScreen(gameScreenType);
-            replaceCurrentScreen(gameScreen);
-            gameScreenPrepared = true;
-            send.accept(new ClientMsg.LoadComplete(requestedLoadingId));
-            log.info("경기 화면 준비 및 LOAD_COMPLETE 전송 loadingId={}", requestedLoadingId);
-        } catch (RuntimeException error) {
-            log.error("경기 화면 준비 실패 loadingId={}", requestedLoadingId, error);
-        }
     }
 
-    private void startPreparedGameScreen(ServerMsg.Start start) {
+    private void showLoadingScreen() {
+        replaceCurrentScreen(createScreen(ScreenType.LOADING));
+    }
+
+    private void prepareGameScreen() {
+        preparedGameScreen = createScreen(gameScreenType);
+    }
+
+    private void sendLoadComplete(long requestedLoadingId) {
+        send.accept(new ClientMsg.LoadComplete(requestedLoadingId));
+        log.info("경기 화면 준비 및 LOAD_COMPLETE 전송 loadingId={}", requestedLoadingId);
+    }
+
+    private void handleStart(ServerMsg.Start start) {
         if (!hasPreparedGameScreen()) {
             log.debug("준비되지 않았거나 중복된 START 무시");
             return;
         }
-        currentScreen.handleServerMessage(start);
-        routePhase = RoutePhase.GAME;
+        showPreparedGameScreen(start);
         log.info("경기 화면 시작 loadingId={}", loadingId);
+        finishLoading();
+    }
+
+    private void showPreparedGameScreen(ServerMsg.Start start) {
+        preparedGameScreen.handleServerMessage(start);
+        routePhase = RoutePhase.GAME;
+        replaceCurrentScreen(preparedGameScreen);
+    }
+
+    private void finishLoading() {
         loadingId = null;
+        preparedGameScreen = null;
         departuresDuringLoading.clear();
     }
 
-    private void cancelLoadingAndReturnToLobby(ServerMsg.LoadingCancelled cancelled) {
+    private void handleLoadingCancelled(ServerMsg.LoadingCancelled cancelled) {
         if (!isCurrentLoading(cancelled.loadingId())) {
             log.debug("현재 로딩과 다른 취소 무시 loadingId={}", cancelled.loadingId());
             return;
         }
+        cancelLoading();
+        returnToLobby(cancelled);
+        log.info("로딩 취소 후 로비 복귀 loadingId={}", cancelled.loadingId());
+    }
+
+    private void cancelLoading() {
         loadingId = null;
+        preparedGameScreen = null;
+    }
+
+    private void returnToLobby(ServerMsg.LoadingCancelled cancelled) {
         routePhase = RoutePhase.LOBBY;
-        gameScreenPrepared = false;
         replaceCurrentScreen(lobbyScreen);
+        deliverDeparturesToLobby();
+        lobbyScreen.handleServerMessage(cancelled);
+    }
+
+    private void deliverDeparturesToLobby() {
         for (ServerMsg.Left left : departuresDuringLoading) lobbyScreen.handleServerMessage(left);
         departuresDuringLoading.clear();
-        lobbyScreen.handleServerMessage(cancelled);
-        log.info("로딩 취소 후 로비 복귀 loadingId={}", cancelled.loadingId());
     }
 
     private void replaceCurrentScreen(ScreenController screen) {
@@ -141,6 +178,12 @@ public final class ScreenRouter {
         currentScreen = screen;
         log.info("화면 전환 phase={} controller={}", routePhase, screen.getClass().getSimpleName());
         screenChangeListener.accept(screen);
+    }
+
+    private void requireRegisteredScreen(ScreenType screenType) {
+        if (!screenFactories.containsKey(screenType)) {
+            throw new IllegalArgumentException("등록되지 않은 화면: " + screenType);
+        }
     }
 
     private ScreenController createScreen(ScreenType screenType) {

@@ -25,6 +25,8 @@ import networkgame.client.controller.ScreenRouter;
 import networkgame.client.controller.ScreenType;
 import networkgame.client.dodge.view.DodgeView;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
+import networkgame.client.loading.controller.LoadingController;
+import networkgame.client.loading.view.LoadingView;
 import networkgame.client.lobby.controller.LobbyController;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
@@ -72,6 +74,7 @@ class DodgeScreenIntegrationTest {
                 Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
                         ScreenType.LOBBY,
                                 () -> new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
+                        ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground()),
                         ScreenType.DODGE,
                                 () -> new DodgeController(
                                         assets.dodge(),
@@ -109,6 +112,10 @@ class DodgeScreenIntegrationTest {
         for (Peer peer : peers) deliver(peer, START);
 
         // then
+        for (Peer peer : peers) {
+            SwingUtilities.invokeAndWait(
+                    () -> assertThat(peer.window().getContentPane()).isInstanceOf(DodgeView.class));
+        }
         assertThat(render(peers.get(0), width, height)).isEqualTo(render(peers.get(1), width, height));
     }
 
@@ -153,7 +160,7 @@ class DodgeScreenIntegrationTest {
         for (Peer peer : peers) {
             assertThat(deliver(peer, new ServerMsg.LoadGame(1))).containsExactly(new ClientMsg.LoadComplete(1));
             SwingUtilities.invokeAndWait(
-                    () -> assertThat(peer.window().getContentPane()).isInstanceOf(DodgeView.class));
+                    () -> assertThat(peer.window().getContentPane()).isInstanceOf(LoadingView.class));
         }
     }
 

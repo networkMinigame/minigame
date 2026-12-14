@@ -96,7 +96,13 @@ class ReconnectControllerTest {
             JFrame nextWindow = new JFrame();
             reconnectedWindow.set(nextWindow);
             ScreenRouter router = new ScreenRouter(
-                    Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.DODGE, TestScreen::new),
+                    Map.of(
+                            ScreenType.LOBBY,
+                            TestScreen::new,
+                            ScreenType.LOADING,
+                            TestScreen::new,
+                            ScreenType.DODGE,
+                            TestScreen::new),
                     ScreenType.DODGE,
                     connected::send);
             new ClientFrontController(nextWindow, connected, join, router, () -> {}).start();
