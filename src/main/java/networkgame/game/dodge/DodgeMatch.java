@@ -97,7 +97,7 @@ public final class DodgeMatch implements MiniGame {
                 limitToArenaBounds(previous.x() + horizontal / inputLength * distance),
                 limitToArenaBounds(previous.y() + vertical / inputLength * distance));
         Direction facingDirection = facingDirectionFromInput(horizontal, vertical);
-        if (next.equals(previous) && facingDirection == participant.facingDirection()) {
+        if (isPositionAndDirectionUnchanged(participant, next, facingDirection)) {
             return participant;
         }
         log.trace(
@@ -108,6 +108,11 @@ public final class DodgeMatch implements MiniGame {
                 facingDirection);
         return new Participant(
                 participant.playerId(), participant.name(), participant.character(), next, facingDirection);
+    }
+
+    private boolean isPositionAndDirectionUnchanged(
+            Participant participant, DodgeArena.Position nextPosition, Direction nextDirection) {
+        return nextPosition.equals(participant.position()) && nextDirection == participant.facingDirection();
     }
 
     private Direction facingDirectionFromInput(int horizontal, int vertical) {
