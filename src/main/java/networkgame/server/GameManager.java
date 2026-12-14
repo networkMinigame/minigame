@@ -43,11 +43,21 @@ final class GameManager {
         return Optional.of(new ServerMsg.LoadGame(round.getLoadingId()));
     }
 
-    Optional<ServerMsg.Start> completeLoading(long sessionId, long loadingId) {
-        if (!progress.markReadyAndStartIfAllReady(sessionId, loadingId)) {
+    void completeLoading(long sessionId, long loadingId) {
+        progress.markReady(sessionId, loadingId);
+    }
+
+    Optional<ServerMsg.Start> startLoadedGame(long nowMillis) {
+        if (!progress.startIfLoaded(nowMillis)) {
             return Optional.empty();
         }
         return Optional.of(toStartMessage(currentMatch));
+    }
+
+    Optional<ServerMsg.LoadingCancelled> cancelLoadingIfParticipantMissing(
+            long nowMillis, List<Long> joinedSessionIds) {
+        LoadingRound cancelledRound = progress.cancelLoadingIfParticipantMissing(nowMillis, joinedSessionIds);
+        return cancelMatch(cancelledRound);
     }
 
     Optional<ServerMsg.LoadingCancelled> cancelLoadingIfParticipantLeft(long sessionId) {

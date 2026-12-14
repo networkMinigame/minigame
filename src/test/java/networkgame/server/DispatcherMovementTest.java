@@ -13,6 +13,7 @@ import networkgame.game.dodge.DodgeArena;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
+import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
 import org.junit.jupiter.api.AfterEach;
@@ -22,6 +23,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class DispatcherMovementTest {
+    // 경기 시작(START)이 0ms에 오도록 입장과 로딩을 최소 로딩 시간만큼 앞서 시작한다.
+    private static final long LOADING_START_MILLIS = -LoadingTiming.MIN_LOADING_MILLIS;
+
     private final SessionManager sessionManager = new SessionManager();
     private final GameManager gameManager = new GameManager();
     private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, gameManager);
@@ -149,7 +153,7 @@ class DispatcherMovementTest {
         // given
         joinPlayers(2);
         sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
-        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(LOADING_START_MILLIS);
         long loadingId = requestStart();
         completeLoadingForAllPlayers(loadingId, 0);
 
@@ -230,7 +234,7 @@ class DispatcherMovementTest {
             participantSessions.add(sessionId);
             sessionManager.receive(sessionId, new ClientMsg.Join("참가자" + index, 0));
         }
-        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(LOADING_START_MILLIS);
     }
 
     private long requestStart() {
@@ -240,7 +244,7 @@ class DispatcherMovementTest {
             }
         }
         sessionManager.receive(100, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(LOADING_START_MILLIS);
         return outgoing.get(100L).stream()
                 .filter(ServerMsg.LoadGame.class::isInstance)
                 .map(ServerMsg.LoadGame.class::cast)
