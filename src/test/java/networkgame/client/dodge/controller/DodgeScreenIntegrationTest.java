@@ -18,6 +18,7 @@ import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.ClientAssets;
+import networkgame.client.assets.ResourceImages;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.controller.ScreenRouter;
@@ -54,7 +55,8 @@ class DodgeScreenIntegrationTest {
     static void loadAssets() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless(), "실제 TCP 연결과 Swing 창을 사용하는 테스트입니다.");
         LobbyAssets lobby = LobbyAssetLoader.load();
-        assets = new ClientAssets(lobby, DodgeAssetLoader.load(lobby.arena()));
+        assets = new ClientAssets(
+                lobby, DodgeAssetLoader.load(lobby.arena()), ResourceImages.read("map/loading-noticeboard.png"));
     }
 
     @BeforeEach

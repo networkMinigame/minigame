@@ -10,6 +10,7 @@ import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.ClientAssets;
+import networkgame.client.assets.ResourceImages;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ReconnectController;
 import networkgame.client.controller.ScreenController;
@@ -35,6 +36,7 @@ public class ClientMain {
     private static final String HOST = "localhost";
     private static final int PORT = 12345;
     private static final int CHARACTER_INDEX = 0;
+    private static final String LOADING_BACKGROUND = "map/loading-noticeboard.png";
 
     public static void main(String[] args) {
         AtomicReference<String> enteredName = new AtomicReference<>();
@@ -58,7 +60,8 @@ public class ClientMain {
         ClientAssets assets;
         try {
             LobbyAssets lobbyAssets = LobbyAssetLoader.load();
-            assets = new ClientAssets(lobbyAssets, DodgeAssetLoader.load(lobbyAssets.arena()));
+            assets = new ClientAssets(
+                    lobbyAssets, DodgeAssetLoader.load(lobbyAssets.arena()), ResourceImages.read(LOADING_BACKGROUND));
             log.info("클라이언트 에셋 준비 완료");
         } catch (IOException e) {
             log.error("클라이언트 에셋 로딩 실패", e);
