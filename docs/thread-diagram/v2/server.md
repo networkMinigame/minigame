@@ -164,7 +164,7 @@ sequenceDiagram
     participant Listener as ServerSocket
     participant Manager as SessionManager
     participant Session
-    participant Loop as DispatcherLoop
+    participant Dispatcher as DispatcherLoop
     Caller->>Server: close()
     Note over Server: CAS로 종료 시작 승인, lifecycle 잠금 안에서 자원 참조 확보
     Server->>Listener: close()
@@ -172,8 +172,8 @@ sequenceDiagram
     loop 등록된 모든 연결 (JOIN 전 연결 포함)
         Manager->>Session: close()
     end
-    Server->>Loop: interrupt()
-    Server->>Loop: 남은 시간만큼 join (전체 3초)
+    Server->>Dispatcher: interrupt()
+    Server->>Dispatcher: 남은 시간만큼 join (전체 3초)
     Server-->>Caller: 성공 또는 실패·시간 초과 기록
 ```
 
