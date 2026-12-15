@@ -42,6 +42,14 @@ public sealed interface ServerMsg {
     @JsonTypeName("MOVED")
     record Moved(int id, double x, double y, Direction direction) implements ServerMsg {}
 
+    /** 본인을 포함한 경기 참가자의 서버 기준 위치와 방향 목록이다. */
+    @JsonTypeName("GAME_MOVE_STATE")
+    record GameMoveState(List<GamePlayerState> players) implements ServerMsg {
+        public GameMoveState {
+            players = List.copyOf(players);
+        }
+    }
+
     /**
      * 로비의 방장과 준비 상태. 입장·퇴장·준비 변경 때 로비 전원에게 보낸다.
      * {@code readyIds}는 입장 순서이고, 늘 준비한 것으로 보는 방장도 들어 있다.

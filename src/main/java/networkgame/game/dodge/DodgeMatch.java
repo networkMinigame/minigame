@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import networkgame.game.MiniGame;
 import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PlayerInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,7 +17,8 @@ public final class DodgeMatch implements MiniGame {
     private static final Logger log = LoggerFactory.getLogger(DodgeMatch.class);
     private static final double MOVE_CELLS_PER_SECOND = 2.0;
 
-    public record Participant(int playerId, String name, int character, DodgeArena.Position position) {}
+    public record Participant(
+            int playerId, String name, int character, DodgeArena.Position position, Direction facingDirection) {}
 
     private List<Participant> participants;
     private final Map<Integer, Set<Direction>> pressedDirectionsByPlayerId = new HashMap<>();
@@ -29,8 +31,8 @@ public final class DodgeMatch implements MiniGame {
 
         for (int index = 0; index < playersAtStart.size(); index++) {
             PlayerInfo player = playersAtStart.get(index);
-            participantsWithStartingPositions.add(
-                    new Participant(player.id(), player.name(), player.character(), startingPositions.get(index)));
+            participantsWithStartingPositions.add(new Participant(
+                    player.id(), player.name(), player.character(), startingPositions.get(index), Direction.DOWN));
         }
 
         participants = List.copyOf(participantsWithStartingPositions);
@@ -94,15 +96,45 @@ public final class DodgeMatch implements MiniGame {
         DodgeArena.Position next = new DodgeArena.Position(
                 limitToArenaBounds(previous.x() + horizontal / inputLength * distance),
                 limitToArenaBounds(previous.y() + vertical / inputLength * distance));
-        if (next.equals(previous)) {
+        Direction facingDirection = facingDirectionFromInput(horizontal, vertical);
+        if (isPositionAndDirectionUnchanged(participant, next, facingDirection)) {
             return participant;
         }
-        log.trace("경기 이동 playerId={} from={} to={}", participant.playerId(), previous, next);
-        return new Participant(participant.playerId(), participant.name(), participant.character(), next);
+        log.trace(
+                "경기 위치·방향 변경 playerId={} from={} to={} direction={}",
+                participant.playerId(),
+                previous,
+                next,
+                facingDirection);
+        return new Participant(
+                participant.playerId(), participant.name(), participant.character(), next, facingDirection);
+    }
+
+    private boolean isPositionAndDirectionUnchanged(
+            Participant participant, DodgeArena.Position nextPosition, Direction nextDirection) {
+        return nextPosition.equals(participant.position()) && nextDirection == participant.facingDirection();
+    }
+
+    private Direction facingDirectionFromInput(int horizontal, int vertical) {
+        if (horizontal != 0) {
+            return horizontal < 0 ? Direction.LEFT : Direction.RIGHT;
+        }
+        return vertical < 0 ? Direction.UP : Direction.DOWN;
     }
 
     private double limitToArenaBounds(double coordinate) {
         return Math.clamp(coordinate, DodgeArena.PLAYER_RADIUS, DodgeArena.GRID_SIZE - DodgeArena.PLAYER_RADIUS);
+    }
+
+    @Override
+    public List<GamePlayerState> playerMoveStates() {
+        return participants.stream()
+                .map(participant -> new GamePlayerState(
+                        participant.playerId(),
+                        participant.position().x(),
+                        participant.position().y(),
+                        participant.facingDirection()))
+                .toList();
     }
 
     public List<Participant> participants() {
