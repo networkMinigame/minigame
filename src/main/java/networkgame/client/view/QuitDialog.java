@@ -1,11 +1,11 @@
-package networkgame.client.minigame.train.view;
+package networkgame.client.view;
 
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import javax.swing.*;
-import networkgame.client.minigame.train.view.assets.QuitDialogAssets;
+import networkgame.client.assets.QuitDialogAssets;
 
 /** 나무 판자 모양의 종료 확인 대화상자. 기본 선택은 취소라서 Enter·Esc는 취소로 처리한다. */
 public final class QuitDialog {

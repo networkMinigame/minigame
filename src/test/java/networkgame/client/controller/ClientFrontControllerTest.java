@@ -19,6 +19,7 @@ import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.network.Client;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
@@ -42,10 +43,12 @@ class ClientFrontControllerTest {
     private int gameCreations;
     private boolean failPreparation;
     private Utf8LineReader input;
+    private static QuitDialogAssets quitDialogAssets;
 
     @BeforeAll
-    static void requireDisplay() {
+    static void requireDisplay() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless(), "실제 Swing 창을 사용하는 테스트입니다.");
+        quitDialogAssets = QuitDialogAssets.load();
     }
 
     @BeforeEach
@@ -69,7 +72,8 @@ class ClientFrontControllerTest {
                                 return game;
                             });
             ScreenRouter router = new ScreenRouter(factories, ScreenType.DODGE, client::send);
-            new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), router, () -> {}).start();
+            new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), router, quitDialogAssets, () -> {})
+                    .start();
         });
         input = new Utf8LineReader(peer.getInputStream());
         input.readLine();

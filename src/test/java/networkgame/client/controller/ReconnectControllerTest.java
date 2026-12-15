@@ -18,6 +18,7 @@ import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.network.Client;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
@@ -38,9 +39,12 @@ class ReconnectControllerTest {
     private final AtomicReference<Client> reconnectedClient = new AtomicReference<>();
     private final AtomicReference<JFrame> reconnectedWindow = new AtomicReference<>();
 
+    private static QuitDialogAssets quitDialogAssets;
+
     @BeforeAll
-    static void requireDisplay() {
+    static void requireDisplay() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless(), "실제 Swing 창을 사용하는 테스트입니다.");
+        quitDialogAssets = QuitDialogAssets.load();
     }
 
     @BeforeEach
@@ -105,7 +109,7 @@ class ReconnectControllerTest {
                             TestScreen::new),
                     ScreenType.DODGE,
                     connected::send);
-            new ClientFrontController(nextWindow, connected, join, router, () -> {}).start();
+            new ClientFrontController(nextWindow, connected, join, router, quitDialogAssets, () -> {}).start();
             started.countDown();
         });
 
