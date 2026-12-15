@@ -41,9 +41,10 @@ class GameManagerTest {
         long loadingId =
                 manager.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
         manager.completeLoading(100, loadingId);
+        manager.completeLoading(200, loadingId);
 
         // when
-        Optional<ServerMsg.Start> result = manager.completeLoading(200, loadingId);
+        Optional<ServerMsg.Start> result = manager.startLoadedGame(2_000);
 
         // then
         assertThat(result)
@@ -138,6 +139,7 @@ class GameManagerTest {
                 manager.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
         manager.completeLoading(100, loadingId);
         manager.completeLoading(200, loadingId);
+        manager.startLoadedGame(2_000);
         MiniGame original = manager.currentGame();
 
         // when

@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import networkgame.game.MiniGame;
 import networkgame.protocol.ClientMsg;
@@ -74,6 +75,7 @@ public final class DispatcherLoop implements Runnable {
         cancelTimedOutLoading(nowMillis);
         updateCurrentGame(nowMillis);
         processPendingEvents(nowMillis);
+        startLoadedGame(nowMillis);
         disconnectTimedOut(nowMillis);
         sendPingIfDue(nowMillis);
     }
@@ -253,7 +255,7 @@ public final class DispatcherLoop implements Runnable {
             case ClientMsg.Ready ready -> changeReady(sessionId, ready.ready());
             case ClientMsg.Chat ignored -> {}
             case ClientMsg.LoadComplete loadComplete ->
-                completeLoadingAndNotifyStart(sessionId, loadComplete.loadingId(), nowMillis);
+                gameManager.completeLoading(sessionId, loadComplete.loadingId());
             case ClientMsg.Pong ignored -> recordPong(sessionId, nowMillis);
         }
     }
@@ -350,12 +352,24 @@ public final class DispatcherLoop implements Runnable {
                 });
     }
 
-    private void completeLoadingAndNotifyStart(long sessionId, long loadingId, long nowMillis) {
-        gameManager.completeLoading(sessionId, loadingId).ifPresent(start -> {
+    /** 전원 준비와 최소 로딩 시간을 채운 tick에 START를 보낸다. 그 직전에 참가자가 빠졌으면 START 없이 취소한다. */
+    private void startLoadedGame(long nowMillis) {
+        cancelLoadingIfParticipantMissing(nowMillis);
+        gameManager.startLoadedGame(nowMillis).ifPresent(start -> {
             lastGameUpdateMillis = nowMillis;
-            log.info("로딩 완료 START 전송 loadingId={}", loadingId);
+            log.info("로딩 완료 START 전송");
             sendToJoinedPlayers(start);
         });
+    }
+
+    private void cancelLoadingIfParticipantMissing(long nowMillis) {
+        Optional<ServerMsg.LoadingCancelled> cancelled =
+                gameManager.cancelLoadingIfParticipantMissing(nowMillis, playerManager.sessionIds());
+        if (cancelled.isEmpty()) {
+            return;
+        }
+        returnToLobby(cancelled.get());
+        sendReadyState();
     }
 
     private void sendToJoinedPlayers(ServerMsg serverMsg) {

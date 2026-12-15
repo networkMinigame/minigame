@@ -49,15 +49,16 @@ class GameProgressTest {
     }
 
     @Test
-    @DisplayName("마지막 참가자가 준비하면 경기 진행 단계가 된다")
-    void startsWhenLastParticipantReady() {
+    @DisplayName("전원 준비 후 최소 로딩 시간이 되면 경기 진행 단계가 된다")
+    void startsAtMinimumLoadingTime() {
         // given
         GameProgress progress = new GameProgress();
         LoadingRound round = progress.startLoadingFromLobby(List.of(10L, 20L), 0L);
-        progress.markReadyAndStartIfAllReady(10L, round.getLoadingId());
+        progress.markReady(10L, round.getLoadingId());
+        progress.markReady(20L, round.getLoadingId());
 
         // when
-        boolean started = progress.markReadyAndStartIfAllReady(20L, round.getLoadingId());
+        boolean started = progress.startIfLoaded(2_000L);
 
         // then
         assertThat(started).isTrue();
@@ -65,18 +66,86 @@ class GameProgressTest {
     }
 
     @Test
-    @DisplayName("경기 시작 후 다시 온 준비 완료로는 다시 시작하지 않는다")
-    void ignoresReadyAfterStart() {
+    @DisplayName("전원 준비해도 최소 로딩 시간 전에는 시작하지 않는다")
+    void waitsForMinimumLoadingTime() {
         // given
         GameProgress progress = new GameProgress();
-        LoadingRound round = progress.startLoadingFromLobby(List.of(10L), 0L);
-        progress.markReadyAndStartIfAllReady(10L, round.getLoadingId());
+        LoadingRound round = progress.startLoadingFromLobby(List.of(10L, 20L), 0L);
+        progress.markReady(10L, round.getLoadingId());
+        progress.markReady(20L, round.getLoadingId());
 
         // when
-        boolean started = progress.markReadyAndStartIfAllReady(10L, round.getLoadingId());
+        boolean started = progress.startIfLoaded(1_999L);
 
         // then
         assertThat(started).isFalse();
+        assertThat(progress.phase()).isEqualTo(GamePhase.LOADING);
+    }
+
+    @Test
+    @DisplayName("최소 로딩 시간이 지나도 일부만 준비했으면 시작하지 않는다")
+    void waitsForAllParticipants() {
+        // given
+        GameProgress progress = new GameProgress();
+        LoadingRound round = progress.startLoadingFromLobby(List.of(10L, 20L), 0L);
+        progress.markReady(10L, round.getLoadingId());
+
+        // when
+        boolean started = progress.startIfLoaded(2_000L);
+
+        // then
+        assertThat(started).isFalse();
+        assertThat(progress.phase()).isEqualTo(GamePhase.LOADING);
+    }
+
+    @Test
+    @DisplayName("경기 시작 후에는 다시 시작하지 않는다")
+    void startsOnlyOnce() {
+        // given
+        GameProgress progress = new GameProgress();
+        LoadingRound round = progress.startLoadingFromLobby(List.of(10L), 0L);
+        progress.markReady(10L, round.getLoadingId());
+        progress.startIfLoaded(2_000L);
+
+        // when
+        boolean started = progress.startIfLoaded(2_033L);
+
+        // then
+        assertThat(started).isFalse();
+    }
+
+    @Test
+    @DisplayName("로딩을 마친 뒤 입장자 목록에서 참가자가 빠졌으면 로비로 돌아간다")
+    void cancelsWhenParticipantMissingBeforeStart() {
+        // given
+        GameProgress progress = new GameProgress();
+        LoadingRound round = progress.startLoadingFromLobby(List.of(10L, 20L), 0L);
+        progress.markReady(10L, round.getLoadingId());
+        progress.markReady(20L, round.getLoadingId());
+
+        // when
+        LoadingRound cancelledRound = progress.cancelLoadingIfParticipantMissing(2_000L, List.of(10L));
+
+        // then
+        assertThat(cancelledRound).isSameAs(round);
+        assertThat(progress.phase()).isEqualTo(GamePhase.LOBBY);
+    }
+
+    @Test
+    @DisplayName("로딩을 마치기 전에는 참가자가 빠졌는지 확인하지 않는다")
+    void skipsParticipantCheckBeforeLoadingDone() {
+        // given
+        GameProgress progress = new GameProgress();
+        LoadingRound round = progress.startLoadingFromLobby(List.of(10L, 20L), 0L);
+        progress.markReady(10L, round.getLoadingId());
+        progress.markReady(20L, round.getLoadingId());
+
+        // when
+        LoadingRound cancelledRound = progress.cancelLoadingIfParticipantMissing(1_999L, List.of(10L));
+
+        // then
+        assertThat(cancelledRound).isNull();
+        assertThat(progress.phase()).isEqualTo(GamePhase.LOADING);
     }
 
     @Test
@@ -100,7 +169,7 @@ class GameProgressTest {
         // given
         GameProgress progress = new GameProgress();
         LoadingRound round = progress.startLoadingFromLobby(List.of(10L, 20L), 0L);
-        progress.markReadyAndStartIfAllReady(10L, round.getLoadingId());
+        progress.markReady(10L, round.getLoadingId());
 
         // when
         progress.cancelLoadingIfParticipantLeft(10L);
@@ -115,7 +184,8 @@ class GameProgressTest {
         // given
         GameProgress progress = new GameProgress();
         LoadingRound round = progress.startLoadingFromLobby(List.of(10L), 0L);
-        progress.markReadyAndStartIfAllReady(10L, round.getLoadingId());
+        progress.markReady(10L, round.getLoadingId());
+        progress.startIfLoaded(2_000L);
 
         // when
         LoadingRound cancelledRound = progress.cancelLoadingIfParticipantLeft(10L);
@@ -146,7 +216,8 @@ class GameProgressTest {
         // given
         GameProgress progress = new GameProgress();
         LoadingRound round = progress.startLoadingFromLobby(List.of(10L), 0L);
-        progress.markReadyAndStartIfAllReady(10L, round.getLoadingId());
+        progress.markReady(10L, round.getLoadingId());
+        progress.startIfLoaded(2_000L);
 
         // when
         LoadingRound cancelledRound = progress.cancelLoadingIfTimedOut(10_000L);

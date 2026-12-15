@@ -1,5 +1,6 @@
 package networkgame.server;
 
+import java.util.Collection;
 import java.util.List;
 import networkgame.protocol.ClientMsg;
 import org.slf4j.Logger;
@@ -32,18 +33,34 @@ final class GameProgress {
         return loadingRound;
     }
 
-    boolean markReadyAndStartIfAllReady(long sessionId, long completedLoadingId) {
+    void markReady(long sessionId, long completedLoadingId) {
         if (!isLoading()) {
-            return false;
+            return;
         }
-        boolean allReady = loadingRound.markReadyAndCheckAllReady(sessionId, completedLoadingId);
-        if (!allReady) {
+        loadingRound.markReady(sessionId, completedLoadingId);
+    }
+
+    /** 전원 준비와 최소 로딩 시간을 모두 채웠으면 PLAYING으로 바꾼다. */
+    boolean startIfLoaded(long nowMillis) {
+        if (!isLoadingDone(nowMillis)) {
             return false;
         }
         phase = GamePhase.PLAYING;
         loadingRound = null;
-        log.info("단계 전환 LOADING -> PLAYING loadingId={}", completedLoadingId);
+        log.info("단계 전환 LOADING -> PLAYING loadingId={}", lastLoadingId);
         return true;
+    }
+
+    /** START 직전에 참가자가 입장자 목록에서 빠졌으면 취소한다. 로딩을 마치기 전에는 확인하지 않는다. */
+    LoadingRound cancelLoadingIfParticipantMissing(long nowMillis, Collection<Long> joinedSessionIds) {
+        if (!isLoadingDone(nowMillis)) {
+            return null;
+        }
+        if (loadingRound.hasAllParticipantsIn(joinedSessionIds)) {
+            return null;
+        }
+        log.warn("START 직전 참가자 없음으로 취소 LOADING -> LOBBY loadingId={}", lastLoadingId);
+        return cancelLoading();
     }
 
     LoadingRound cancelLoadingIfParticipantLeft(long sessionId) {
@@ -75,6 +92,10 @@ final class GameProgress {
 
     private boolean isLoadingTimedOut(long nowMillis) {
         return isLoading() && loadingRound.hasTimedOut(nowMillis);
+    }
+
+    private boolean isLoadingDone(long nowMillis) {
+        return isLoading() && loadingRound.isAllReady() && loadingRound.hasReachedMinimumDuration(nowMillis);
     }
 
     private boolean isInLobby() {

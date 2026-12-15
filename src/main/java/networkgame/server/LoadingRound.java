@@ -1,8 +1,10 @@
 package networkgame.server;
 
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import networkgame.protocol.LoadingTiming;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,20 +46,32 @@ final class LoadingRound {
         return nowMillis - startedMillis >= TIMEOUT_MILLIS;
     }
 
-    boolean markReadyAndCheckAllReady(long sessionId, long completedLoadingId) {
+    boolean hasReachedMinimumDuration(long nowMillis) {
+        return nowMillis - startedMillis >= LoadingTiming.MIN_LOADING_MILLIS;
+    }
+
+    boolean isAllReady() {
+        return pendingSessionIds.isEmpty();
+    }
+
+    boolean hasAllParticipantsIn(Collection<Long> joinedSessionIds) {
+        return joinedSessionIds.containsAll(participantSessionIds);
+    }
+
+    void markReady(long sessionId, long completedLoadingId) {
         if (!isCurrentRound(completedLoadingId)) {
             log.debug(
                     "다른 회차의 준비 완료 무시 sessionId={} receivedLoadingId={} currentLoadingId={}",
                     sessionId,
                     completedLoadingId,
                     loadingId);
-            return false;
+            return;
         }
 
         boolean newlyCompleted = pendingSessionIds.remove(sessionId);
         if (!newlyCompleted) {
             log.debug("중복 또는 비참가자의 준비 완료 무시 loadingId={} sessionId={}", loadingId, sessionId);
-            return false;
+            return;
         }
 
         log.info(
@@ -65,8 +79,6 @@ final class LoadingRound {
                 loadingId,
                 sessionId,
                 pendingSessionIds.size());
-
-        return pendingSessionIds.isEmpty();
     }
 
     private boolean isCurrentRound(long completedLoadingId) {

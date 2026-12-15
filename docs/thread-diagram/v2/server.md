@@ -38,80 +38,88 @@
 - **느린 클라이언트는 자기 Writer만 막는다.** sendQueue가 사이에 있어서 DispatcherLoop와 다른 사람의 Writer는 계속 돈다.
 - **DispatcherLoop는 바쁜 대기를 하지 않는다.** 큐가 비면 `poll()`이 바로 null을 돌려주고, 루프는 `Thread.sleep(TICK_MILLIS)`로 다음 주기를 기다린다. 인터럽트되면 인터럽트 상태를 복원하고 끝난다.
 
-## 주고받는 순서
+## tick 처리 순서
 
-실선은 TCP, 점선은 서버 안 큐를 거친 전달이다. Reader와 Writer는 세션마다 있지만 그림에서는 한 칸으로 합쳤다.
+모든 요청은 같은 길을 지난다. 실선은 TCP, 점선은 서버 안 큐다. Reader·sendQueue·Writer는 세션마다 있지만 한 칸으로 합쳤다.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    box Server
+        participant R as Reader
+        participant Q as receiveQueue
+        participant D as DispatcherLoop
+        participant SQ as sendQueue
+        participant W as Writer
+    end
+    C->>R: JSON 한 줄
+    R-->>Q: 세션 ID와 ClientMsg
+    loop 33ms마다 tick
+        Note over D: ① 로딩 10초 초과면 취소
+        Note over D: ② 경기 시간 진행 (직전 입력 기준)
+        Q-->>D: 빌 때까지 poll()
+        Note over D: ③ 메시지·퇴장 처리, 끝에 MOVED 전송
+        Note over D: ④ 전원 로딩 완료이고 2초 지났으면 START
+        Note over D: ⑤ 응답 10초 없는 연결 퇴장
+        Note over D: ⑥ 3초마다 PING
+        D-->>SQ: 받을 세션의 sendQueue에 넣기
+    end
+    SQ-->>W: take()
+    W->>C: JSON 한 줄
+```
+
+- 순서가 판정을 정한다. ①이 ③보다 앞이라 10초가 된 tick에 온 LOAD_COMPLETE로는 시작하지 않는다. ④가 ③ 뒤라서 2초가 지난 뒤 온 마지막 LOAD_COMPLETE에는 그 tick에 바로 START를 보내고, 같은 tick의 퇴장은 START보다 먼저 취소로 반영된다.
+- ②가 ③보다 앞이라 새 방향 입력을 지난 시간에 소급 적용하지 않는다.
+
+## 계약
+
+받는 메시지는 진행 단계(`GamePhase`)가 거른 뒤 처리한다. 표의 응답은 ③에서 sendQueue에 넣는다.
+
+| 요청 | 서버 응답 (받는 사람) | 판정 |
+|---|---|---|
+| JOIN | WELCOME (본인), JOINED (다른 입장자), READY_STATE (전원) | 정원 초과·이름 중복·로비가 아니면 REJECT (본인). Writer가 REJECT를 쓴 뒤 연결을 닫는다 |
+| MOVE | MOVED (다른 입장자) | tick마다 마지막 위치만 보낸다. 지도 밖 좌표와 경기 중 MOVE는 무시한다 |
+| READY | READY_STATE (전원) | 방장의 요청이거나 상태가 그대로면 보내지 않는다 |
+| START_REQUEST | MOVED (직전에 승인한 이동) 다음 LOAD_GAME (전원) | 방장이 아니거나, 2명 미만이거나, 준비하지 않은 참가자가 있으면 무시하고 사유(`NOT_HOST` 등)를 INFO 로그로 남긴다. 이후는 [로딩](#로딩) |
+| LOAD_COMPLETE | 없음 | 그 회차의 준비만 표시한다. START는 ④가 보낸다 |
+| GAME_MOVE_INPUT | 없음 | 현재 경기에 세션의 playerId로 방향을 넘긴다 |
+| PONG | 없음 | 마지막 응답 시각을 서버의 현재 시각으로 기록한다. PONG의 `t`는 쓰지 않는다 |
+| (연결 종료) | LEFT, READY_STATE (남은 입장자) | 로딩 참가자였으면 LOADING_CANCELLED도 보낸다 |
+
+- **PING**: 값 `t`는 서버 단조 증가 시계의 밀리초다. 클라이언트는 해석하지 않고 그대로 돌려준다. 주기는 `DispatcherLoop.PING_INTERVAL_MILLIS`다.
+- **응답 없음**: 마지막 응답 뒤 `RESPONSE_TIMEOUT_MILLIS`(10초)가 지나면 ⑤에서 연결을 닫고 퇴장 처리한다. 절전이나 네트워크 끊김처럼 연결 종료 신호가 오지 않을 때를 잡기 위한 것이다.
+
+## 로딩
 
 ```mermaid
 sequenceDiagram
     participant A as Client A
-    box Server
-        participant R as Reader
-        participant GL as DispatcherLoop
-        participant W as Writer
-    end
+    participant D as DispatcherLoop
     participant B as Client B
-
-    A->>R: JOIN
-    R-->>GL: receiveQueue (A의 세션 ID, JOIN)
-    Note over GL: 입장 등록, playerId 부여
-    GL-->>W: A에게 WELCOME, B에게 JOINED, 입장자 전원에게 READY_STATE
-    W->>A: WELCOME
-    W->>B: JOINED
-    W->>A: READY_STATE hostId, readyIds
-    W->>B: READY_STATE hostId, readyIds
-
-    loop 3초마다
-        GL-->>W: 입장자 전원에게 PING
-        W->>A: PING t
-        A->>R: PONG t
-        R-->>GL: receiveQueue (PONG)
-        Note over GL: 마지막 응답 시각 = 서버 현재 시각
-    end
-
-    B->>R: READY true
-    R-->>GL: receiveQueue (READY)
-    Note over GL: 방장이 아닌 B의 준비 표시, 바뀌었을 때만 전송
-    GL-->>W: 입장자 전원에게 READY_STATE
-    W->>A: READY_STATE
-    W->>B: READY_STATE
-
-    A->>R: START_REQUEST
-    R-->>GL: receiveQueue (START_REQUEST)
-    Note over GL: 방장 여부, 인원(2~4명), 전원 준비 확인, LOADING
-    GL-->>W: 참가자에게 LOAD_GAME loadingId
-    W->>A: LOAD_GAME
-    W->>B: LOAD_GAME
-    alt 전원 로딩 완료
-        A->>R: LOAD_COMPLETE loadingId
-        B->>R: LOAD_COMPLETE loadingId
-        R-->>GL: receiveQueue (LOAD_COMPLETE ×2)
-        Note over GL: 전원 완료, PLAYING
-        GL-->>W: 입장자 전원에게 START
-        W->>A: START
-        W->>B: START
-    else 로딩 중 A 퇴장
-        R-->>GL: receiveQueue (Leave A)
-        Note over GL: LOBBY
-        GL-->>W: 남은 입장자에게 LEFT, LOADING_CANCELLED loadingId, READY_STATE
-        W->>B: LEFT
-        W->>B: LOADING_CANCELLED
-        W->>B: READY_STATE
-    else LOADING 전환 후 10초
-        Note over GL: LOBBY
-        GL-->>W: 입장자 전원에게 LOADING_CANCELLED loadingId, READY_STATE
-        W->>A: LOADING_CANCELLED
-        W->>B: LOADING_CANCELLED
-        W->>A: READY_STATE
-        W->>B: READY_STATE
+    Note over D: START_REQUEST 승인, LOADING (0초)
+    D->>A: LOAD_GAME loadingId
+    D->>B: LOAD_GAME loadingId
+    A->>D: LOAD_COMPLETE loadingId
+    B->>D: LOAD_COMPLETE loadingId
+    alt 전원 완료이고 2초가 지난 tick
+        Note over D: 참가자 전원 입장 확인, PLAYING
+        D->>A: START
+        D->>B: START
+    else START 전에 A 퇴장
+        Note over D: LOBBY
+        D->>B: LEFT, LOADING_CANCELLED, READY_STATE
+    else 10초까지 전원 완료하지 못함
+        Note over D: LOBBY
+        D->>A: LOADING_CANCELLED, READY_STATE
+        D->>B: LOADING_CANCELLED, READY_STATE
     end
 ```
 
-- **입장 거절**: 정원 초과, 이름 중복, 게임 진행 중이면 REJECT를 보낸다. Writer가 REJECT를 쓴 뒤 연결을 닫는다.
-- **PING**: 값 `t`는 서버 단조 증가 시계의 밀리초다. 클라이언트는 해석하지 않고 그대로 돌려준다. 주기는 `DispatcherLoop.PING_INTERVAL_MILLIS`다.
-- **응답 없음**: 마지막 응답 뒤 `RESPONSE_TIMEOUT_MILLIS`(10초)가 지나면 DispatcherLoop가 연결을 닫고 퇴장 처리한다. 절전이나 네트워크 끊김처럼 연결 종료 신호가 오지 않을 때를 잡기 위한 것이다.
-- **시작 거절**: 방장이 아니거나, 2명 미만이거나, 준비하지 않은 참가자가 있으면 무시하고 사유(`NOT_HOST` 등)를 INFO 로그로 남긴다. 로딩이 취소되면 방장을 뺀 참가자의 준비가 풀린다.
-- **로딩**: 로딩 직전에 승인한 이동은 MOVED로 먼저 보내고 그다음 LOAD_GAME을 보낸다. 이전 회차, 비참가자, 중복으로 온 LOAD_COMPLETE는 무시한다. 참가자가 한 명이라도 나가면 준비를 마친 참가자라도 경기를 취소하고 LOBBY로 돌아간다. LOADING으로 바꾼 tick부터 10초가 지나도 같은 방식으로 취소한다. 클라이언트가 LOAD_GAME을 받았는지는 서버가 알 수 없다. 그래서 받은 시점이 아니라 보낸 시점부터 센다. 시간은 응답 시간 초과와 같은 단조 증가 시계의 밀리초다. 로딩 시간 초과는 그 tick의 메시지와 퇴장보다 먼저 확인한다. 그래서 10초가 된 tick에 들어온 LOAD_COMPLETE로는 시작하지 않고, LOADING_CANCELLED는 한 번만 보낸다.
+- **시간**: LOADING으로 바꾼 tick부터 센다. 클라이언트가 LOAD_GAME을 받았는지 서버는 알 수 없어서 보낸 시점이 기준이다. 시계는 응답 시간 초과와 같은 단조 증가 밀리초다.
+- **최소 2초**: `LoadingTiming.MIN_LOADING_MILLIS`. 로딩 화면이 깜빡이고 지나가지 않게 하려는 값이고, 클라이언트 진행 바도 받은 시점부터 같은 상수로 잰다.
+- **START 직전 확인**: 참가자가 모두 입장 중인지 다시 보고, 빠졌으면 START 없이 취소한다.
+- **취소**: 준비를 마친 참가자라도 한 명이 나가면 취소한다. 취소되면 방장을 뺀 참가자의 준비가 풀린다. LOADING_CANCELLED는 한 번만 보낸다.
+- **무시**: 이전 회차, 비참가자, 중복으로 온 LOAD_COMPLETE.
 
 ## 연결 닫기
 
@@ -164,7 +172,7 @@ sequenceDiagram
     participant Listener as ServerSocket
     participant Manager as SessionManager
     participant Session
-    participant Loop as DispatcherLoop
+    participant Dispatcher as DispatcherLoop
     Caller->>Server: close()
     Note over Server: CAS로 종료 시작 승인, lifecycle 잠금 안에서 자원 참조 확보
     Server->>Listener: close()
@@ -172,8 +180,8 @@ sequenceDiagram
     loop 등록된 모든 연결 (JOIN 전 연결 포함)
         Manager->>Session: close()
     end
-    Server->>Loop: interrupt()
-    Server->>Loop: 남은 시간만큼 join (전체 3초)
+    Server->>Dispatcher: interrupt()
+    Server->>Dispatcher: 남은 시간만큼 join (전체 3초)
     Server-->>Caller: 성공 또는 실패·시간 초과 기록
 ```
 

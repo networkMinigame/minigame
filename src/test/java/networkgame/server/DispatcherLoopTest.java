@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
@@ -736,6 +737,56 @@ class DispatcherLoopTest {
     }
 
     @Test
+    @DisplayName("최소 로딩 시간 전에 전원 로딩을 마치면 2초가 된 tick에 START를 한 번 보낸다")
+    void startsAtMinimumLoadingTime() {
+        // given
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        connect(200);
+        join(200, "구름", 1);
+        ready(200, true);
+        long loadingId = requestStart(100, first);
+        sessionManager.receive(100, new ClientMsg.LoadComplete(loadingId));
+        sessionManager.receive(200, new ClientMsg.LoadComplete(loadingId));
+        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(1_999);
+        List<ServerMsg> beforeMinimum = List.copyOf(first);
+
+        // when
+        dispatcherLoop.tick(2_000);
+        dispatcherLoop.tick(2_033);
+
+        // then
+        assertThat(beforeMinimum).noneMatch(ServerMsg.Start.class::isInstance);
+        assertThat(first).filteredOn(ServerMsg.Start.class::isInstance).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("최소 로딩 시간 전에 참가자가 나가면 START 없이 LOADING_CANCELLED를 보낸다")
+    void cancelsWithoutStartWhenParticipantLeavesBeforeMinimum() {
+        // given
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> remaining = connect(200);
+        join(200, "구름", 1);
+        ready(200, true);
+        long loadingId = requestStart(100, first);
+        sessionManager.receive(100, new ClientMsg.LoadComplete(loadingId));
+        sessionManager.receive(200, new ClientMsg.LoadComplete(loadingId));
+        dispatcherLoop.tick(0);
+        remaining.clear();
+
+        // when
+        sessionManager.leave(100);
+        dispatcherLoop.tick(1_900);
+        dispatcherLoop.tick(2_000);
+
+        // then
+        assertThat(remaining).noneMatch(ServerMsg.Start.class::isInstance);
+        assertThat(remaining).contains(new ServerMsg.LoadingCancelled(loadingId));
+    }
+
+    @Test
     @DisplayName("시작 요청 직전에 승인한 이동은 LOAD_GAME보다 먼저 보낸다")
     void sendsPendingMoveBeforeLoadGame() {
         // given
@@ -841,7 +892,7 @@ class DispatcherLoopTest {
 
         // when
         sessionManager.leave(100);
-        dispatcherLoop.tick(1);
+        dispatcherLoop.tick(2_001);
 
         // then
         assertThat(withoutReadyState(remaining)).containsExactly(new ServerMsg.Left(0));
@@ -1151,8 +1202,9 @@ class DispatcherLoopTest {
                 .loadingId();
     }
 
+    /** 최소 로딩 시간이 지난 tick에 로딩 완료를 처리한다. 마지막 참가자면 그 tick에 START가 나간다. */
     private void completeLoading(long sessionId, long loadingId) {
         sessionManager.receive(sessionId, new ClientMsg.LoadComplete(loadingId));
-        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(LoadingTiming.MIN_LOADING_MILLIS);
     }
 }
