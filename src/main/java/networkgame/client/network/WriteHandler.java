@@ -53,7 +53,7 @@ class WriteHandler implements Runnable {
             out.write('\n');
             out.flush();
 
-            log.atLevel(MessageLog.level(clientMsg)).log("송신 {}", encodedOutputMessage);
+            log.atLevel(MessageLog.logLevelFor(clientMsg)).log("송신 {}", encodedOutputMessage);
         }
     }
 }

@@ -1,7 +1,7 @@
 package networkgame.client.minigame.train.view;
 
 import javax.swing.*;
-import networkgame.client.minigame.train.view.assets.ButtonImages;
+import networkgame.client.assets.ButtonImages;
 
 /** 기본·마우스 올림·누름 그림 세 장으로 그리는 버튼. */
 final class ImageButtons {

@@ -77,11 +77,19 @@ class StartedConnectionTest {
                 send(socket, new ClientMsg.Pong(ping.t()));
             } else if (expected.isInstance(message)) {
                 return expected.cast(message);
-            } else {
+            } else if (!(message instanceof ServerMsg.ReadyState)) {
                 throw new IOException("예상하지 않은 응답: " + message);
             }
         }
         throw new IOException("응답 시간 초과: " + expected.getSimpleName());
+    }
+
+    /** 준비 목록이 {@code count}명이 될 때까지 READY_STATE를 읽는다. 앞서 온 입장 때의 READY_STATE는 건너뛴다. */
+    private static void awaitReadyCount(Socket socket, Utf8LineReader input, int count) throws IOException {
+        ServerMsg.ReadyState state;
+        do {
+            state = receive(socket, input, ServerMsg.ReadyState.class);
+        } while (state.readyIds().size() < count);
     }
 
     private static final class StartedServer implements AutoCloseable {
@@ -112,6 +120,8 @@ class StartedConnectionTest {
                 send(second, new ClientMsg.Join("구름", 1));
                 receive(second, secondInput, ServerMsg.Welcome.class);
                 receive(first, firstInput, ServerMsg.Joined.class);
+                send(second, new ClientMsg.Ready(true));
+                awaitReadyCount(first, firstInput, 2);
                 send(first, new ClientMsg.StartRequest());
                 long loadingId =
                         receive(first, firstInput, ServerMsg.LoadGame.class).loadingId();

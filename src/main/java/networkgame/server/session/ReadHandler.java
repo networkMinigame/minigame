@@ -41,7 +41,7 @@ public class ReadHandler extends SessionHandler {
                 }
                 try {
                     ClientMsg message = MessageCodec.decodeClient(line);
-                    log.atLevel(MessageLog.level(message)).log("수신 {}", line);
+                    log.atLevel(MessageLog.logLevelFor(message)).log("수신 {}", line);
                     session.receive(message);
                 } catch (JacksonException e) {
                     log.warn(
