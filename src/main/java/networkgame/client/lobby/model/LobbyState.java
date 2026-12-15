@@ -18,6 +18,12 @@ public final class LobbyState {
     // WELCOME을 받기 전에는 null입니다.
     private Integer localPlayerId;
 
+    // READY_STATE를 받기 전에는 null이다.
+    private Integer hostId;
+
+    // 서버의 시작 조건과 같은 값이다. 버튼 활성에만 쓰고, 시작 판정은 서버가 한다.
+    private static final int MIN_PLAYERS_TO_START = 2;
+
     // 다른 플레이어의 MOVED가 이만큼 끊기면 멈춘 것으로 본다. 서버 tick(33ms) 세 번 정도이다.
     static final long REMOTE_IDLE_MILLS = 100;
 
@@ -53,6 +59,26 @@ public final class LobbyState {
      */
     public void save(Player player) {
         players.put(player.playerId(), player);
+    }
+
+    /** READY_STATE의 목록에 있는 플레이어만 준비로 표시하고, 목록에 없는 플레이어는 준비를 푼다. */
+    public void updateReady(List<Integer> readyIds) {
+        players.replaceAll((playerId, player) -> player.withReady(readyIds.contains(playerId)));
+    }
+
+    public void changeHost(int hostId) {
+        this.hostId = hostId;
+    }
+
+    /** 내가 방장이면 {@code true}. WELCOME이나 READY_STATE를 받기 전이면 {@code false} */
+    public boolean isLocalHost() {
+        return localPlayerId != null && localPlayerId.equals(hostId);
+    }
+
+    /** 2명 이상이 모두 준비했으면 {@code true}. 방장은 서버가 늘 준비 목록에 넣어 보낸다. */
+    public boolean canStart() {
+        return players.size() >= MIN_PLAYERS_TO_START
+                && players.values().stream().allMatch(Player::ready);
     }
 
     /** 플레이어 한 명을 목록에서 뺀다. 목록에 없는 {@code playerId}면 아무것도 하지 않는다. */

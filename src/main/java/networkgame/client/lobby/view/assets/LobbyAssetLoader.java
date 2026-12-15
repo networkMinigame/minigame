@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import networkgame.client.assets.ButtonImages;
 import networkgame.client.assets.ResourceImages;
 import networkgame.protocol.Direction;
 
@@ -21,7 +22,9 @@ public final class LobbyAssetLoader {
     private LobbyAssetLoader() {}
 
     /**
-     * 지도와 고양이 4마리의 그림을 읽는다. 그림이 수백 장이라 EDT가 아닌 스레드에서 부른다.
+     * 지도, 고양이 4마리, 아래 버튼 그림을 읽는다. 그림이 수백 장이라 EDT가 아닌 스레드에서 부른다.
+     * 준비·게임 시작 버튼({@code lobby/*-wood-*}, 172×68)은
+     * <a href="https://www.figma.com/design/LAU5Tj6zViumSCpRjGhBik/?node-id=239-2">피그마 로비 버튼 시안</a>에서 1배로 내보냈다.
      *
      * @throws IOException 그림 파일이 없거나 이미지로 읽을 수 없는 경우
      */
@@ -31,7 +34,12 @@ public final class LobbyAssetLoader {
         for (int character = 0; character < CAT_COUNT; character++) {
             catSprites.add(loadCat(character));
         }
-        LobbyAssets assets = new LobbyAssets(ResourceImages.read(MAP), catSprites);
+        LobbyAssets assets = new LobbyAssets(
+                ResourceImages.read(MAP),
+                catSprites,
+                ButtonImages.load("lobby/ready-wood"),
+                ButtonImages.load("lobby/start-wood"),
+                ResourceImages.read("lobby/start-wood-disabled.png"));
         assets.setArena(ResourceImages.read("map/shoulder-bash-arena-grass-v4.png"));
         return assets;
     }
