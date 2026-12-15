@@ -80,7 +80,7 @@ sequenceDiagram
 | JOIN | WELCOME (본인), JOINED (다른 입장자), READY_STATE (전원) | 정원 초과·이름 중복·로비가 아니면 REJECT (본인). Writer가 REJECT를 쓴 뒤 연결을 닫는다 |
 | MOVE | MOVED (다른 입장자) | tick마다 마지막 위치만 보낸다. 지도 밖 좌표와 경기 중 MOVE는 무시한다 |
 | READY | READY_STATE (전원) | 방장의 요청이거나 상태가 그대로면 보내지 않는다 |
-| START_REQUEST | MOVED (직전에 승인한 이동) 다음 LOAD_GAME (전원) | 방장이 아니거나, 2명 미만이거나, 준비하지 않은 참가자가 있으면 무시하고 사유(`NOT_HOST` 등)를 INFO 로그로 남긴다. 이후는 [로딩](#로딩) |
+| START_REQUEST | MOVED (직전에 승인한 이동) 다음 LOAD_GAME (전원) | 방장이 아니거나, 현재 인원으로 시작할 수 있는 미니게임이 없거나, 준비하지 않은 참가자가 있으면 무시하고 사유(`NOT_HOST` 등)를 INFO 로그로 남긴다. 이후는 [로딩](#로딩) |
 | LOAD_COMPLETE | 없음 | 그 회차의 준비만 표시한다. START는 ④가 보낸다 |
 | GAME_MOVE_INPUT | 없음 | 현재 경기에 세션의 playerId로 방향을 넘긴다 |
 | PONG | 없음 | 마지막 응답 시각을 서버의 현재 시각으로 기록한다. PONG의 `t`는 쓰지 않는다 |
@@ -97,8 +97,8 @@ sequenceDiagram
     participant D as DispatcherLoop
     participant B as Client B
     Note over D: START_REQUEST 승인, LOADING (0초)
-    D->>A: LOAD_GAME loadingId
-    D->>B: LOAD_GAME loadingId
+    D->>A: LOAD_GAME loadingId, gameType
+    D->>B: LOAD_GAME loadingId, gameType
     A->>D: LOAD_COMPLETE loadingId
     B->>D: LOAD_COMPLETE loadingId
     alt 전원 완료이고 2초가 지난 tick
@@ -115,6 +115,7 @@ sequenceDiagram
     end
 ```
 
+- **종류**: 승인할 때 현재 인원으로 시작할 수 있는 미니게임 중 하나를 `GameManager`가 무작위로 골라 `gameType`에 싣는다. 무작위 생성기는 주입받아 테스트에서 고정한다.
 - **시간**: LOADING으로 바꾼 tick부터 센다. 클라이언트가 LOAD_GAME을 받았는지 서버는 알 수 없어서 보낸 시점이 기준이다. 시계는 응답 시간 초과와 같은 단조 증가 밀리초다.
 - **최소 2초**: `LoadingTiming.MIN_LOADING_MILLIS`. 로딩 화면이 깜빡이고 지나가지 않게 하려는 값이고, 클라이언트 진행 바도 받은 시점부터 같은 상수로 잰다.
 - **START 직전 확인**: 참가자가 모두 입장 중인지 다시 보고, 빠졌으면 START 없이 취소한다.

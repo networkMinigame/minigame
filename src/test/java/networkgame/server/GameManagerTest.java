@@ -3,15 +3,21 @@ package networkgame.server;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
+import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class GameManagerTest {
     private final GameManager manager = new GameManager();
@@ -30,8 +36,62 @@ class GameManagerTest {
         Optional<ServerMsg.LoadGame> result = manager.tryStartGame(100, players, sessionIds, nowMillis);
 
         // then
-        assertThat(result).contains(new ServerMsg.LoadGame(1));
+        assertThat(result).contains(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
         assertThat(manager.phase()).isEqualTo(GamePhase.LOADING);
+    }
+
+    @Test
+    @DisplayName("시작 가능한 종류 수 안에서 주입한 무작위 값으로 고른 종류의 경기를 보관한다")
+    void picksGameTypeWithInjectedRandom() {
+        // given
+        FixedIndexRandom random = new FixedIndexRandom(0);
+        GameManager fixedManager = new GameManager(random);
+
+        // when
+        Optional<ServerMsg.LoadGame> result = fixedManager.tryStartGame(100, players, sessionIds, 0);
+
+        // then
+        assertThat(random.requestedBounds).containsExactly(1);
+        assertThat(result).map(ServerMsg.LoadGame::gameType).contains(MiniGameType.DODGE);
+        assertThat(fixedManager.currentGame()).isInstanceOf(DodgeMatch.class);
+    }
+
+    @ParameterizedTest(name = "{0}명")
+    @ValueSource(ints = {2, 3, 4})
+    @DisplayName("돌진 피하기는 2~4명일 때 후보가 된다")
+    void includesDodgeForSupportedPlayerCount(int playerCount) {
+        // when
+        List<MiniGameType> candidates = GameManager.startableTypes(playerCount);
+
+        // then
+        assertThat(candidates).containsExactly(MiniGameType.DODGE);
+    }
+
+    @ParameterizedTest(name = "{0}명")
+    @ValueSource(ints = {0, 1, 5})
+    @DisplayName("시작할 수 있는 종류가 없는 인원이면 후보가 비어 있다")
+    void excludesAllTypesForUnsupportedPlayerCount(int playerCount) {
+        // when
+        List<MiniGameType> candidates = GameManager.startableTypes(playerCount);
+
+        // then
+        assertThat(candidates).isEmpty();
+    }
+
+    @Test
+    @DisplayName("후보가 없으면 무작위 값을 뽑지 않고 시작을 거절한다")
+    void doesNotDrawRandomWithoutCandidates() {
+        // given
+        FixedIndexRandom random = new FixedIndexRandom(0);
+        GameManager fixedManager = new GameManager(random);
+
+        // when
+        Optional<ServerMsg.LoadGame> result =
+                fixedManager.tryStartGame(100, List.of(players.getFirst()), List.of(100L), 0);
+
+        // then
+        assertThat(result).isEmpty();
+        assertThat(random.requestedBounds).isEmpty();
     }
 
     @Test
@@ -149,5 +209,26 @@ class GameManagerTest {
         assertThat(result).isEmpty();
         assertThat(manager.currentGame()).isSameAs(original);
         assertThat(manager.phase()).isEqualTo(GamePhase.PLAYING);
+    }
+
+    /** 요청받은 범위를 기록하고 늘 같은 순번을 돌려준다. */
+    private static final class FixedIndexRandom implements RandomGenerator {
+        private final int index;
+        private final List<Integer> requestedBounds = new ArrayList<>();
+
+        private FixedIndexRandom(int index) {
+            this.index = index;
+        }
+
+        @Override
+        public int nextInt(int bound) {
+            requestedBounds.add(bound);
+            return index;
+        }
+
+        @Override
+        public long nextLong() {
+            throw new UnsupportedOperationException("순번 선택만 사용한다.");
+        }
     }
 }

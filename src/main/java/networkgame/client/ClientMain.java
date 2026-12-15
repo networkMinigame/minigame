@@ -3,6 +3,7 @@ package networkgame.client;
 import com.formdev.flatlaf.FlatLightLaf;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -27,6 +28,7 @@ import networkgame.client.network.Client;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
+import networkgame.protocol.MiniGameType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -95,12 +97,13 @@ public class ClientMain {
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
         Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
                 ScreenType.LOBBY, () -> new LobbyController(assets.lobby(), walkArea, client::send),
-                ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground()),
-                ScreenType.DODGE,
-                        () -> new DodgeController(
-                                assets.dodge(),
-                                character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
-        ScreenRouter screenRouter = new ScreenRouter(screenFactories, ScreenType.DODGE, client::send);
+                ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground()));
+        EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories = new EnumMap<>(MiniGameType.class);
+        gameScreenFactories.put(
+                MiniGameType.DODGE,
+                () -> new DodgeController(
+                        assets.dodge(), character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
+        ScreenRouter screenRouter = new ScreenRouter(screenFactories, gameScreenFactories, client::send);
         new ClientFrontController(
                         window,
                         client,
