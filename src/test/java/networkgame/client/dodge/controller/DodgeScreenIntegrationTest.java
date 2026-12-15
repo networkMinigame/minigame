@@ -19,12 +19,15 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.ClientAssets;
 import networkgame.client.assets.QuitDialogAssets;
+import networkgame.client.assets.ResourceImages;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.controller.ScreenRouter;
 import networkgame.client.controller.ScreenType;
 import networkgame.client.dodge.view.DodgeView;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
+import networkgame.client.loading.controller.LoadingController;
+import networkgame.client.loading.view.LoadingView;
 import networkgame.client.lobby.controller.LobbyController;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
@@ -55,7 +58,11 @@ class DodgeScreenIntegrationTest {
     static void loadAssets() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless(), "실제 TCP 연결과 Swing 창을 사용하는 테스트입니다.");
         LobbyAssets lobby = LobbyAssetLoader.load();
-        assets = new ClientAssets(lobby, DodgeAssetLoader.load(lobby.arena()), QuitDialogAssets.load());
+        assets = new ClientAssets(
+                lobby,
+                DodgeAssetLoader.load(lobby.arena()),
+                QuitDialogAssets.load(),
+                ResourceImages.read("map/loading-noticeboard.png"));
     }
 
     @BeforeEach
@@ -71,6 +78,7 @@ class DodgeScreenIntegrationTest {
                 Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
                         ScreenType.LOBBY,
                                 () -> new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
+                        ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground()),
                         ScreenType.DODGE,
                                 () -> new DodgeController(
                                         assets.dodge(),
@@ -110,6 +118,10 @@ class DodgeScreenIntegrationTest {
         for (Peer peer : peers) deliver(peer, START);
 
         // then
+        for (Peer peer : peers) {
+            SwingUtilities.invokeAndWait(
+                    () -> assertThat(peer.window().getContentPane()).isInstanceOf(DodgeView.class));
+        }
         assertThat(render(peers.get(0), width, height)).isEqualTo(render(peers.get(1), width, height));
     }
 
@@ -154,7 +166,7 @@ class DodgeScreenIntegrationTest {
         for (Peer peer : peers) {
             assertThat(deliver(peer, new ServerMsg.LoadGame(1))).containsExactly(new ClientMsg.LoadComplete(1));
             SwingUtilities.invokeAndWait(
-                    () -> assertThat(peer.window().getContentPane()).isInstanceOf(DodgeView.class));
+                    () -> assertThat(peer.window().getContentPane()).isInstanceOf(LoadingView.class));
         }
     }
 

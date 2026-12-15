@@ -1,6 +1,6 @@
 # 스레드 구조도 v2
 
-> 이 문서는 M1 GUI 클라이언트(#34)를 다룬다. 클라이언트 시간 순서는 [sequence.md](sequence.md) (입장, 창 닫기), 서버 스레드·공유 상태·연결 종료는 [server.md](server.md)에 있다.
+> 이 문서는 M1 GUI 클라이언트(#34)를 다룬다. 클라이언트 시간 순서는 [sequence.md](sequence.md) (입장, 경기 로딩, 창 닫기), 서버 스레드·공유 상태·연결 종료는 [server.md](server.md)에 있다.
 
 ## 이름
 
