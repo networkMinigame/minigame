@@ -92,6 +92,13 @@ final class GameManager {
         return new ServerMsg.Start(startingPlayers);
     }
 
+    MiniGame playingGame() {
+        if (progress.phase() != GamePhase.PLAYING) {
+            return null;
+        }
+        return currentMatch;
+    }
+
     MiniGame currentGame() {
         return currentMatch;
     }
