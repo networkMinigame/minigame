@@ -23,7 +23,7 @@ public final class TrainCarriage {
 
     public static final double PASSENGER_MIN_GAP = 80;
 
-    public static final int PASSENGER_APPEARANCE_COUNT = 5;
+    public static final int PASSENGER_APPEARANCE_COUNT = 4;
 
     public record FootPosition(double x, double y) {}
 
