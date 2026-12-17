@@ -109,7 +109,8 @@ public final class TrainMatch implements MiniGame {
     }
 
     private static Participant movedTo(Participant participant, double nextX, Direction facingDirection) {
-        TrainCarriage.FootPosition nextFoot = new TrainCarriage.FootPosition(nextX, participant.foot().y());
+        TrainCarriage.FootPosition nextFoot =
+                new TrainCarriage.FootPosition(nextX, participant.foot().y());
         return new Participant(
                 participant.playerId(), participant.name(), participant.character(), nextFoot, facingDirection);
     }
