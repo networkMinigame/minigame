@@ -20,21 +20,23 @@ class PassengerGeneratorTest {
         long seed = 42;
 
         // when
-        List<Passenger> first = PassengerGenerator.generate(new SplittableRandom(seed));
-        List<Passenger> second = PassengerGenerator.generate(new SplittableRandom(seed));
+        List<Passenger> first = PassengerGenerator.generate(new SplittableRandom(seed), TrainCarriage.MAX_PASSENGERS);
+        List<Passenger> second = PassengerGenerator.generate(new SplittableRandom(seed), TrainCarriage.MAX_PASSENGERS);
 
         // then
         assertThat(first).isEqualTo(second);
     }
 
     @Test
-    @DisplayName("승객 수는 정한 범위 안에 있다")
-    void passengerCountWithinRange() {
+    @DisplayName("무작위 승객 수는 정한 범위 안에 있다")
+    void randomCountWithinRange() {
         // given
-        List<List<Passenger>> generated = generatedForManySeeds();
+        List<SplittableRandom> randoms =
+                IntStream.range(0, SEED_COUNT).mapToObj(SplittableRandom::new).toList();
 
         // when
-        List<Integer> counts = generated.stream().map(List::size).toList();
+        List<Integer> counts =
+                randoms.stream().map(PassengerGenerator::randomCount).toList();
 
         // then
         assertThat(counts)
@@ -43,14 +45,29 @@ class PassengerGeneratorTest {
     }
 
     @Test
-    @DisplayName("여러 시드로 만들면 범위 안의 모든 승객 수가 나온다")
+    @DisplayName("요청한 수만큼 승객을 만든다")
+    void generatesRequestedCount() {
+        // given
+        int passengerCount = 17;
+
+        // when
+        List<Passenger> passengers = PassengerGenerator.generate(new SplittableRandom(3), passengerCount);
+
+        // then
+        assertThat(passengers).hasSize(passengerCount);
+    }
+
+    @Test
+    @DisplayName("여러 시드로 뽑으면 범위 안의 모든 승객 수가 나온다")
     void producesEveryPassengerCountAcrossSeeds() {
         // given
-        List<List<Passenger>> generated = generatedForManySeeds();
+        List<SplittableRandom> randomGenerators =
+                IntStream.range(0, SEED_COUNT).mapToObj(SplittableRandom::new).toList();
         Set<Integer> allowedCounts = integersBetween(TrainCarriage.MIN_PASSENGERS, TrainCarriage.MAX_PASSENGERS);
 
         // when
-        Set<Integer> distinctCounts = generated.stream().map(List::size).collect(Collectors.toSet());
+        Set<Integer> distinctCounts =
+                randomGenerators.stream().map(PassengerGenerator::randomCount).collect(Collectors.toSet());
 
         // then
         assertThat(distinctCounts).isEqualTo(allowedCounts);
@@ -127,7 +144,7 @@ class PassengerGeneratorTest {
         SplittableRandom random = new SplittableRandom(7);
 
         // when
-        List<Passenger> passengers = PassengerGenerator.generate(random);
+        List<Passenger> passengers = PassengerGenerator.generate(random, TrainCarriage.MIN_PASSENGERS);
 
         // then
         assertThat(passengers)
@@ -156,7 +173,7 @@ class PassengerGeneratorTest {
 
     private static List<List<Passenger>> generatedForManySeeds() {
         return IntStream.range(0, SEED_COUNT)
-                .mapToObj(seed -> PassengerGenerator.generate(new SplittableRandom(seed)))
+                .mapToObj(seed -> PassengerGenerator.generate(new SplittableRandom(seed), TrainCarriage.MAX_PASSENGERS))
                 .toList();
     }
 

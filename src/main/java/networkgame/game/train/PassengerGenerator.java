@@ -11,8 +11,11 @@ final class PassengerGenerator {
 
     private PassengerGenerator() {}
 
-    static List<Passenger> generate(RandomGenerator random) {
-        int passengerCount = random.nextInt(TrainCarriage.MIN_PASSENGERS, TrainCarriage.MAX_PASSENGERS + 1);
+    static int randomCount(RandomGenerator random) {
+        return random.nextInt(TrainCarriage.MIN_PASSENGERS, TrainCarriage.MAX_PASSENGERS + 1);
+    }
+
+    static List<Passenger> generate(RandomGenerator random, int passengerCount) {
         List<Passenger> passengers = new ArrayList<>(passengerCount);
         for (int id = 0; id < passengerCount; id++) {
             TrainCarriage.FootPosition foot = findFreeFootPosition(random, passengers);
