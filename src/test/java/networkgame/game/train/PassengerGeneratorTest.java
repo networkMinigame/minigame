@@ -90,10 +90,10 @@ class PassengerGeneratorTest {
     @DisplayName("승객 번호는 0부터 겹치지 않게 붙는다")
     void assignsSequentialIds() {
         // given
-        SplittableRandom random = new SplittableRandom(7);
+        SplittableRandom randomGenerator = new SplittableRandom(7);
 
         // when
-        List<Passenger> passengers = PassengerGenerator.generate(random, TrainCarriage.MIN_PASSENGERS);
+        List<Passenger> passengers = PassengerGenerator.generate(randomGenerator, TrainCarriage.MIN_PASSENGERS);
 
         // then
         assertThat(passengers)
