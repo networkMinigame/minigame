@@ -29,7 +29,7 @@ public final class TrainMatch implements MiniGame {
         List<PlayerInfo> playersAtStart = List.copyOf(lobbyPlayers);
         requireStartablePlayerCount(playersAtStart);
         requireUniquePlayerIds(playersAtStart);
-        participants = placeAtEntry(playersAtStart);
+        participants = placeAtStart(playersAtStart);
         passengerCount = PassengerGenerator.randomCount(randomGenerator);
         passengersByPlayerId = generatePassengersForEach(participants, randomGenerator, passengerCount);
         log.info("열차 경기 배치 participants={} passengerCount={}", participants.size(), passengerCount);
@@ -49,11 +49,11 @@ public final class TrainMatch implements MiniGame {
         }
     }
 
-    private static List<Participant> placeAtEntry(List<PlayerInfo> players) {
+    private static List<Participant> placeAtStart(List<PlayerInfo> players) {
         List<Participant> placed = new ArrayList<>();
         for (PlayerInfo player : players) {
             placed.add(new Participant(
-                    player.id(), player.name(), player.character(), TrainCarriage.ENTRY, Direction.RIGHT));
+                    player.id(), player.name(), player.character(), TrainCarriage.START, Direction.RIGHT));
         }
         return List.copyOf(placed);
     }

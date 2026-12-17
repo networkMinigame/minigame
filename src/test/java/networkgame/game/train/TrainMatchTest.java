@@ -20,8 +20,8 @@ class TrainMatchTest {
     private static final PlayerInfo PEACH = new PlayerInfo(12, "복숭아", 4, 600, 470, Direction.RIGHT);
 
     @Test
-    @DisplayName("참가자는 입력 순서대로 객차 입구에서 오른쪽을 보고 시작한다")
-    void placesParticipantsAtEntry() {
+    @DisplayName("참가자는 입력 순서대로 첫 화면 가운데에서 오른쪽을 보고 시작한다")
+    void placesParticipantsAtStart() {
         // given
         List<PlayerInfo> players = List.of(MOCHA, CLOUD);
 
@@ -31,13 +31,13 @@ class TrainMatchTest {
         // then
         assertThat(match.participants())
                 .containsExactly(
-                        new TrainMatch.Participant(3, "모카", 0, TrainCarriage.ENTRY, Direction.RIGHT),
-                        new TrainMatch.Participant(8, "구름", 2, TrainCarriage.ENTRY, Direction.RIGHT));
+                        new TrainMatch.Participant(3, "모카", 0, TrainCarriage.START, Direction.RIGHT),
+                        new TrainMatch.Participant(8, "구름", 2, TrainCarriage.START, Direction.RIGHT));
     }
 
     @Test
-    @DisplayName("이동 상태 조회는 참가자의 입구 위치와 방향을 돌려준다")
-    void reportsEntryAsMoveState() {
+    @DisplayName("이동 상태 조회는 참가자의 시작 위치와 방향을 돌려준다")
+    void reportsStartAsMoveState() {
         // given
         TrainMatch match = new TrainMatch(List.of(MOCHA, CLOUD), new SplittableRandom(1));
 
@@ -45,11 +45,11 @@ class TrainMatchTest {
         List<GamePlayerState> states = match.playerMoveStates();
 
         // then
-        TrainCarriage.FootPosition entry = TrainCarriage.ENTRY;
+        TrainCarriage.FootPosition start = TrainCarriage.START;
         assertThat(states)
                 .containsExactly(
-                        new GamePlayerState(3, entry.x(), entry.y(), Direction.RIGHT),
-                        new GamePlayerState(8, entry.x(), entry.y(), Direction.RIGHT));
+                        new GamePlayerState(3, start.x(), start.y(), Direction.RIGHT),
+                        new GamePlayerState(8, start.x(), start.y(), Direction.RIGHT));
     }
 
     @Test

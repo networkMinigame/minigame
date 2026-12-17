@@ -6,6 +6,8 @@ public final class TrainCarriage {
     public static final int MAX_PLAYERS = 4;
 
     public static final FootPosition ENTRY = new FootPosition(91, 676);
+    // 첫 화면(카메라 폭 1280)의 가운데다.
+    public static final FootPosition START = new FootPosition(640, ENTRY.y());
     public static final double PLAYER_MIN_X = ENTRY.x();
     public static final double PLAYER_MAX_X = 1800;
     // 실제로 움직여 보며 정할 임시값이다.
