@@ -59,10 +59,11 @@ class PassengerGeneratorTest {
     @DisplayName("모든 승객의 발 위치는 객차 바닥 영역 안에 있다")
     void allFeetOnFloor() {
         // given
-        List<List<Passenger>> generated = generatedForManySeeds();
+        List<List<Passenger>> generatedPassengers = generatedForManySeeds();
 
         // when
-        List<Passenger> allPassengers = generated.stream().flatMap(List::stream).toList();
+        List<Passenger> allPassengers =
+                generatedPassengers.stream().flatMap(List::stream).toList();
 
         // then
         assertThat(allPassengers)
@@ -74,10 +75,10 @@ class PassengerGeneratorTest {
     @DisplayName("승객끼리 최소 간격을 지킨다")
     void keepsMinGapBetweenPassengers() {
         // given
-        List<List<Passenger>> generated = generatedForManySeeds();
+        List<List<Passenger>> generatedPassengers = generatedForManySeeds();
 
         // when
-        double closestGap = generated.stream()
+        double closestGap = generatedPassengers.stream()
                 .mapToDouble(PassengerGeneratorTest::closestGap)
                 .min()
                 .orElseThrow();
@@ -106,10 +107,10 @@ class PassengerGeneratorTest {
     @DisplayName("승객 모습 번호는 있는 고양이 그림 범위 안에 있다")
     void appearanceWithinCatSprites() {
         // given
-        List<List<Passenger>> generated = generatedForManySeeds();
+        List<List<Passenger>> generatedPassengers = generatedForManySeeds();
 
         // when
-        List<Integer> appearances = generated.stream()
+        List<Integer> appearances = generatedPassengers.stream()
                 .flatMap(List::stream)
                 .map(Passenger::appearance)
                 .toList();

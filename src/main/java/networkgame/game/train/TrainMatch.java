@@ -59,11 +59,12 @@ public final class TrainMatch implements MiniGame {
 
     private static Map<Integer, List<Passenger>> generatePassengersForEach(
             List<Participant> participants, RandomGenerator randomGenerator, int passengerCount) {
-        Map<Integer, List<Passenger>> generated = new HashMap<>();
+        Map<Integer, List<Passenger>> generatedPassengers = new HashMap<>();
         for (Participant participant : participants) {
-            generated.put(participant.playerId(), PassengerGenerator.generate(randomGenerator, passengerCount));
+            generatedPassengers.put(
+                    participant.playerId(), PassengerGenerator.generate(randomGenerator, passengerCount));
         }
-        return Map.copyOf(generated);
+        return Map.copyOf(generatedPassengers);
     }
 
     // 이동은 후속 이슈에서 구현한다.
