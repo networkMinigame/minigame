@@ -78,7 +78,7 @@ class DodgeScreenIntegrationTest {
                 Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
                         ScreenType.LOBBY,
                                 () -> new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
-                        ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground()),
+                        ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()),
                         ScreenType.DODGE,
                                 () -> new DodgeController(
                                         assets.dodge(),
