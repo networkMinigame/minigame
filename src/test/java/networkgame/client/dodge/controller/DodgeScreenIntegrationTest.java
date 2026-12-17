@@ -3,6 +3,7 @@ package networkgame.client.dodge.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
+import java.awt.Component;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.KeyboardFocusManager;
@@ -31,6 +32,7 @@ import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.controller.ScreenRouter;
 import networkgame.client.controller.ScreenType;
+import networkgame.client.dodge.model.DodgePlayer;
 import networkgame.client.dodge.view.DodgeView;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.loading.controller.LoadingController;
@@ -217,8 +219,8 @@ class DodgeScreenIntegrationTest {
         }
         DodgeMatch match = new DodgeMatch(players);
         prepareScreens();
-        for (Peer peer : peers) deliver(peer, new ServerMsg.Start(match.startingPlayers()));
-        int[] before = render(peers.getFirst(), 1000, 650);
+        List<GamePlayerInfo> startPositions = match.startingPlayers();
+        for (Peer peer : peers) deliver(peer, new ServerMsg.Start(startPositions));
 
         // when
         Peer active = pressUpInFocusedWindow();
@@ -230,9 +232,35 @@ class DodgeScreenIntegrationTest {
         for (Peer peer : peers) deliver(peer, movement);
 
         // then
-        int[] after = render(active, 1000, 650);
-        assertThat(after).isNotEqualTo(before);
-        for (Peer peer : peers) assertThat(render(peer, 1000, 650)).isEqualTo(after);
+        int playerId = peers.indexOf(active);
+        assertThat(movement.players().get(playerId).y())
+                .isLessThan(startPositions.get(playerId).y());
+        int[] expected = renderServerPositions(match);
+        for (Peer peer : peers) {
+            assertThat(Arrays.equals(render(peer, 1000, 650), expected))
+                    .as("참가자 %d의 화면이 서버 위치와 방향을 반영하는지", peers.indexOf(peer))
+                    .isTrue();
+        }
+    }
+
+    private static int[] renderServerPositions(DodgeMatch match) throws Exception {
+        // 클라이언트의 메시지 처리 경로를 거치지 않고 서버 모델에서 기대 화면을 만든다.
+        List<DodgePlayer> players = match.participants().stream()
+                .map(p -> new DodgePlayer(
+                        p.playerId(),
+                        p.name(),
+                        p.character(),
+                        p.position().x(),
+                        p.position().y(),
+                        p.facingDirection()))
+                .toList();
+        return render(
+                () -> new DodgeView(
+                        () -> players,
+                        assets.dodge(),
+                        (character, direction) -> assets.lobby().sprite(character, direction, false, 0)),
+                1000,
+                650);
     }
 
     private Peer pressUpInFocusedWindow() throws Exception {
@@ -284,12 +312,17 @@ class DodgeScreenIntegrationTest {
     }
 
     private static int[] render(Peer peer, int width, int height) throws Exception {
+        return render(peer.window()::getContentPane, width, height);
+    }
+
+    private static int[] render(Supplier<Component> screen, int width, int height) throws Exception {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         SwingUtilities.invokeAndWait(() -> {
-            peer.window().getContentPane().setSize(width, height);
+            Component view = screen.get();
+            view.setSize(width, height);
             Graphics2D graphics = image.createGraphics();
             try {
-                peer.window().getContentPane().paint(graphics);
+                view.paint(graphics);
             } finally {
                 graphics.dispose();
             }
