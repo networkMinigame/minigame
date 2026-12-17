@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.LongFunction;
 import java.util.function.Supplier;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -166,40 +165,28 @@ class ScreenRouterTest {
     void rejectsUnregisteredGameScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            Map<ScreenType, Supplier<ScreenController>> factories = Map.of(ScreenType.LOBBY, TestScreen::new);
-            LongFunction<ScreenController> loadingFactory = loadingStartedNanos -> new TestScreen();
+            Map<ScreenType, Supplier<ScreenController>> factories =
+                    Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, TestScreen::new);
             EnumMap<MiniGameType, Supplier<ScreenController>> noGameScreens = new EnumMap<>(MiniGameType.class);
 
             // when / then
-            assertThatThrownBy(() -> new ScreenRouter(factories, loadingFactory, noGameScreens, message -> {}))
+            assertThatThrownBy(() -> new ScreenRouter(factories, noGameScreens, message -> {}))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("DODGE");
         });
     }
 
     @Test
-    @DisplayName("로딩 화면은 LOAD_GAME을 받은 시각을 받아 만든다")
-    void createsLoadingScreenWithLoadGameReceivedTime() throws Exception {
+    @DisplayName("등록하지 않은 로딩 화면은 라우터 구성 시 거부한다")
+    void rejectsUnregisteredLoadingScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            List<Long> loadingStartedTimes = new ArrayList<>();
-            ScreenRouter router = new ScreenRouter(
-                    Map.of(ScreenType.LOBBY, TestScreen::new),
-                    loadingStartedNanos -> {
-                        loadingStartedTimes.add(loadingStartedNanos);
-                        return new TestScreen();
-                    },
-                    gameScreens(TestScreen::new),
-                    message -> {});
-            long beforeLoadGame = System.nanoTime();
+            Map<ScreenType, Supplier<ScreenController>> factories = Map.of(ScreenType.LOBBY, TestScreen::new);
 
-            // when
-            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
-
-            // then
-            long afterLoadGame = System.nanoTime();
-            assertThat(loadingStartedTimes).hasSize(1);
-            assertThat(loadingStartedTimes.getFirst()).isBetween(beforeLoadGame, afterLoadGame);
+            // when / then
+            assertThatThrownBy(() -> new ScreenRouter(factories, gameScreens(TestScreen::new), message -> {}))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("LOADING");
         });
     }
 
@@ -234,7 +221,9 @@ class ScreenRouterTest {
             Supplier<ScreenController> gameFactory,
             Consumer<ClientMsg> send) {
         return new ScreenRouter(
-                Map.of(ScreenType.LOBBY, () -> lobby), loadingStartedNanos -> loading, gameScreens(gameFactory), send);
+                Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading),
+                gameScreens(gameFactory),
+                send);
     }
 
     private static EnumMap<MiniGameType, Supplier<ScreenController>> gameScreens(

@@ -8,7 +8,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import java.util.function.LongFunction;
 import java.util.function.Supplier;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
@@ -22,7 +21,6 @@ public final class ScreenRouter {
     private static final Logger log = LoggerFactory.getLogger(ScreenRouter.class);
     private final ScreenController lobbyScreen;
     private final Map<ScreenType, Supplier<ScreenController>> screenFactories;
-    private final LongFunction<ScreenController> loadingScreenFactory;
     private final EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories;
     private final Consumer<ClientMsg> send;
     private Consumer<ScreenController> screenChangeListener = screen -> {};
@@ -36,13 +34,12 @@ public final class ScreenRouter {
 
     public ScreenRouter(
             Map<ScreenType, Supplier<ScreenController>> screenFactories,
-            LongFunction<ScreenController> loadingScreenFactory,
             EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories,
             Consumer<ClientMsg> send) {
         this.screenFactories = Map.copyOf(screenFactories);
-        this.loadingScreenFactory = Objects.requireNonNull(loadingScreenFactory);
         this.gameScreenFactories = new EnumMap<>(gameScreenFactories);
         this.send = send;
+        requireRegisteredScreen(ScreenType.LOADING);
         requireAllGameScreens();
         this.lobbyScreen = createScreen(ScreenType.LOBBY);
         this.currentScreen = lobbyScreen;
@@ -125,8 +122,7 @@ public final class ScreenRouter {
     }
 
     private void showLoadingScreen() {
-        ScreenController loadingScreen = loadingScreenFactory.apply(loadingStartedNanos);
-        replaceCurrentScreen(Objects.requireNonNull(loadingScreen, "로딩 화면 생성 결과가 없습니다."));
+        replaceCurrentScreen(createScreen(ScreenType.LOADING));
     }
 
     private void prepareGameScreen(MiniGameType gameType) {
@@ -201,6 +197,12 @@ public final class ScreenRouter {
         currentScreen = screen;
         log.info("화면 전환 phase={} controller={}", routePhase, screen.getClass().getSimpleName());
         screenChangeListener.accept(screen);
+    }
+
+    private void requireRegisteredScreen(ScreenType screenType) {
+        if (!screenFactories.containsKey(screenType)) {
+            throw new IllegalArgumentException("등록되지 않은 화면: " + screenType);
+        }
     }
 
     private void requireAllGameScreens() {

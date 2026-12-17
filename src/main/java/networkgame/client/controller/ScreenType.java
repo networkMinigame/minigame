@@ -1,5 +1,6 @@
 package networkgame.client.controller;
 
 public enum ScreenType {
-    LOBBY
+    LOBBY,
+    LOADING
 }

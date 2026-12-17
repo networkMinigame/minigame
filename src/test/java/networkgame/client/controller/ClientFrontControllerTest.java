@@ -63,7 +63,8 @@ class ClientFrontControllerTest {
             window = new JFrame();
             first = new RecordingScreen("첫 화면");
             loading = new RecordingScreen("로딩 화면");
-            Map<ScreenType, Supplier<ScreenController>> factories = Map.of(ScreenType.LOBBY, () -> first);
+            Map<ScreenType, Supplier<ScreenController>> factories =
+                    Map.of(ScreenType.LOBBY, () -> first, ScreenType.LOADING, () -> loading);
             EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
             gameFactories.put(MiniGameType.DODGE, () -> {
                 if (failPreparation) throw new IllegalStateException("화면 준비 실패");
@@ -71,8 +72,7 @@ class ClientFrontControllerTest {
                 game = new RecordingScreen("경기 화면");
                 return game;
             });
-            ScreenRouter router =
-                    new ScreenRouter(factories, loadingStartedNanos -> loading, gameFactories, client::send);
+            ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
             new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), router, quitDialogAssets, () -> {})
                     .start();
         });
