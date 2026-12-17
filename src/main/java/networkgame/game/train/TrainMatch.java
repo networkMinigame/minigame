@@ -97,8 +97,7 @@ public final class TrainMatch implements MiniGame {
             return participant;
         }
         double distance = TrainCarriage.PLAYER_PIXELS_PER_SECOND * elapsedMillis / 1000.0;
-        double nextX = Math.clamp(
-                participant.foot().x() + horizontal * distance, TrainCarriage.PLAYER_MIN_X, TrainCarriage.PLAYER_MAX_X);
+        double nextX = limitToWalkableRange(participant.foot().x() + horizontal * distance);
         TrainCarriage.FootPosition nextFoot =
                 new TrainCarriage.FootPosition(nextX, participant.foot().y());
         Direction facingDirection = horizontal < 0 ? Direction.LEFT : Direction.RIGHT;
@@ -109,10 +108,14 @@ public final class TrainMatch implements MiniGame {
     private int horizontalInput(int playerId) {
         Set<Direction> pressedDirections = pressedDirectionsByPlayerId.getOrDefault(playerId, Set.of());
         int horizontal = 0;
-        for (Direction direction : pressedDirections) {
-            horizontal += direction.dx();
+        for (Direction pressedDirection : pressedDirections) {
+            horizontal += pressedDirection.dx();
         }
         return horizontal;
+    }
+
+    private static double limitToWalkableRange(double x) {
+        return Math.clamp(x, TrainCarriage.PLAYER_MIN_X, TrainCarriage.PLAYER_MAX_X);
     }
 
     @Override
