@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 class TrainMatchTest {
     private static final PlayerInfo MOCHA = new PlayerInfo(3, "모카", 0, 836, 470, Direction.DOWN);
     private static final PlayerInfo CLOUD = new PlayerInfo(8, "구름", 2, 956, 470, Direction.LEFT);
+    private static final PlayerInfo RIVER = new PlayerInfo(11, "강물", 3, 700, 470, Direction.UP);
+    private static final PlayerInfo PEACH = new PlayerInfo(12, "복숭아", 4, 600, 470, Direction.RIGHT);
 
     @Test
     @DisplayName("참가자는 입력 순서대로 객차 입구에서 오른쪽을 보고 시작한다")
@@ -61,7 +63,51 @@ class TrainMatchTest {
         TrainMatch second = new TrainMatch(players, new SplittableRandom(99));
 
         // then
-        assertThat(first.passengers()).isNotEmpty().isEqualTo(second.passengers());
+        assertThat(first.passengersOf(3)).isNotEmpty().isEqualTo(second.passengersOf(3));
+        assertThat(first.passengersOf(8)).isEqualTo(second.passengersOf(8));
+    }
+
+    @Test
+    @DisplayName("모든 참가자의 승객 수는 정답 승객 수와 같다")
+    void everyParticipantHasSamePassengerCount() {
+        // given
+        List<PlayerInfo> players = List.of(MOCHA, CLOUD, RIVER, PEACH);
+
+        // when
+        TrainMatch match = new TrainMatch(players, new SplittableRandom(5));
+
+        // then
+        assertThat(players)
+                .allSatisfy(
+                        player -> assertThat(match.passengersOf(player.id())).hasSize(match.passengerCount()));
+    }
+
+    @Test
+    @DisplayName("참가자마다 승객 배치가 다르다")
+    void placesPassengersDifferentlyForEachParticipant() {
+        // given
+        List<PlayerInfo> players = List.of(MOCHA, CLOUD, RIVER, PEACH);
+
+        // when
+        TrainMatch match = new TrainMatch(players, new SplittableRandom(5));
+
+        // then
+        List<List<Passenger>> placements =
+                players.stream().map(player -> match.passengersOf(player.id())).toList();
+        assertThat(placements).doesNotHaveDuplicates();
+    }
+
+    @Test
+    @DisplayName("참가자가 아닌 플레이어의 승객은 조회할 수 없다")
+    void rejectsPassengersOfNonParticipant() {
+        // given
+        TrainMatch match = new TrainMatch(List.of(MOCHA, CLOUD), new SplittableRandom(1));
+
+        // when
+        Throwable thrown = catchThrowable(() -> match.passengersOf(99));
+
+        // then
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -131,7 +177,7 @@ class TrainMatchTest {
         TrainMatch match = new TrainMatch(List.of(MOCHA, CLOUD), new SplittableRandom(1));
 
         // when
-        Throwable thrown = catchThrowable(() -> match.passengers().clear());
+        Throwable thrown = catchThrowable(() -> match.passengersOf(3).clear());
 
         // then
         assertThat(thrown).isInstanceOf(UnsupportedOperationException.class);
@@ -143,7 +189,7 @@ class TrainMatchTest {
         // given
         TrainMatch match = new TrainMatch(List.of(MOCHA, CLOUD), new SplittableRandom(1));
         List<GamePlayerState> before = match.playerMoveStates();
-        List<Passenger> passengersBefore = match.passengers();
+        List<Passenger> passengersBefore = match.passengersOf(3);
 
         // when
         match.setPressedDirections(3, Set.of(Direction.RIGHT));
@@ -151,7 +197,7 @@ class TrainMatchTest {
 
         // then
         assertThat(match.playerMoveStates()).isEqualTo(before);
-        assertThat(match.passengers()).isEqualTo(passengersBefore);
+        assertThat(match.passengersOf(3)).isEqualTo(passengersBefore);
     }
 
     @Test
