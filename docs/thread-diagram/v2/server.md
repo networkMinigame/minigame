@@ -25,7 +25,7 @@
 
 - **소켓에 쓰는 건 Writer뿐이다.** 다른 스레드가 직접 쓰면 두 메시지가 한 줄에 섞인다. DispatcherLoop도 `SessionManager.send()`로 sendQueue에 넣기만 한다.
 - **게임 상태는 DispatcherLoop 스레드만 바꾼다.** PlayerManager의 입장자 목록, LobbyHostAndReady의 입장 순서·준비 목록, GameManager가 소유한 GameProgress의 진행 단계·로딩 회차와 현재 경기, `lastResponseMillisBySession`은 이 스레드에서만 읽고 쓴다. GameManager는 DispatcherLoop 내부에서 직접 생성하며 외부에서 주입받지 않는다. 그래서 이 객체들에는 락이 없다.
-- **현재 게임의 호출 계약:** GameManager.currentGame()은 MiniGame 인터페이스로 현재 경기를 제공한다. 방향 입력 설정은 MiniGame.setPressedDirections로, 경과 시간 갱신은 MiniGame.updateGame, 이동 상태 조회는 MiniGame.playerMoveStates로 호출하며, 이동 계산과 조회 목록 생성은 구현체인 DodgeMatch가 맡는다. DispatcherLoop는 PLAYING에서만 현재 게임을 갱신한다. 직전 입력으로 경과 시간을 먼저 진행한 뒤 큐의 새 방향 입력을 저장하며, 경기 시작 시각을 첫 갱신 기준으로 삼는다. 세션에 배정된 playerId로 입력을 전달하고 퇴장 시 저장된 방향을 비운다. 경기 중 로비 좌표 MOVE는 무시한다. 클라이언트의 경기 입력 전송과 서버 상태 화면 반영은 후속 작업이다.
+- **현재 게임의 호출 계약:** GameManager.currentGame()은 MiniGame 인터페이스로 현재 경기를 제공한다. 방향 입력 설정은 MiniGame.setPressedDirections로, 경과 시간 갱신은 MiniGame.updateGame, 이동 상태 조회는 MiniGame.playerMoveStates로 호출하며, 이동 계산과 조회 목록 생성은 구현체인 DodgeMatch가 맡는다. DispatcherLoop는 PLAYING에서만 현재 게임을 갱신한다. 직전 입력으로 경과 시간을 먼저 진행한 뒤 큐의 새 방향 입력을 저장하며, 경기 시작 시각을 첫 갱신 기준으로 삼는다. 세션에 배정된 playerId로 입력을 전달하고 퇴장 시 저장된 방향을 비운다. 경기 중 로비 좌표 MOVE는 무시한다. 클라이언트에서 서버 이동 상태를 화면에 반영하는 일은 후속 작업이다.
 - **경기 이동 상태 전송:** PLAYING에 진입한 첫 주기를 기준으로 33ms마다 GameManager.playingGame()이 반환한 MiniGame의 이동 상태를 조회해 JOIN 참가자에게 보낸다. 퇴장·응답 시간 초과를 먼저 처리하고 상태 목록에서도 퇴장자를 제외한다. 긴 주기 지연에도 밀린 전송을 몰아서 보내지 않는다.
 - **스레드끼리 공유하는 데이터는 세 곳이다.** 종료 플래그(`Server.closing`, `Session.closed`)는 [서버 전체 종료](#서버-전체-종료)와 [연결 닫기](#연결-닫기)에서 다룬다.
 

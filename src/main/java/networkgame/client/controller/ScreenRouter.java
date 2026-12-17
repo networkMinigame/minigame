@@ -74,8 +74,8 @@ public final class ScreenRouter {
         currentScreen.updateFrame(routePhase == RoutePhase.LOADING ? Set.of() : pressed);
     }
 
-    public void sendPendingInput() {
-        if (routePhase != RoutePhase.LOADING) currentScreen.sendPendingInput();
+    public void sendPendingInput(Set<Direction> pressed) {
+        if (routePhase != RoutePhase.LOADING) currentScreen.sendPendingInput(pressed);
     }
 
     private boolean isDuplicateOrOlderLoadingRequest(long requestedLoadingId) {

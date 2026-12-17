@@ -5,11 +5,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import javax.swing.SwingUtilities;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.dodge.view.assets.DodgeAssets;
 import networkgame.client.dodge.view.assets.DogSprites;
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.BeforeAll;
@@ -38,10 +42,13 @@ class DodgeControllerTest {
                 List.of(new GamePlayerInfo(0, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5)));
         List<Integer> drawnCharacters = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = new DodgeController(assets(background), character -> {
-                drawnCharacters.add(character);
-                return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
-            });
+            DodgeController controller = new DodgeController(
+                    assets(background),
+                    character -> {
+                        drawnCharacters.add(character);
+                        return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
+                    },
+                    message -> {});
             controller.handleServerMessage(start);
 
             // when
@@ -62,10 +69,13 @@ class DodgeControllerTest {
                 List.of(new GamePlayerInfo(0, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5)));
         List<Integer> drawnCharacters = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = new DodgeController(assets(background), character -> {
-                drawnCharacters.add(character);
-                return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
-            });
+            DodgeController controller = new DodgeController(
+                    assets(background),
+                    character -> {
+                        drawnCharacters.add(character);
+                        return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
+                    },
+                    message -> {});
             controller.handleServerMessage(start);
             controller.handleServerMessage(new ServerMsg.Left(0));
 
@@ -85,10 +95,13 @@ class DodgeControllerTest {
         BufferedImage background = new BufferedImage(1000, 600, BufferedImage.TYPE_INT_ARGB);
         List<Integer> drawnCharacters = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = new DodgeController(assets(background), character -> {
-                drawnCharacters.add(character);
-                return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
-            });
+            DodgeController controller = new DodgeController(
+                    assets(background),
+                    character -> {
+                        drawnCharacters.add(character);
+                        return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
+                    },
+                    message -> {});
 
             // when
             render(controller);
@@ -96,6 +109,63 @@ class DodgeControllerTest {
 
         // then
         assertThat(drawnCharacters).isEmpty();
+    }
+
+    @Test
+    @DisplayName("방향 집합이 바뀔 때만 단일·대각선·정지 입력을 보낸다")
+    void sendsOnlyChangedDirections() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            DodgeController controller = createController(sent);
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            Set<Direction> pressed = EnumSet.of(Direction.RIGHT);
+
+            // when
+            controller.sendPendingInput(pressed);
+            controller.sendPendingInput(pressed);
+            pressed.add(Direction.UP);
+            controller.sendPendingInput(pressed);
+            pressed.clear();
+            controller.sendPendingInput(pressed);
+            controller.sendPendingInput(pressed);
+        });
+
+        // then
+        assertThat(sent)
+                .containsExactly(
+                        new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)),
+                        new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT, Direction.UP)),
+                        new ClientMsg.GameMoveInput(Set.of()));
+    }
+
+    @Test
+    @DisplayName("START 전에는 입력을 막고 이동 중 화면을 비활성화하면 한 번만 정지한다")
+    void stopsOnceOnDeactivation() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            DodgeController controller = createController(sent);
+
+            // when
+            controller.sendPendingInput(Set.of(Direction.LEFT));
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            controller.sendPendingInput(Set.of());
+            controller.sendPendingInput(Set.of(Direction.UP));
+            controller.deactivate();
+            controller.deactivate();
+            controller.sendPendingInput(Set.of(Direction.DOWN));
+        });
+
+        // then
+        assertThat(sent)
+                .containsExactly(
+                        new ClientMsg.GameMoveInput(Set.of(Direction.UP)), new ClientMsg.GameMoveInput(Set.of()));
+    }
+
+    private static DodgeController createController(List<ClientMsg> sent) {
+        BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        return new DodgeController(assets(image), character -> image, sent::add);
     }
 
     private static void render(DodgeController controller) {

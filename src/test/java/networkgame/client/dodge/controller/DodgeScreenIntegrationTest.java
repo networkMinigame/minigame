@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
+import java.awt.KeyboardFocusManager;
+import java.awt.event.KeyEvent;
+import java.awt.event.WindowEvent;
+import java.awt.event.WindowFocusListener;
 import java.awt.image.BufferedImage;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -15,6 +19,8 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.FutureTask;
 import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
@@ -86,7 +92,8 @@ class DodgeScreenIntegrationTest {
                         MiniGameType.DODGE,
                         () -> new DodgeController(
                                 assets.dodge(),
-                                character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
+                                character -> assets.lobby().sprite(character, Direction.DOWN, false, 0),
+                                client::send));
                 ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
                 new ClientFrontController(
                                 window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
@@ -164,6 +171,43 @@ class DodgeScreenIntegrationTest {
         // then
         for (Peer peer : peers) assertThat(peer.input().readLine()).isNull();
         assertThat(networkThreads).hasSize(4).allMatch(thread -> !thread.isAlive());
+    }
+
+    @Test
+    @DisplayName("포커스를 가진 경기 창만 방향을 전송하고 포커스를 잃으면 빈 입력을 보낸다")
+    void stopsFocusedClientOnFocusLoss() throws Exception {
+        // given
+        prepareBothScreens();
+        for (Peer peer : peers) deliver(peer, START);
+
+        // when
+        FutureTask<Peer> pressUp = new FutureTask<>(() -> {
+            Peer active = peers.stream()
+                    .filter(peer -> peer.window().isFocused())
+                    .findFirst()
+                    .orElseThrow();
+            KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                    .dispatchEvent(new KeyEvent(
+                            active.window(), KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
+            return active;
+        });
+        SwingUtilities.invokeAndWait(pressUp);
+        Peer active = pressUp.get();
+        Peer other = peers.getFirst().equals(active) ? peers.getLast() : peers.getFirst();
+        ClientMsg move = MessageCodec.decodeClient(active.input().readLine());
+        SwingUtilities.invokeAndWait(() -> {
+            WindowEvent lost = new WindowEvent(active.window(), WindowEvent.WINDOW_LOST_FOCUS);
+            for (WindowFocusListener listener : active.window().getWindowFocusListeners()) {
+                listener.windowLostFocus(lost);
+            }
+        });
+        ClientMsg stop = MessageCodec.decodeClient(active.input().readLine());
+        List<ClientMsg> otherMessages = deliver(other);
+
+        // then
+        assertThat(move).isEqualTo(new ClientMsg.GameMoveInput(Set.of(Direction.UP)));
+        assertThat(stop).isEqualTo(new ClientMsg.GameMoveInput(Set.of()));
+        assertThat(otherMessages).isEmpty();
     }
 
     private void prepareBothScreens() throws Exception {

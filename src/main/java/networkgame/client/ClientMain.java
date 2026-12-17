@@ -102,7 +102,9 @@ public class ClientMain {
         gameScreenFactories.put(
                 MiniGameType.DODGE,
                 () -> new DodgeController(
-                        assets.dodge(), character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
+                        assets.dodge(),
+                        character -> assets.lobby().sprite(character, Direction.DOWN, false, 0),
+                        client::send));
         ScreenRouter screenRouter = new ScreenRouter(screenFactories, gameScreenFactories, client::send);
         new ClientFrontController(
                         window,
