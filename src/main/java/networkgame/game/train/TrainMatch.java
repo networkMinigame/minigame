@@ -25,13 +25,13 @@ public final class TrainMatch implements MiniGame {
     private final int passengerCount;
     private final Map<Integer, List<Passenger>> passengersByPlayerId;
 
-    public TrainMatch(List<PlayerInfo> lobbyPlayers, RandomGenerator random) {
+    public TrainMatch(List<PlayerInfo> lobbyPlayers, RandomGenerator randomGenerator) {
         List<PlayerInfo> playersAtStart = List.copyOf(lobbyPlayers);
         requireStartablePlayerCount(playersAtStart);
         requireUniquePlayerIds(playersAtStart);
         participants = placeAtEntry(playersAtStart);
-        passengerCount = PassengerGenerator.randomCount(random);
-        passengersByPlayerId = generatePassengersForEach(participants, random, passengerCount);
+        passengerCount = PassengerGenerator.randomCount(randomGenerator);
+        passengersByPlayerId = generatePassengersForEach(participants, randomGenerator, passengerCount);
         log.info("열차 경기 배치 participants={} passengerCount={}", participants.size(), passengerCount);
     }
 
@@ -59,10 +59,10 @@ public final class TrainMatch implements MiniGame {
     }
 
     private static Map<Integer, List<Passenger>> generatePassengersForEach(
-            List<Participant> participants, RandomGenerator random, int passengerCount) {
+            List<Participant> participants, RandomGenerator randomGenerator, int passengerCount) {
         Map<Integer, List<Passenger>> generated = new HashMap<>();
         for (Participant participant : participants) {
-            generated.put(participant.playerId(), PassengerGenerator.generate(random, passengerCount));
+            generated.put(participant.playerId(), PassengerGenerator.generate(randomGenerator, passengerCount));
         }
         return Map.copyOf(generated);
     }
