@@ -7,19 +7,19 @@ public final class TrainCarriage {
 
     public static final FootPosition ENTRY = new FootPosition(91, 676);
     public static final double PLAYER_MIN_X = ENTRY.x();
-    public static final double PLAYER_MAX_X = 2600;
+    public static final double PLAYER_MAX_X = 1800;
     // 실제로 움직여 보며 정할 임시값이다.
     public static final double PLAYER_PIXELS_PER_SECOND = 400;
 
     public static final double FLOOR_MIN_X = 200;
-    public static final double FLOOR_MAX_X = 2600;
+    public static final double FLOOR_MAX_X = 1800;
     public static final double FLOOR_MIN_Y = 570;
     public static final double FLOOR_MAX_Y = 685;
 
     public static final int MIN_PASSENGERS = 15;
     public static final int MAX_PASSENGERS = 20;
 
-    public static final double PASSENGER_MIN_GAP = 90;
+    public static final double PASSENGER_MIN_GAP = 80;
 
     public static final int PASSENGER_APPEARANCE_COUNT = 5;
 
