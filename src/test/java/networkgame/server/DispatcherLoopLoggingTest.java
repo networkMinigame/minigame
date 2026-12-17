@@ -101,7 +101,7 @@ class DispatcherLoopLoggingTest {
     }
 
     @Test
-    @DisplayName("경기 시작 로그에 요청자와 참가자별 배정 결과를 기록한다")
+    @DisplayName("경기 시작 로그에 요청자와 고른 종류, 참가자별 배정 결과를 기록한다")
     void logsStartingPositions() {
         // given
         join(100, "모카");
@@ -119,8 +119,9 @@ class DispatcherLoopLoggingTest {
             assertThat(event.getFormattedMessage())
                     .contains(
                             "게임 시작 sessionId=100",
-                            "playerId=0, name=모카, character=0, position=Position[x=1.5, y=1.5]",
-                            "playerId=1, name=구름, character=1, position=Position[x=3.5, y=3.5]");
+                            "gameType=DODGE",
+                            "id=0, name=모카, character=0, x=1.5, y=1.5",
+                            "id=1, name=구름, character=1, x=3.5, y=3.5");
         });
     }
 

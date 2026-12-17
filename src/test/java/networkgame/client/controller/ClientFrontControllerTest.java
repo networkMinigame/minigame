@@ -9,6 +9,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,6 +25,7 @@ import networkgame.client.network.Client;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.MessageCodec;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import networkgame.util.Utf8LineReader;
 import org.junit.jupiter.api.AfterEach;
@@ -61,17 +63,16 @@ class ClientFrontControllerTest {
             window = new JFrame();
             first = new RecordingScreen("첫 화면");
             loading = new RecordingScreen("로딩 화면");
-            Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
-                    ScreenType.LOBBY, () -> first,
-                    ScreenType.LOADING, () -> loading,
-                    ScreenType.DODGE,
-                            () -> {
-                                if (failPreparation) throw new IllegalStateException("화면 준비 실패");
-                                gameCreations++;
-                                game = new RecordingScreen("경기 화면");
-                                return game;
-                            });
-            ScreenRouter router = new ScreenRouter(factories, ScreenType.DODGE, client::send);
+            Map<ScreenType, Supplier<ScreenController>> factories =
+                    Map.of(ScreenType.LOBBY, () -> first, ScreenType.LOADING, () -> loading);
+            EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
+            gameFactories.put(MiniGameType.DODGE, () -> {
+                if (failPreparation) throw new IllegalStateException("화면 준비 실패");
+                gameCreations++;
+                game = new RecordingScreen("경기 화면");
+                return game;
+            });
+            ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
             new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), router, quitDialogAssets, () -> {})
                     .start();
         });
@@ -102,7 +103,7 @@ class ClientFrontControllerTest {
     @DisplayName("화면 교체 시 창 내용과 서버 메시지 수신 대상이 함께 바뀐다")
     void switchesViewAndMessageRecipientTogether() throws Exception {
         // given
-        sendAndWaitForEdt(new ServerMsg.LoadGame(1), new ServerMsg.Start(List.of()));
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE), new ServerMsg.Start(List.of()));
         RecordingScreen next = game;
         SwingUtilities.invokeAndWait(() -> next.messages.clear());
         ServerMsg.Left message = new ServerMsg.Left(2);
@@ -124,7 +125,7 @@ class ClientFrontControllerTest {
     @DisplayName("화면 교체 후 프레임 갱신과 입력 전송은 새 화면에만 전달한다")
     void sendsFramesAndInputOnlyToCurrentScreen() throws Exception {
         // given
-        sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
         RecordingScreen next = game;
 
         // when
@@ -151,7 +152,7 @@ class ClientFrontControllerTest {
     @DisplayName("창을 닫으면 현재 화면과 관계없이 서버 연결을 닫는다")
     void closesConnectionWhenWindowCloses() throws Exception {
         // given
-        sendAndWaitForEdt(new ServerMsg.LoadGame(1), new ServerMsg.Start(List.of()));
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE), new ServerMsg.Start(List.of()));
 
         // when
         SwingUtilities.invokeAndWait(window::dispose);
@@ -165,7 +166,7 @@ class ClientFrontControllerTest {
     @DisplayName("LOAD_GAME에서 로딩 화면을 띄우고 경기 화면을 준비한 뒤 같은 loadingId로 완료를 보낸다")
     void preparesGameBeforeAcknowledgingLoad() throws Exception {
         // when
-        List<ClientMsg> replies = sendAndWaitForEdt(new ServerMsg.LoadGame(5));
+        List<ClientMsg> replies = sendAndWaitForEdt(new ServerMsg.LoadGame(5, MiniGameType.DODGE));
 
         // then
         assertThat(replies).containsExactly(new ClientMsg.LoadComplete(5));
@@ -180,7 +181,7 @@ class ClientFrontControllerTest {
     @DisplayName("START는 화면을 새로 만들지 않고 준비한 경기 화면에 전달한다")
     void startsPreparedScreen() throws Exception {
         // given
-        sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
         ServerMsg.Start start = new ServerMsg.Start(List.of());
 
         // when
@@ -200,10 +201,10 @@ class ClientFrontControllerTest {
     @DisplayName("중복 LOAD_GAME은 화면과 완료 알림을 다시 만들지 않는다")
     void ignoresDuplicateLoad() throws Exception {
         // given
-        sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
 
         // when
-        List<ClientMsg> replies = sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+        List<ClientMsg> replies = sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
 
         // then
         assertThat(replies).isEmpty();
@@ -215,7 +216,7 @@ class ClientFrontControllerTest {
     void ignoresDuplicateStart() throws Exception {
         // given
         ServerMsg.Start start = new ServerMsg.Start(List.of());
-        sendAndWaitForEdt(new ServerMsg.LoadGame(1), start);
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE), start);
 
         // when
         sendAndWaitForEdt(start);
@@ -229,7 +230,7 @@ class ClientFrontControllerTest {
     void returnsToLobbyWithDepartures() throws Exception {
         // given
         ServerMsg.Left left = new ServerMsg.Left(2);
-        sendAndWaitForEdt(new ServerMsg.LoadGame(1), left);
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE), left);
         ServerMsg.LoadingCancelled cancelled = new ServerMsg.LoadingCancelled(1);
 
         // when
@@ -248,7 +249,7 @@ class ClientFrontControllerTest {
     @DisplayName("현재 로딩과 다른 취소 알림은 경기 화면을 바꾸지 않는다")
     void ignoresStaleCancellation() throws Exception {
         // given
-        sendAndWaitForEdt(new ServerMsg.LoadGame(2));
+        sendAndWaitForEdt(new ServerMsg.LoadGame(2, MiniGameType.DODGE));
 
         // when
         sendAndWaitForEdt(new ServerMsg.LoadingCancelled(1));
@@ -264,7 +265,7 @@ class ClientFrontControllerTest {
         SwingUtilities.invokeAndWait(() -> failPreparation = true);
 
         // when
-        List<ClientMsg> replies = sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+        List<ClientMsg> replies = sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
 
         // then
         assertThat(replies).isEmpty();
@@ -274,7 +275,7 @@ class ClientFrontControllerTest {
     @DisplayName("로딩 중에는 이전 로비와 준비한 경기의 입력을 전송하지 않는다")
     void blocksInputDuringLoading() throws Exception {
         // given
-        sendAndWaitForEdt(new ServerMsg.LoadGame(1));
+        sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
         SwingUtilities.invokeAndWait(() -> first.inputSends = 0);
 
         // when

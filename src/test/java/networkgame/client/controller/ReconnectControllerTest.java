@@ -7,6 +7,7 @@ import java.awt.GraphicsEnvironment;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -14,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -23,6 +25,7 @@ import networkgame.client.network.Client;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.MessageCodec;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import networkgame.util.Utf8LineReader;
 import org.junit.jupiter.api.AfterEach;
@@ -100,14 +103,9 @@ class ReconnectControllerTest {
             JFrame nextWindow = new JFrame();
             reconnectedWindow.set(nextWindow);
             ScreenRouter router = new ScreenRouter(
-                    Map.of(
-                            ScreenType.LOBBY,
-                            TestScreen::new,
-                            ScreenType.LOADING,
-                            TestScreen::new,
-                            ScreenType.DODGE,
-                            TestScreen::new),
-                    ScreenType.DODGE,
+                    Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, TestScreen::new),
+                    new EnumMap<>(
+                            Map.<MiniGameType, Supplier<ScreenController>>of(MiniGameType.DODGE, TestScreen::new)),
                     connected::send);
             new ClientFrontController(nextWindow, connected, join, router, quitDialogAssets, () -> {}).start();
             started.countDown();
