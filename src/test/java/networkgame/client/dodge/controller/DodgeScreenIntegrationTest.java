@@ -80,7 +80,7 @@ class DodgeScreenIntegrationTest {
                 Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
                         ScreenType.LOBBY,
                                 () -> new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
-                        ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground()));
+                        ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
                 EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
                 gameFactories.put(
                         MiniGameType.DODGE,

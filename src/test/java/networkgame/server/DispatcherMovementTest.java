@@ -10,9 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import networkgame.game.dodge.DodgeArena;
-import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
@@ -27,11 +27,11 @@ class DispatcherMovementTest {
     private static final long LOADING_START_MILLIS = -LoadingTiming.MIN_LOADING_MILLIS;
 
     private final SessionManager sessionManager = new SessionManager();
-    private final GameManager gameManager = new GameManager();
-    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, gameManager);
+    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager);
     private final Map<Long, List<ServerMsg>> outgoing = new LinkedHashMap<>();
     private final List<Socket> sockets = new ArrayList<>();
     private final List<Long> participantSessions = new ArrayList<>();
+    private List<GamePlayerState> startingPlayerStates = List.of();
 
     @AfterEach
     void closeSockets() throws Exception {
@@ -44,7 +44,7 @@ class DispatcherMovementTest {
     void routesInputToAssignedPlayer(int count) {
         // given
         startMatch(count);
-        List<DodgeMatch.Participant> before = currentMatch().participants();
+        List<GamePlayerState> before = latestPlayerStates();
         int target = count - 1;
         sessionManager.receive(participantSessions.get(target), new ClientMsg.GameMoveInput(Set.of(Direction.UP)));
         dispatcherLoop.tick(0);
@@ -54,10 +54,9 @@ class DispatcherMovementTest {
 
         // then
         for (int index = 0; index < count; index++) {
-            DodgeMatch.Participant after = currentMatch().participants().get(index);
+            GamePlayerState after = latestPlayerStates().get(index);
             if (index == target) {
-                assertThat(after.position().y())
-                        .isCloseTo(before.get(index).position().y() - 1, offset(0.000001));
+                assertThat(after.y()).isCloseTo(before.get(index).y() - 1, offset(0.000001));
             } else {
                 assertThat(after).isEqualTo(before.get(index));
             }
@@ -104,7 +103,7 @@ class DispatcherMovementTest {
         // given
         startMatch(2);
         registerSession(900);
-        List<DodgeMatch.Participant> before = currentMatch().participants();
+        List<GamePlayerState> before = latestPlayerStates();
         sessionManager.receive(900, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
 
         // when
@@ -112,7 +111,7 @@ class DispatcherMovementTest {
         dispatcherLoop.tick(500);
 
         // then
-        assertThat(currentMatch().participants()).isEqualTo(before);
+        assertThat(latestPlayerStates()).isEqualTo(before);
     }
 
     @Test
@@ -198,8 +197,8 @@ class DispatcherMovementTest {
     }
 
     @Test
-    @DisplayName("퇴장 후 늦게 온 입력은 무시하고 기존 이동 입력도 비운다")
-    void stopsDepartedPlayerAndIgnoresLateInput() {
+    @DisplayName("퇴장 후 늦게 온 입력으로 참가자가 상태 목록에 다시 나타나지 않는다")
+    void excludesDepartedPlayerAfterLateInput() {
         // given
         startMatch(2);
         sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
@@ -207,14 +206,20 @@ class DispatcherMovementTest {
         dispatcherLoop.tick(100);
         sessionManager.leave(100);
         dispatcherLoop.tick(100);
-        DodgeArena.Position before = positionOf(0);
+        outgoing.get(100L).clear();
 
         // when
         sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.DOWN)));
         dispatcherLoop.tick(600);
 
         // then
-        assertThat(positionOf(0)).isEqualTo(before);
+        assertThat(outgoing.get(200L))
+                .filteredOn(ServerMsg.GameMoveState.class::isInstance)
+                .last()
+                .satisfies(serverMsg -> assertThat(((ServerMsg.GameMoveState) serverMsg).players())
+                        .extracting(GamePlayerState::id)
+                        .containsExactly(1));
+        assertThat(outgoing.get(100L)).noneMatch(ServerMsg.GameMoveState.class::isInstance);
     }
 
     private void startMatch(int count) {
@@ -257,6 +262,14 @@ class DispatcherMovementTest {
         for (long sessionId : participantSessions)
             sessionManager.receive(sessionId, new ClientMsg.LoadComplete(loadingId));
         dispatcherLoop.tick(nowMillis);
+        ServerMsg.Start start = outgoing.get(100L).stream()
+                .filter(ServerMsg.Start.class::isInstance)
+                .map(ServerMsg.Start.class::cast)
+                .findFirst()
+                .orElseThrow();
+        startingPlayerStates = start.players().stream()
+                .map(player -> new GamePlayerState(player.id(), player.x(), player.y(), Direction.DOWN))
+                .toList();
     }
 
     private void registerSession(long sessionId) {
@@ -275,15 +288,20 @@ class DispatcherMovementTest {
         });
     }
 
-    private DodgeMatch currentMatch() {
-        return (DodgeMatch) gameManager.currentGame();
+    private List<GamePlayerState> latestPlayerStates() {
+        return outgoing.get(100L).stream()
+                .filter(ServerMsg.GameMoveState.class::isInstance)
+                .map(ServerMsg.GameMoveState.class::cast)
+                .reduce((previous, latest) -> latest)
+                .map(ServerMsg.GameMoveState::players)
+                .orElse(startingPlayerStates);
     }
 
     private DodgeArena.Position positionOf(int playerId) {
-        return currentMatch().participants().stream()
-                .filter(player -> player.playerId() == playerId)
+        GamePlayerState player = latestPlayerStates().stream()
+                .filter(state -> state.id() == playerId)
                 .findFirst()
-                .orElseThrow()
-                .position();
+                .orElseThrow();
+        return new DodgeArena.Position(player.x(), player.y());
     }
 }

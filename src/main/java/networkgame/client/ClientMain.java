@@ -97,7 +97,7 @@ public class ClientMain {
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
         Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
                 ScreenType.LOBBY, () -> new LobbyController(assets.lobby(), walkArea, client::send),
-                ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground()));
+                ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
         EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories = new EnumMap<>(MiniGameType.class);
         gameScreenFactories.put(
                 MiniGameType.DODGE,

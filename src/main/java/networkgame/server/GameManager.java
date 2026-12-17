@@ -115,6 +115,13 @@ final class GameManager {
         };
     }
 
+    MiniGame playingGame() {
+        if (progress.phase() != GamePhase.PLAYING) {
+            return null;
+        }
+        return currentMatch;
+    }
+
     MiniGame currentGame() {
         return currentMatch;
     }
