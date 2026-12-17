@@ -9,6 +9,7 @@ import javax.swing.*;
 import networkgame.client.assets.ButtonImages;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.view.ImageButtons;
+import networkgame.game.train.Passenger;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerState;
 
@@ -33,15 +34,18 @@ public final class TrainView extends JPanel {
 
     private final TrainAssets trainAssets;
     private final Supplier<GamePlayerState> firstPlayerState;
+    private final Supplier<List<Passenger>> firstPlayerPassengers;
     private double lastPaintedPlayerX = Double.NaN;
 
     public TrainView(
             TrainAssets trainAssets,
             ButtonImages quitButtonImages,
             Runnable onQuitClicked,
-            Supplier<GamePlayerState> firstPlayerState) {
+            Supplier<GamePlayerState> firstPlayerState,
+            Supplier<List<Passenger>> firstPlayerPassengers) {
         this.trainAssets = trainAssets;
         this.firstPlayerState = firstPlayerState;
+        this.firstPlayerPassengers = firstPlayerPassengers;
         // PR #86 로딩 화면과 같은 색이라 넘어올 때 남는 영역 색이 바뀌지 않는다.
         setBackground(Color.BLACK);
         // 그림은 paintComponent가 그리고, 레이아웃은 버튼을 오른쪽 위에 얹는 데만 쓴다.
@@ -56,7 +60,7 @@ public final class TrainView extends JPanel {
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
             fitGridToPanel(canvas);
-            drawFirstPlayerCell(canvas, firstPlayerState.get());
+            drawFirstPlayerCell(canvas, firstPlayerState.get(), firstPlayerPassengers.get());
         } finally {
             canvas.dispose();
         }
@@ -79,7 +83,7 @@ public final class TrainView extends JPanel {
     }
 
     // 객차가 칸 밖으로 넘치지 않게 자른다.
-    private void drawFirstPlayerCell(Graphics2D canvas, GamePlayerState player) {
+    private void drawFirstPlayerCell(Graphics2D canvas, GamePlayerState player, List<Passenger> passengers) {
         Graphics2D cell = (Graphics2D) canvas.create();
         try {
             cell.clipRect(0, 0, CELL_WIDTH, CELL_HEIGHT);
@@ -87,9 +91,19 @@ public final class TrainView extends JPanel {
             // 이후에는 layout.json의 좌표(객차 픽셀)를 그대로 넣어 그린다.
             cell.translate(-TrainCamera.leftXFollowing(player.x()), 0);
             cell.drawImage(trainAssets.carriage(), 0, 0, null);
+            drawPassengers(cell, passengers);
             drawPlayer(cell, player);
         } finally {
             cell.dispose();
+        }
+    }
+
+    private void drawPassengers(Graphics2D cell, List<Passenger> passengers) {
+        for (Passenger passenger : passengers) {
+            double spriteLeft = passenger.foot().x() - SPRITE_SIZE / 2.0;
+            double spriteTop = passenger.foot().y() - SPRITE_SIZE;
+            BufferedImage sprite = trainAssets.passengerIdle(passenger.appearance(), passenger.facingDirection());
+            drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
         }
     }
 
