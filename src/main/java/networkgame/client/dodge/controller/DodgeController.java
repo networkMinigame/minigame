@@ -22,7 +22,7 @@ public final class DodgeController implements ScreenController {
     private final Consumer<ClientMsg> send;
     private Set<Direction> pressedDirections = Set.of();
     private Set<Direction> lastSentDirections = Set.of();
-    private boolean inputEnabled;
+    private boolean moveInputActive;
 
     public DodgeController(DodgeAssets assets, IntFunction<BufferedImage> catSprite, Consumer<ClientMsg> send) {
         this.send = send;
@@ -52,7 +52,7 @@ public final class DodgeController implements ScreenController {
             }
             case ServerMsg.Start start -> {
                 if (state.start(start.players())) {
-                    inputEnabled = true;
+                    moveInputActive = true;
                     log.info("경기 시작 상태 반영 participants={}", state.findAll());
                 } else {
                     log.debug("중복 START 무시");
@@ -64,7 +64,7 @@ public final class DodgeController implements ScreenController {
 
     @Override
     public void updateFrame(Set<Direction> pressed) {
-        if (inputEnabled) {
+        if (moveInputActive) {
             pressedDirections = Set.copyOf(pressed);
         }
         view.repaint();
@@ -81,13 +81,13 @@ public final class DodgeController implements ScreenController {
     }
 
     private boolean hasUnsentMoveInput() {
-        return inputEnabled && !pressedDirections.equals(lastSentDirections);
+        return moveInputActive && !pressedDirections.equals(lastSentDirections);
     }
 
     @Override
     public void deactivate() {
         pressedDirections = Set.of();
         sendPendingInput();
-        inputEnabled = false;
+        moveInputActive = false;
     }
 }
