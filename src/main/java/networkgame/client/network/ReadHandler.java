@@ -53,7 +53,7 @@ class ReadHandler implements Runnable {
 
             try {
                 ServerMsg serverMsg = decodeServer(inputMessage);
-                log.atLevel(MessageLog.level(serverMsg)).log("수신 {}", inputMessage);
+                log.atLevel(MessageLog.logLevelFor(serverMsg)).log("수신 {}", inputMessage);
                 if (serverMsg instanceof ServerMsg.Ping(long t)) {
                     client.send(new ClientMsg.Pong(t));
                 } else {

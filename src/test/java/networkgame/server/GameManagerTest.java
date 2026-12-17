@@ -21,6 +21,52 @@ class GameManagerTest {
     private final List<Long> sessionIds = List.of(100L, 200L);
 
     @Test
+    @DisplayName("로비에서는 진행 중인 경기를 반환하지 않는다")
+    void hasNoPlayingGameInLobby() {
+        // given
+        GameManager manager = new GameManager();
+
+        // when
+        MiniGame playingGame = manager.playingGame();
+
+        // then
+        assertThat(playingGame).isNull();
+    }
+
+    @Test
+    @DisplayName("경기 객체가 생성되어 있어도 로딩 중에는 진행 중인 경기를 반환하지 않는다")
+    void hidesGameWhileLoading() {
+        // given
+        manager.tryStartGame(100, players, sessionIds, 0);
+        MiniGame preparedGame = manager.currentGame();
+
+        // when
+        MiniGame playingGame = manager.playingGame();
+
+        // then
+        assertThat(preparedGame).isNotNull();
+        assertThat(playingGame).isNull();
+    }
+
+    @Test
+    @DisplayName("경기 시작 후에는 생성한 경기를 진행 중인 경기로 반환한다")
+    void returnsStartedGame() {
+        // given
+        long loadingId =
+                manager.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
+        manager.completeLoading(100, loadingId);
+        manager.completeLoading(200, loadingId);
+        manager.startLoadedGame(2_000);
+        MiniGame preparedGame = manager.currentGame();
+
+        // when
+        MiniGame playingGame = manager.playingGame();
+
+        // then
+        assertThat(playingGame).isSameAs(preparedGame);
+    }
+
+    @Test
     @DisplayName("시작 요청을 승인하면 로딩 회차를 만들고 LOAD_GAME을 반환한다")
     void startsLoadingBeforePlaying() {
         // given
@@ -41,9 +87,10 @@ class GameManagerTest {
         long loadingId =
                 manager.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
         manager.completeLoading(100, loadingId);
+        manager.completeLoading(200, loadingId);
 
         // when
-        Optional<ServerMsg.Start> result = manager.completeLoading(200, loadingId);
+        Optional<ServerMsg.Start> result = manager.startLoadedGame(2_000);
 
         // then
         assertThat(result)
@@ -138,6 +185,7 @@ class GameManagerTest {
                 manager.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
         manager.completeLoading(100, loadingId);
         manager.completeLoading(200, loadingId);
+        manager.startLoadedGame(2_000);
         MiniGame original = manager.currentGame();
 
         // when

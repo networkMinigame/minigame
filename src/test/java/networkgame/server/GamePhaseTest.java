@@ -2,10 +2,13 @@ package networkgame.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Set;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class GamePhaseTest {
     @Test
@@ -126,8 +129,8 @@ class GamePhaseTest {
     }
 
     @Test
-    @DisplayName("PLAYING 단계에서 이동 요청을 허용한다")
-    void playingMove() {
+    @DisplayName("PLAYING 단계에서 로비 좌표 이동 요청을 무시한다")
+    void ignoresLobbyMoveWhilePlaying() {
         // given
         ClientMsg message = new ClientMsg.Move(100, 200, Direction.DOWN);
 
@@ -135,7 +138,7 @@ class GamePhaseTest {
         boolean accepted = GamePhase.PLAYING.acceptsClientMessage(message);
 
         // then
-        assertThat(accepted).isTrue();
+        assertThat(accepted).isFalse();
     }
 
     @Test
@@ -305,5 +308,19 @@ class GamePhaseTest {
 
         // then
         assertThat(accepted).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"LOBBY,false", "LOADING,false", "PLAYING,true", "RESULT,false"})
+    @DisplayName("경기 방향 입력은 PLAYING 단계에서만 허용한다")
+    void acceptsGameMoveInputOnlyWhilePlaying(GamePhase phase, boolean expected) {
+        // given
+        ClientMsg message = new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT));
+
+        // when
+        boolean accepted = phase.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isEqualTo(expected);
     }
 }

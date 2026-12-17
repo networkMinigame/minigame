@@ -19,6 +19,7 @@ import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.network.Client;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
@@ -37,14 +38,17 @@ class ClientFrontControllerTest {
     private Client client;
     private JFrame window;
     private RecordingScreen first;
+    private RecordingScreen loading;
     private RecordingScreen game;
     private int gameCreations;
     private boolean failPreparation;
     private Utf8LineReader input;
+    private static QuitDialogAssets quitDialogAssets;
 
     @BeforeAll
-    static void requireDisplay() {
+    static void requireDisplay() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless(), "실제 Swing 창을 사용하는 테스트입니다.");
+        quitDialogAssets = QuitDialogAssets.load();
     }
 
     @BeforeEach
@@ -56,8 +60,10 @@ class ClientFrontControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             window = new JFrame();
             first = new RecordingScreen("첫 화면");
+            loading = new RecordingScreen("로딩 화면");
             Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
                     ScreenType.LOBBY, () -> first,
+                    ScreenType.LOADING, () -> loading,
                     ScreenType.DODGE,
                             () -> {
                                 if (failPreparation) throw new IllegalStateException("화면 준비 실패");
@@ -66,7 +72,8 @@ class ClientFrontControllerTest {
                                 return game;
                             });
             ScreenRouter router = new ScreenRouter(factories, ScreenType.DODGE, client::send);
-            new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), router, () -> {}).start();
+            new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), router, quitDialogAssets, () -> {})
+                    .start();
         });
         input = new Utf8LineReader(peer.getInputStream());
         input.readLine();
@@ -155,7 +162,7 @@ class ClientFrontControllerTest {
     }
 
     @Test
-    @DisplayName("LOAD_GAME에서 경기 화면을 준비하고 같은 loadingId로 완료를 보낸다")
+    @DisplayName("LOAD_GAME에서 로딩 화면을 띄우고 경기 화면을 준비한 뒤 같은 loadingId로 완료를 보낸다")
     void preparesGameBeforeAcknowledgingLoad() throws Exception {
         // when
         List<ClientMsg> replies = sendAndWaitForEdt(new ServerMsg.LoadGame(5));
@@ -163,7 +170,7 @@ class ClientFrontControllerTest {
         // then
         assertThat(replies).containsExactly(new ClientMsg.LoadComplete(5));
         SwingUtilities.invokeAndWait(() -> {
-            assertThat(window.getContentPane()).isSameAs(game.view());
+            assertThat(window.getContentPane()).isSameAs(loading.view());
             assertThat(game.messages).isEmpty();
             assertThat(gameCreations).isEqualTo(1);
         });
@@ -181,6 +188,7 @@ class ClientFrontControllerTest {
 
         // then
         SwingUtilities.invokeAndWait(() -> {
+            assertThat(window.getContentPane()).isSameAs(game.view());
             assertThat(gameCreations).isEqualTo(1);
             assertThat(game.messages).containsExactly(start);
             assertThat(first.messages).isEmpty();
@@ -231,7 +239,8 @@ class ClientFrontControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             assertThat(window.getContentPane()).isSameAs(first.view());
             assertThat(first.messages).containsExactly(left, cancelled);
-            assertThat(game.messages).containsExactly(left);
+            assertThat(loading.messages).containsExactly(left);
+            assertThat(game.messages).isEmpty();
         });
     }
 
@@ -245,7 +254,7 @@ class ClientFrontControllerTest {
         sendAndWaitForEdt(new ServerMsg.LoadingCancelled(1));
 
         // then
-        SwingUtilities.invokeAndWait(() -> assertThat(window.getContentPane()).isSameAs(game.view()));
+        SwingUtilities.invokeAndWait(() -> assertThat(window.getContentPane()).isSameAs(loading.view()));
     }
 
     @Test
@@ -269,12 +278,13 @@ class ClientFrontControllerTest {
         SwingUtilities.invokeAndWait(() -> first.inputSends = 0);
 
         // when
-        boolean frameArrived = game.frameReceived.await(3, TimeUnit.SECONDS);
+        boolean frameArrived = loading.frameReceived.await(3, TimeUnit.SECONDS);
 
         // then
         assertThat(frameArrived).isTrue();
         SwingUtilities.invokeAndWait(() -> {
             assertThat(first.inputSends).isZero();
+            assertThat(loading.inputSends).isZero();
             assertThat(game.inputSends).isZero();
         });
     }

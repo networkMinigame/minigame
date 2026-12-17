@@ -69,7 +69,7 @@ class GameMoveStateTest {
         ServerMsg.GameMoveState serverMsg = new ServerMsg.GameMoveState(List.of());
 
         // when
-        Level level = MessageLog.level(serverMsg);
+        Level level = MessageLog.logLevelFor(serverMsg);
 
         // then
         assertThat(level).isEqualTo(Level.TRACE);

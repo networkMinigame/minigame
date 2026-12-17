@@ -10,6 +10,8 @@ import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.ClientAssets;
+import networkgame.client.assets.QuitDialogAssets;
+import networkgame.client.assets.ResourceImages;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ReconnectController;
 import networkgame.client.controller.ScreenController;
@@ -17,6 +19,7 @@ import networkgame.client.controller.ScreenRouter;
 import networkgame.client.controller.ScreenType;
 import networkgame.client.dodge.controller.DodgeController;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
+import networkgame.client.loading.controller.LoadingController;
 import networkgame.client.lobby.controller.LobbyController;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
@@ -35,6 +38,7 @@ public class ClientMain {
     private static final String HOST = "localhost";
     private static final int PORT = 12345;
     private static final int CHARACTER_INDEX = 0;
+    private static final String LOADING_BACKGROUND = "map/loading-noticeboard.png";
 
     public static void main(String[] args) {
         AtomicReference<String> enteredName = new AtomicReference<>();
@@ -58,7 +62,11 @@ public class ClientMain {
         ClientAssets assets;
         try {
             LobbyAssets lobbyAssets = LobbyAssetLoader.load();
-            assets = new ClientAssets(lobbyAssets, DodgeAssetLoader.load(lobbyAssets.arena()));
+            assets = new ClientAssets(
+                    lobbyAssets,
+                    DodgeAssetLoader.load(lobbyAssets.arena()),
+                    QuitDialogAssets.load(),
+                    ResourceImages.read(LOADING_BACKGROUND));
             log.info("클라이언트 에셋 준비 완료");
         } catch (IOException e) {
             log.error("클라이언트 에셋 로딩 실패", e);
@@ -87,13 +95,19 @@ public class ClientMain {
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
         Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
                 ScreenType.LOBBY, () -> new LobbyController(assets.lobby(), walkArea, client::send),
+                ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground()),
                 ScreenType.DODGE,
                         () -> new DodgeController(
                                 assets.dodge(),
                                 character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
         ScreenRouter screenRouter = new ScreenRouter(screenFactories, ScreenType.DODGE, client::send);
         new ClientFrontController(
-                        window, client, join, screenRouter, () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."))
+                        window,
+                        client,
+                        join,
+                        screenRouter,
+                        assets.quitDialog(),
+                        () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."))
                 .start();
     }
 

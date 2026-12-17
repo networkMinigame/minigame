@@ -32,19 +32,19 @@ flowchart TD
 
 ## 에셋과 화면 등록
 
-ClientMain은 이름 입력 뒤 LobbyAssetLoader와 DodgeAssetLoader로 ClientAssets를 준비한다. 경기장 이미지는 로비 에셋에서 읽은 객체를 공유한다. 재접속할 때도 같은 에셋 묶음을 사용한다.
+ClientMain은 이름 입력 뒤 LobbyAssetLoader와 DodgeAssetLoader, 로딩 배경으로 ClientAssets를 준비한다. 경기장 이미지는 로비 에셋에서 읽은 객체를 공유한다. 재접속할 때도 같은 에셋 묶음을 사용한다.
 
-화면 생성 방법은 Map<ScreenType, Supplier<ScreenController>>로 등록한다. Router는 로비를 한 번 생성해 보관하고 로딩 취소 시 복귀한다. 경기 화면은 새 로딩마다 생성하여 이전 경기 상태를 재사용하지 않는다.
+화면 생성 방법은 Map<ScreenType, Supplier<ScreenController>>로 등록하며 LOBBY·LOADING·경기 화면이 모두 있어야 한다. Router는 로비를 한 번 생성해 보관하고 로딩 취소 시 복귀한다. 로딩 화면과 경기 화면은 새 로딩마다 생성하여 이전 경기 상태를 재사용하지 않는다.
 
 현재 LOAD_GAME에는 게임 종류가 없으므로 사용할 경기 화면 종류도 Main에서 Router에 전달한다. 여러 게임 중 서버가 고르는 기능은 게임 종류를 프로토콜에 추가할 때 연결한다. Router에는 DodgeController 생성 코드나 DODGE 분기가 없다.
 
 ## 로딩·시작·취소
 
-- LOAD_GAME은 등록된 경기 화면을 준비하고 이전 화면을 비활성화한 뒤 화면 변경을 알린다. Front가 창에 반영하면 같은 loadingId의 LOAD_COMPLETE를 전송한다.
-- START는 준비된 화면에 한 번만 전달한다. DodgeController가 서버의 닉네임·색상·시작 좌표를 반영한다.
-- LOADING에서는 빈 키 입력으로 프레임을 갱신하고 입력 메시지 전송을 막는다. 로딩 중 LEFT는 현재 화면에 전달하고 취소에 대비해 보관한다.
+- LOAD_GAME은 이전 화면을 비활성화하고 로딩 화면으로 바꾼 뒤 경기 화면을 만들어 두기만 한다. 둘 다 성공하면 같은 loadingId의 LOAD_COMPLETE를 전송하고 걸린 시간을 INFO로 남긴다.
+- START는 준비된 경기 화면에 한 번만 전달한 뒤 로딩 화면과 교체한다. DodgeController가 서버의 닉네임·색상·시작 좌표를 반영한 상태로 처음 그려진다.
+- LOADING에서는 빈 키 입력으로 프레임을 갱신하고 입력 메시지 전송을 막는다. 로딩 중 LEFT는 로딩 화면에 전달하고 취소에 대비해 보관한다. 서버가 로딩 중 퇴장을 취소로 처리하고 경기 참가자는 START 명단으로 정하므로 준비한 경기 화면에는 전달하지 않는다.
 - 현재 loadingId의 LOADING_CANCELLED는 로비로 복귀하고 보관한 LEFT를 로비에 반영한 뒤 로비 입력을 재개한다.
-- 생성 실패는 ERROR로 기록하며 LOAD_COMPLETE를 보내지 않는다. 중복·이전 LOAD_GAME, 준비 화면 없는 START, 다른 loadingId의 취소는 무시한다.
+- 화면 생성 실패는 걸린 시간과 함께 ERROR로 기록하며 LOAD_COMPLETE를 보내지 않는다. 로딩 화면에 머물다 서버의 로딩 시간 초과 취소로 로비에 돌아간다. 중복·이전 LOAD_GAME, 준비 화면 없는 START, 다른 loadingId의 취소는 무시한다.
 - RoutePhase는 LOAD_GAME에서 LOBBY → LOADING, START에서 LOADING → GAME, 로딩 취소에서 LOADING → LOBBY로 바뀐다. GAME → LOBBY는 경기 종료 메시지를 정의하는 후속 이슈에서 연결한다.
 - DodgeViewport는 배경 비율을 유지하고 중앙 정사각형에 5×5 경기 좌표를 변환한다. View는 파일·소켓을 다루지 않는다.
 

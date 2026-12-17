@@ -1,15 +1,15 @@
-package networkgame.client.minigame.train.view;
+package networkgame.client.view;
 
 import javax.swing.*;
-import networkgame.client.minigame.train.view.assets.ButtonImages;
+import networkgame.client.assets.ButtonImages;
 
 /** 기본·마우스 올림·누름 그림 세 장으로 그리는 버튼. */
-final class ImageButtons {
+public final class ImageButtons {
 
     private ImageButtons() {}
 
     // 버튼이 포커스를 가져가면 Space·Enter가 버튼을 눌러 버리고, 이후 게임 키 입력도 버튼으로 간다.
-    static JButton create(ButtonImages images, Runnable onClick) {
+    public static JButton create(ButtonImages images, Runnable onClick) {
         JButton button = new JButton(new ImageIcon(images.normal()));
         button.setRolloverIcon(new ImageIcon(images.hover()));
         button.setPressedIcon(new ImageIcon(images.pressed()));

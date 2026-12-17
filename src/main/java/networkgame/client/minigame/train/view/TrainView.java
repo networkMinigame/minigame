@@ -2,8 +2,9 @@ package networkgame.client.minigame.train.view;
 
 import java.awt.*;
 import javax.swing.*;
-import networkgame.client.minigame.train.view.assets.ButtonImages;
+import networkgame.client.assets.ButtonImages;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
+import networkgame.client.view.ImageButtons;
 
 /** 열차 승객 세기 화면. 2×2로 나눠 왼쪽 위 칸에 1P 시점을 그리고, 나머지는 배경색으로 둔다. */
 public final class TrainView extends JPanel {

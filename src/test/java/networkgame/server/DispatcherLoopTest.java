@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
@@ -30,14 +31,16 @@ class DispatcherLoopTest {
         join(100, "모카", 2);
 
         // then
-        assertThat(first).singleElement().isInstanceOfSatisfying(ServerMsg.Welcome.class, welcome -> {
-            assertThat(welcome.id()).isZero();
-            assertThat(welcome.players()).singleElement().satisfies(player -> {
-                assertThat(player.id()).isEqualTo(welcome.id());
-                assertThat(player.name()).isEqualTo("모카");
-                assertThat(player.character()).isZero();
-            });
-        });
+        assertThat(withoutReadyState(first))
+                .singleElement()
+                .isInstanceOfSatisfying(ServerMsg.Welcome.class, welcome -> {
+                    assertThat(welcome.id()).isZero();
+                    assertThat(welcome.players()).singleElement().satisfies(player -> {
+                        assertThat(player.id()).isEqualTo(welcome.id());
+                        assertThat(player.name()).isEqualTo("모카");
+                        assertThat(player.character()).isZero();
+                    });
+                });
     }
 
     @Test
@@ -52,10 +55,12 @@ class DispatcherLoopTest {
         join(1, "구름", 1);
 
         // then
-        assertThat(newcomer).singleElement().isInstanceOfSatisfying(ServerMsg.Welcome.class, welcome -> {
-            assertThat(welcome.id()).isEqualTo(1);
-            assertThat(welcome.players()).extracting(PlayerInfo::name).containsExactly("모카", "구름");
-        });
+        assertThat(withoutReadyState(newcomer))
+                .singleElement()
+                .isInstanceOfSatisfying(ServerMsg.Welcome.class, welcome -> {
+                    assertThat(welcome.id()).isEqualTo(1);
+                    assertThat(welcome.players()).extracting(PlayerInfo::name).containsExactly("모카", "구름");
+                });
     }
 
     @Test
@@ -71,11 +76,13 @@ class DispatcherLoopTest {
         join(1, "구름", 1);
 
         // then
-        assertThat(existing).singleElement().isInstanceOfSatisfying(ServerMsg.Joined.class, joined -> {
-            assertThat(joined.player().id()).isEqualTo(1);
-            assertThat(joined.player().name()).isEqualTo("구름");
-            assertThat(joined.player().character()).isEqualTo(1);
-        });
+        assertThat(withoutReadyState(existing))
+                .singleElement()
+                .isInstanceOfSatisfying(ServerMsg.Joined.class, joined -> {
+                    assertThat(joined.player().id()).isEqualTo(1);
+                    assertThat(joined.player().name()).isEqualTo("구름");
+                    assertThat(joined.player().character()).isEqualTo(1);
+                });
     }
 
     @Test
@@ -93,7 +100,7 @@ class DispatcherLoopTest {
         join(2, "별", 2);
 
         // then
-        assertThat(newcomer)
+        assertThat(withoutReadyState(newcomer))
                 .singleElement()
                 .isInstanceOfSatisfying(
                         ServerMsg.Welcome.class,
@@ -134,7 +141,7 @@ class DispatcherLoopTest {
         join(2, "별", 2);
 
         // then
-        assertThat(newcomer)
+        assertThat(withoutReadyState(newcomer))
                 .singleElement()
                 .isInstanceOfSatisfying(
                         ServerMsg.Welcome.class,
@@ -247,8 +254,8 @@ class DispatcherLoopTest {
         leave(100);
 
         // then
-        assertThat(second).containsExactly(new ServerMsg.Left(0));
-        assertThat(third).containsExactly(new ServerMsg.Left(0));
+        assertThat(withoutReadyState(second)).containsExactly(new ServerMsg.Left(0));
+        assertThat(withoutReadyState(third)).containsExactly(new ServerMsg.Left(0));
     }
 
     @Test
@@ -595,7 +602,7 @@ class DispatcherLoopTest {
         dispatcherLoop.tick(10_001);
 
         // then
-        assertThat(remaining).containsExactly(new ServerMsg.Left(0));
+        assertThat(withoutReadyState(remaining)).containsExactly(new ServerMsg.Left(0));
     }
 
     @Test
@@ -666,13 +673,14 @@ class DispatcherLoopTest {
     }
 
     @Test
-    @DisplayName("입장자의 시작 요청을 받으면 참가자 모두에게 LOAD_GAME을 보낸다")
+    @DisplayName("전원 준비 후 방장의 시작 요청을 받으면 참가자 모두에게 LOAD_GAME을 보낸다")
     void sendsLoadGameToAllParticipants() {
         // given
         List<ServerMsg> first = connect(100);
         join(100, "모카", 0);
         List<ServerMsg> second = connect(200);
         join(200, "구름", 0);
+        ready(200, true);
         first.clear();
         second.clear();
 
@@ -710,6 +718,7 @@ class DispatcherLoopTest {
         join(100, "모카", 0);
         List<ServerMsg> second = connect(200);
         join(200, "구름", 1);
+        ready(200, true);
         long loadingId = requestStart(100, first);
         completeLoading(100, loadingId);
         first.clear();
@@ -728,22 +737,73 @@ class DispatcherLoopTest {
     }
 
     @Test
+    @DisplayName("최소 로딩 시간 전에 전원 로딩을 마치면 2초가 된 tick에 START를 한 번 보낸다")
+    void startsAtMinimumLoadingTime() {
+        // given
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        connect(200);
+        join(200, "구름", 1);
+        ready(200, true);
+        long loadingId = requestStart(100, first);
+        sessionManager.receive(100, new ClientMsg.LoadComplete(loadingId));
+        sessionManager.receive(200, new ClientMsg.LoadComplete(loadingId));
+        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(1_999);
+        List<ServerMsg> beforeMinimum = List.copyOf(first);
+
+        // when
+        dispatcherLoop.tick(2_000);
+        dispatcherLoop.tick(2_033);
+
+        // then
+        assertThat(beforeMinimum).noneMatch(ServerMsg.Start.class::isInstance);
+        assertThat(first).filteredOn(ServerMsg.Start.class::isInstance).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("최소 로딩 시간 전에 참가자가 나가면 START 없이 LOADING_CANCELLED를 보낸다")
+    void cancelsWithoutStartWhenParticipantLeavesBeforeMinimum() {
+        // given
+        List<ServerMsg> first = connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> remaining = connect(200);
+        join(200, "구름", 1);
+        ready(200, true);
+        long loadingId = requestStart(100, first);
+        sessionManager.receive(100, new ClientMsg.LoadComplete(loadingId));
+        sessionManager.receive(200, new ClientMsg.LoadComplete(loadingId));
+        dispatcherLoop.tick(0);
+        remaining.clear();
+
+        // when
+        sessionManager.leave(100);
+        dispatcherLoop.tick(1_900);
+        dispatcherLoop.tick(2_000);
+
+        // then
+        assertThat(remaining).noneMatch(ServerMsg.Start.class::isInstance);
+        assertThat(remaining).contains(new ServerMsg.LoadingCancelled(loadingId));
+    }
+
+    @Test
     @DisplayName("시작 요청 직전에 승인한 이동은 LOAD_GAME보다 먼저 보낸다")
     void sendsPendingMoveBeforeLoadGame() {
         // given
-        connect(100);
+        List<ServerMsg> first = connect(100);
         join(100, "모카", 0);
-        List<ServerMsg> second = connect(200);
+        connect(200);
         join(200, "구름", 1);
-        second.clear();
-        sessionManager.receive(100, new ClientMsg.Move(100, 200, Direction.DOWN));
-        sessionManager.receive(200, new ClientMsg.StartRequest());
+        ready(200, true);
+        first.clear();
+        sessionManager.receive(200, new ClientMsg.Move(100, 200, Direction.DOWN));
+        sessionManager.receive(100, new ClientMsg.StartRequest());
 
         // when
         dispatcherLoop.tick(0);
 
         // then
-        assertThat(second).hasExactlyElementsOfTypes(ServerMsg.Moved.class, ServerMsg.LoadGame.class);
+        assertThat(first).hasExactlyElementsOfTypes(ServerMsg.Moved.class, ServerMsg.LoadGame.class);
     }
 
     @Test
@@ -754,6 +814,7 @@ class DispatcherLoopTest {
         join(100, "모카", 0);
         List<ServerMsg> remaining = connect(200);
         join(200, "구름", 1);
+        ready(200, true);
         long loadingId = requestStart(100, first);
         remaining.clear();
 
@@ -761,7 +822,8 @@ class DispatcherLoopTest {
         leave(100);
 
         // then
-        assertThat(remaining).containsExactly(new ServerMsg.Left(0), new ServerMsg.LoadingCancelled(loadingId));
+        assertThat(withoutReadyState(remaining))
+                .containsExactly(new ServerMsg.Left(0), new ServerMsg.LoadingCancelled(loadingId));
     }
 
     @Test
@@ -772,6 +834,7 @@ class DispatcherLoopTest {
         join(100, "모카", 0);
         List<ServerMsg> second = connect(200);
         join(200, "구름", 1);
+        ready(200, true);
         long loadingId = requestStart(100, first);
         sessionManager.receive(100, new ClientMsg.Pong(0));
         sessionManager.receive(200, new ClientMsg.Pong(0));
@@ -783,8 +846,8 @@ class DispatcherLoopTest {
         dispatcherLoop.tick(10_000);
 
         // then
-        assertThat(first).containsExactly(new ServerMsg.LoadingCancelled(loadingId));
-        assertThat(second).containsExactly(new ServerMsg.LoadingCancelled(loadingId));
+        assertThat(withoutReadyState(first)).containsExactly(new ServerMsg.LoadingCancelled(loadingId));
+        assertThat(withoutReadyState(second)).containsExactly(new ServerMsg.LoadingCancelled(loadingId));
     }
 
     @Test
@@ -795,6 +858,7 @@ class DispatcherLoopTest {
         join(100, "모카", 0);
         List<ServerMsg> second = connect(200);
         join(200, "구름", 1);
+        ready(200, true);
         long loadingId = requestStart(100, first);
         completeLoading(100, loadingId);
         sessionManager.receive(100, new ClientMsg.Pong(0));
@@ -808,8 +872,8 @@ class DispatcherLoopTest {
         dispatcherLoop.tick(10_000);
 
         // then
-        assertThat(first).containsExactly(new ServerMsg.LoadingCancelled(loadingId));
-        assertThat(second).containsExactly(new ServerMsg.LoadingCancelled(loadingId));
+        assertThat(withoutReadyState(first)).containsExactly(new ServerMsg.LoadingCancelled(loadingId));
+        assertThat(withoutReadyState(second)).containsExactly(new ServerMsg.LoadingCancelled(loadingId));
     }
 
     @Test
@@ -820,6 +884,7 @@ class DispatcherLoopTest {
         join(100, "모카", 0);
         List<ServerMsg> remaining = connect(200);
         join(200, "구름", 1);
+        ready(200, true);
         long loadingId = requestStart(100, first);
         completeLoading(100, loadingId);
         completeLoading(200, loadingId);
@@ -827,10 +892,10 @@ class DispatcherLoopTest {
 
         // when
         sessionManager.leave(100);
-        dispatcherLoop.tick(1);
+        dispatcherLoop.tick(2_001);
 
         // then
-        assertThat(remaining).containsExactly(new ServerMsg.Left(0));
+        assertThat(withoutReadyState(remaining)).containsExactly(new ServerMsg.Left(0));
         assertThat(dispatcherLoop.lastResponseMillis(100)).isNull();
     }
 
@@ -842,7 +907,8 @@ class DispatcherLoopTest {
         join(300, "추가참가자", 2);
         List<ServerMsg> responses = connect(100);
         join(100, "모카", 0);
-        long loadingId = requestStart(100, responses);
+        ready(100, true);
+        long loadingId = requestStart(300, responses);
         completeLoading(100, loadingId);
         completeLoading(300, loadingId);
         responses.clear();
@@ -864,7 +930,8 @@ class DispatcherLoopTest {
         join(300, "추가참가자", 2);
         List<ServerMsg> first = connect(100);
         join(100, "모카", 0);
-        long loadingId = requestStart(100, first);
+        ready(100, true);
+        long loadingId = requestStart(300, first);
         completeLoading(100, loadingId);
         completeLoading(300, loadingId);
         leave(100);
@@ -903,6 +970,7 @@ class DispatcherLoopTest {
         join(200, "구름", 1);
         connect(300);
         join(300, "별", 2);
+        ready(300, true);
         responses.clear();
         sessionManager.leave(200);
         sessionManager.receive(100, new ClientMsg.StartRequest());
@@ -926,6 +994,46 @@ class DispatcherLoopTest {
     }
 
     @Test
+    @DisplayName("방장이 아닌 참가자의 시작 요청으로는 로딩을 시작하지 않는다")
+    void ignoresStartFromGuest() {
+        // given
+        List<ServerMsg> host = connect(100);
+        join(100, "모카", 0);
+        connect(200);
+        join(200, "구름", 1);
+        ready(200, true);
+        host.clear();
+
+        // when
+        sessionManager.receive(200, new ClientMsg.StartRequest());
+        dispatcherLoop.tick(0);
+
+        // then
+        assertThat(host).isEmpty();
+    }
+
+    @Test
+    @DisplayName("준비하지 않은 참가자가 있으면 방장의 시작 요청으로 로딩을 시작하지 않는다")
+    void ignoresStartBeforeAllReady() {
+        // given
+        List<ServerMsg> host = connect(100);
+        join(100, "모카", 0);
+        connect(200);
+        join(200, "구름", 1);
+        connect(300);
+        join(300, "별", 2);
+        ready(200, true);
+        host.clear();
+
+        // when
+        sessionManager.receive(100, new ClientMsg.StartRequest());
+        dispatcherLoop.tick(0);
+
+        // then
+        assertThat(host).isEmpty();
+    }
+
+    @Test
     @DisplayName("시작 직전 퇴장으로 한 명만 남으면 경기를 시작하지 않는다")
     void preventsStartWhenDepartureLeavesOnePlayer() {
         // given
@@ -942,6 +1050,104 @@ class DispatcherLoopTest {
 
         // then
         assertThat(remaining).isEmpty();
+    }
+
+    @Test
+    @DisplayName("입장하면 새 참가자를 포함한 입장자 전원이 방장과 준비 목록을 READY_STATE로 받는다")
+    void sendsReadyStateToAllOnJoin() {
+        // given
+        List<ServerMsg> host = connect(100);
+        join(100, "모카", 0);
+        host.clear();
+        List<ServerMsg> newcomer = connect(200);
+
+        // when
+        join(200, "구름", 1);
+
+        // then
+        ServerMsg.ReadyState expected = new ServerMsg.ReadyState(0, List.of(0));
+        assertThat(host)
+                .containsExactly(new ServerMsg.Joined(new PlayerInfo(1, "구름", 1, 956, 470, Direction.DOWN)), expected);
+        assertThat(newcomer).last().isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("참가자가 준비하면 입장자 전원이 그 참가자가 들어간 준비 목록을 받는다")
+    void sendsReadyStateWhenGuestReady() {
+        // given
+        List<ServerMsg> host = connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> guest = connect(200);
+        join(200, "구름", 1);
+        host.clear();
+        guest.clear();
+
+        // when
+        ready(200, true);
+
+        // then
+        ServerMsg.ReadyState expected = new ServerMsg.ReadyState(0, List.of(0, 1));
+        assertThat(host).containsExactly(expected);
+        assertThat(guest).containsExactly(expected);
+    }
+
+    @Test
+    @DisplayName("준비 상태가 바뀌지 않는 READY에는 READY_STATE를 보내지 않는다")
+    void ignoresUnchangedReady() {
+        // given
+        List<ServerMsg> host = connect(100);
+        join(100, "모카", 0);
+        connect(200);
+        join(200, "구름", 1);
+        ready(200, true);
+        host.clear();
+
+        // when
+        ready(200, true);
+        ready(100, false);
+
+        // then
+        assertThat(host).isEmpty();
+    }
+
+    @Test
+    @DisplayName("방장이 나가면 남은 입장자는 다음 입장자를 방장으로 하는 READY_STATE를 받는다")
+    void sendsNewHostOnHostLeave() {
+        // given
+        connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> guest = connect(200);
+        join(200, "구름", 1);
+        guest.clear();
+
+        // when
+        leave(100);
+
+        // then
+        assertThat(guest).containsExactly(new ServerMsg.Left(0), new ServerMsg.ReadyState(1, List.of(1)));
+    }
+
+    @Test
+    @DisplayName("로딩이 취소되면 방장을 뺀 참가자의 준비를 풀고 READY_STATE로 알린다")
+    void resetsReadyWhenLoadingCancelled() {
+        // given
+        List<ServerMsg> host = connect(100);
+        join(100, "모카", 0);
+        connect(200);
+        join(200, "구름", 1);
+        ready(200, true);
+        long loadingId = requestStart(100, host);
+        sessionManager.receive(100, new ClientMsg.Pong(0));
+        sessionManager.receive(200, new ClientMsg.Pong(0));
+        dispatcherLoop.tick(9_000);
+        host.clear();
+
+        // when
+        dispatcherLoop.tick(10_000);
+
+        // then
+        assertThat(host)
+                .containsExactly(new ServerMsg.LoadingCancelled(loadingId), new ServerMsg.ReadyState(0, List.of(0)));
     }
 
     private List<ServerMsg> connect(long sessionId) {
@@ -973,6 +1179,18 @@ class DispatcherLoopTest {
         dispatcherLoop.tick(0);
     }
 
+    private void ready(long sessionId, boolean ready) {
+        sessionManager.receive(sessionId, new ClientMsg.Ready(ready));
+        dispatcherLoop.tick(0);
+    }
+
+    /** READY_STATE를 뺀 응답. 준비 상태와 상관없는 메시지 순서를 확인할 때 쓴다. */
+    private static List<ServerMsg> withoutReadyState(List<ServerMsg> responses) {
+        return responses.stream()
+                .filter(message -> !(message instanceof ServerMsg.ReadyState))
+                .toList();
+    }
+
     private long requestStart(long sessionId, List<ServerMsg> responses) {
         sessionManager.receive(sessionId, new ClientMsg.StartRequest());
         dispatcherLoop.tick(0);
@@ -984,8 +1202,9 @@ class DispatcherLoopTest {
                 .loadingId();
     }
 
+    /** 최소 로딩 시간이 지난 tick에 로딩 완료를 처리한다. 마지막 참가자면 그 tick에 START가 나간다. */
     private void completeLoading(long sessionId, long loadingId) {
         sessionManager.receive(sessionId, new ClientMsg.LoadComplete(loadingId));
-        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(LoadingTiming.MIN_LOADING_MILLIS);
     }
 }

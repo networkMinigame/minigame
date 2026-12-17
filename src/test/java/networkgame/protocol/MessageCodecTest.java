@@ -247,14 +247,14 @@ class MessageCodecTest {
         @DisplayName("READY_STATE는 정해 둔 JSON 한 줄로 바뀌고, 되돌리면 같은 값이다")
         void roundTripsReadyState() {
             // given
-            ServerMsg readyState = new ServerMsg.ReadyState(List.of(0, 1));
+            ServerMsg readyState = new ServerMsg.ReadyState(0, List.of(0, 1));
 
             // when
             String line = MessageCodec.encode(readyState);
             ServerMsg decoded = MessageCodec.decodeServer(line);
 
             // then
-            assertThat(line).isEqualTo(json("{'type':'READY_STATE','readyIds':[0,1]}"));
+            assertThat(line).isEqualTo(json("{'type':'READY_STATE','hostId':0,'readyIds':[0,1]}"));
             assertThat(decoded).isEqualTo(readyState);
         }
 

@@ -20,25 +20,51 @@ import org.junit.jupiter.api.Test;
 
 class ScreenRouterTest {
     @Test
-    @DisplayName("LOAD_GAME은 이전 화면을 비활성화하고 새 경기 화면을 리스너에 알린다")
-    void preparesAndNotifiesGameScreen() throws Exception {
+    @DisplayName("LOAD_GAME은 로딩 화면을 띄우고 경기 화면을 준비한 뒤 LOAD_COMPLETE를 보낸다")
+    void showsLoadingScreenAndPreparesGame() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
             TestScreen lobby = new TestScreen();
+            TestScreen loading = new TestScreen();
             TestScreen game = new TestScreen();
             List<ClientMsg> sent = new ArrayList<>();
             List<ScreenController> shown = new ArrayList<>();
-            ScreenRouter router = createRouter(lobby, () -> game, sent::add);
+            ScreenRouter router = createRouter(lobby, loading, () -> game, sent::add);
             router.setScreenChangeListener(shown::add);
 
             // when
             router.routeServerMessage(new ServerMsg.LoadGame(1));
 
             // then
-            assertThat(shown).containsExactly(game);
-            assertThat(router.currentScreen()).isSameAs(game);
+            assertThat(shown).containsExactly(loading);
+            assertThat(router.currentScreen()).isSameAs(loading);
             assertThat(lobby.deactivations).isEqualTo(1);
             assertThat(sent).containsExactly(new ClientMsg.LoadComplete(1));
+            assertThat(game.messages).isEmpty();
+        });
+    }
+
+    @Test
+    @DisplayName("START는 준비한 경기 화면에 전달한 뒤 로딩 화면과 교체한다")
+    void showsGameScreenOnStart() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            TestScreen loading = new TestScreen();
+            TestScreen game = new TestScreen();
+            List<ScreenController> shown = new ArrayList<>();
+            ScreenRouter router = createRouter(new TestScreen(), loading, () -> game, message -> {});
+            router.setScreenChangeListener(shown::add);
+            router.routeServerMessage(new ServerMsg.LoadGame(1));
+            ServerMsg.Start start = new ServerMsg.Start(List.of());
+
+            // when
+            router.routeServerMessage(start);
+
+            // then
+            assertThat(shown).containsExactly(loading, game);
+            assertThat(router.currentScreen()).isSameAs(game);
+            assertThat(game.messages).containsExactly(start);
+            assertThat(loading.deactivations).isEqualTo(1);
         });
     }
 
@@ -47,8 +73,8 @@ class ScreenRouterTest {
     void blocksInputWhileLoading() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            TestScreen game = new TestScreen();
-            ScreenRouter router = createRouter(new TestScreen(), () -> game, message -> {});
+            TestScreen loading = new TestScreen();
+            ScreenRouter router = createRouter(new TestScreen(), loading, TestScreen::new, message -> {});
             router.routeServerMessage(new ServerMsg.LoadGame(1));
 
             // when
@@ -56,8 +82,8 @@ class ScreenRouterTest {
             router.sendPendingInput();
 
             // then
-            assertThat(game.pressed).isEmpty();
-            assertThat(game.inputSends).isZero();
+            assertThat(loading.pressed).isEmpty();
+            assertThat(loading.inputSends).isZero();
         });
     }
 
@@ -67,7 +93,7 @@ class ScreenRouterTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             TestScreen game = new TestScreen();
-            ScreenRouter router = createRouter(new TestScreen(), () -> game, message -> {});
+            ScreenRouter router = createRouter(new TestScreen(), new TestScreen(), () -> game, message -> {});
             router.routeServerMessage(new ServerMsg.LoadGame(1));
             router.routeServerMessage(new ServerMsg.Start(List.of()));
 
@@ -87,8 +113,8 @@ class ScreenRouterTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             TestScreen lobby = new TestScreen();
-            TestScreen game = new TestScreen();
-            ScreenRouter router = createRouter(lobby, () -> game, message -> {});
+            TestScreen loading = new TestScreen();
+            ScreenRouter router = createRouter(lobby, loading, TestScreen::new, message -> {});
             router.routeServerMessage(new ServerMsg.LoadGame(1));
             router.routeServerMessage(new ServerMsg.LoadingCancelled(1));
 
@@ -100,7 +126,7 @@ class ScreenRouterTest {
             assertThat(router.currentScreen()).isSameAs(lobby);
             assertThat(lobby.pressed).containsExactly(Direction.UP);
             assertThat(lobby.inputSends).isEqualTo(1);
-            assertThat(game.deactivations).isEqualTo(1);
+            assertThat(loading.deactivations).isEqualTo(1);
         });
     }
 
@@ -113,6 +139,7 @@ class ScreenRouterTest {
             List<ClientMsg> sent = new ArrayList<>();
             int[] creations = {0};
             ScreenRouter router = createRouter(
+                    new TestScreen(),
                     new TestScreen(),
                     () -> {
                         if (++creations[0] > 1) throw new IllegalStateException("준비 실패");
@@ -136,7 +163,8 @@ class ScreenRouterTest {
     void rejectsUnregisteredGameScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            Map<ScreenType, Supplier<ScreenController>> factories = Map.of(ScreenType.LOBBY, TestScreen::new);
+            Map<ScreenType, Supplier<ScreenController>> factories =
+                    Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, TestScreen::new);
 
             // when / then
             assertThatThrownBy(() -> new ScreenRouter(factories, ScreenType.DODGE, message -> {}))
@@ -146,28 +174,54 @@ class ScreenRouterTest {
     }
 
     @Test
+    @DisplayName("등록하지 않은 로딩 화면은 라우터 구성 시 거부한다")
+    void rejectsUnregisteredLoadingScreen() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            Map<ScreenType, Supplier<ScreenController>> factories =
+                    Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.DODGE, TestScreen::new);
+
+            // when / then
+            assertThatThrownBy(() -> new ScreenRouter(factories, ScreenType.DODGE, message -> {}))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("LOADING");
+        });
+    }
+
+    @Test
     @DisplayName("로딩 취소 뒤 다시 준비하면 등록된 함수로 새 경기 화면을 만든다")
     void createsFreshGameScreenForNewLoading() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            TestScreen lobby = new TestScreen();
-            ScreenRouter router = createRouter(lobby, TestScreen::new, message -> {});
+            List<TestScreen> games = new ArrayList<>();
+            Supplier<ScreenController> gameFactory = () -> {
+                TestScreen game = new TestScreen();
+                games.add(game);
+                return game;
+            };
+            ScreenRouter router = createRouter(new TestScreen(), new TestScreen(), gameFactory, message -> {});
             router.routeServerMessage(new ServerMsg.LoadGame(1));
-            ScreenController firstGame = router.currentScreen();
             router.routeServerMessage(new ServerMsg.LoadingCancelled(1));
 
             // when
             router.routeServerMessage(new ServerMsg.LoadGame(2));
+            router.routeServerMessage(new ServerMsg.Start(List.of()));
 
             // then
-            assertThat(router.currentScreen()).isNotSameAs(firstGame).isNotSameAs(lobby);
+            assertThat(games).hasSize(2);
+            assertThat(router.currentScreen()).isSameAs(games.get(1));
         });
     }
 
     private static ScreenRouter createRouter(
-            ScreenController lobby, Supplier<ScreenController> gameFactory, Consumer<ClientMsg> send) {
+            ScreenController lobby,
+            ScreenController loading,
+            Supplier<ScreenController> gameFactory,
+            Consumer<ClientMsg> send) {
         return new ScreenRouter(
-                Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.DODGE, gameFactory), ScreenType.DODGE, send);
+                Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading, ScreenType.DODGE, gameFactory),
+                ScreenType.DODGE,
+                send);
     }
 
     private static final class TestScreen implements ScreenController {

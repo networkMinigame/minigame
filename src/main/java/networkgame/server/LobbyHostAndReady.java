@@ -7,7 +7,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 
 /** DispatcherLoop 스레드에서만 사용하므로 락을 두지 않는다. */
-final class LobbyReadiness {
+final class LobbyHostAndReady {
     private static final int MIN_PLAYERS_TO_START = 2;
 
     private final Set<Integer> playerIdsInEntryOrder = new LinkedHashSet<>();

@@ -6,10 +6,10 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import networkgame.game.MiniGame;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
 import org.junit.jupiter.api.DisplayName;
@@ -18,9 +18,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class GameMoveBroadcastTest {
+    private static final long LOADING_START_MILLIS = -LoadingTiming.MIN_LOADING_MILLIS;
+
     private final SessionManager sessionManager = new SessionManager();
-    private final GameManager gameManager = new GameManager();
-    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, gameManager);
+    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager);
 
     @ParameterizedTest
     @ValueSource(ints = {2, 3, 4})
@@ -28,8 +29,11 @@ class GameMoveBroadcastTest {
     void sendsSameStateToEveryParticipant(int playerCount) {
         // given
         List<List<ServerMsg>> responses = startGame(playerCount);
-        ServerMsg.GameMoveState expected =
-                new ServerMsg.GameMoveState(gameManager.currentGame().playerMoveStates());
+        ServerMsg.Start start = startMessage(responses.getFirst());
+        List<GamePlayerState> initialStates = start.players().stream()
+                .map(player -> new GamePlayerState(player.id(), player.x(), player.y(), Direction.DOWN))
+                .toList();
+        ServerMsg.GameMoveState expected = new ServerMsg.GameMoveState(initialStates);
 
         // when
         dispatcherLoop.tick(33);
@@ -58,7 +62,7 @@ class GameMoveBroadcastTest {
     void doesNotSendGameStateWhileLoading() {
         // given
         List<List<ServerMsg>> responses = joinPlayers(2);
-        requestStartAndReadLoadingId(responses.getFirst());
+        requestStartAndReadLoadingId(responses.getFirst(), responses.size());
 
         // when
         dispatcherLoop.tick(33);
@@ -142,16 +146,17 @@ class GameMoveBroadcastTest {
     void sendsUpdatedModelState() {
         // given
         List<List<ServerMsg>> responses = startGame(2);
-        MiniGame game = gameManager.currentGame();
-        game.setPressedDirections(0, Set.of(Direction.RIGHT));
-        game.updateGame(100);
+        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+        dispatcherLoop.tick(0);
 
         // when
         dispatcherLoop.tick(33);
 
         // then
         assertThat(gameMoveStates(responses.getFirst()))
-                .containsExactly(new ServerMsg.GameMoveState(game.playerMoveStates()));
+                .containsExactly(new ServerMsg.GameMoveState(List.of(
+                        new GamePlayerState(0, 1.566, 1.5, Direction.RIGHT),
+                        new GamePlayerState(1, 3.5, 3.5, Direction.DOWN))));
     }
 
     @Test
@@ -188,14 +193,36 @@ class GameMoveBroadcastTest {
         assertThat(gameMoveStates(responses.get(1))).isEmpty();
     }
 
+    @Test
+    @DisplayName("같은 주기에 타임아웃된 참가자는 상태 목록과 수신 대상에서 제외한다")
+    void excludesTimedOutPlayerBeforeBroadcast() {
+        // given
+        List<List<ServerMsg>> responses = startGame(3);
+        sessionManager.receive(100, new ClientMsg.Pong(0));
+        sessionManager.receive(102, new ClientMsg.Pong(0));
+        dispatcherLoop.tick(9_000);
+        responses.forEach(List::clear);
+
+        // when
+        dispatcherLoop.tick(10_000);
+
+        // then
+        assertThat(gameMoveStates(responses.getFirst()))
+                .singleElement()
+                .satisfies(serverMsg -> assertThat(serverMsg.players())
+                        .extracting(GamePlayerState::id)
+                        .containsExactly(0, 2));
+        assertThat(gameMoveStates(responses.get(1))).isEmpty();
+    }
+
     private List<List<ServerMsg>> startGame(int playerCount) {
         List<List<ServerMsg>> responses = joinPlayers(playerCount);
-        long loadingId = requestStartAndReadLoadingId(responses.getFirst());
+        long loadingId = requestStartAndReadLoadingId(responses.getFirst(), responses.size());
         for (int index = 0; index < playerCount; index++) {
             sessionManager.receive(100 + index, new ClientMsg.LoadComplete(loadingId));
+            sessionManager.receive(100 + index, new ClientMsg.Pong(0));
         }
         dispatcherLoop.tick(0);
-        for (List<ServerMsg> recipient : responses) recipient.clear();
         return responses;
     }
 
@@ -206,13 +233,16 @@ class GameMoveBroadcastTest {
             responses.add(registerSession(sessionId));
             sessionManager.receive(sessionId, new ClientMsg.Join("참가자" + index, index));
         }
-        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(LOADING_START_MILLIS);
         return responses;
     }
 
-    private long requestStartAndReadLoadingId(List<ServerMsg> responses) {
+    private long requestStartAndReadLoadingId(List<ServerMsg> responses, int playerCount) {
+        for (int index = 1; index < playerCount; index++) {
+            sessionManager.receive(100 + index, new ClientMsg.Ready(true));
+        }
         sessionManager.receive(100, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
+        dispatcherLoop.tick(LOADING_START_MILLIS);
         return responses.stream()
                 .filter(ServerMsg.LoadGame.class::isInstance)
                 .map(ServerMsg.LoadGame.class::cast)
@@ -230,6 +260,14 @@ class GameMoveBroadcastTest {
             }
         });
         return responses;
+    }
+
+    private ServerMsg.Start startMessage(List<ServerMsg> responses) {
+        return responses.stream()
+                .filter(ServerMsg.Start.class::isInstance)
+                .map(ServerMsg.Start.class::cast)
+                .findFirst()
+                .orElseThrow();
     }
 
     private List<ServerMsg.GameMoveState> gameMoveStates(List<ServerMsg> responses) {

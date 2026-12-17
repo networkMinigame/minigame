@@ -47,7 +47,7 @@ public class WriteHandler extends SessionHandler {
             out.write(outputMessage.getBytes(UTF_8));
             out.write('\n');
             out.flush();
-            log.atLevel(MessageLog.level(serverMsg)).log("송신 {}", outputMessage);
+            log.atLevel(MessageLog.logLevelFor(serverMsg)).log("송신 {}", outputMessage);
             if (serverMsg instanceof ServerMsg.Reject) {
                 return; // SessionHandler의 finally에서 전송 완료 후 연결을 닫는다.
             }
