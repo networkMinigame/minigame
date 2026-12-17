@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongFunction;
 import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
@@ -79,15 +80,16 @@ class DodgeScreenIntegrationTest {
                 window[0] = new JFrame();
                 Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
                         ScreenType.LOBBY,
-                                () -> new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
-                        ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
+                        () -> new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send));
+                LongFunction<ScreenController> loadingFactory =
+                        loadingStartedNanos -> new LoadingController(assets.loadingBackground(), loadingStartedNanos);
                 EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
                 gameFactories.put(
                         MiniGameType.DODGE,
                         () -> new DodgeController(
                                 assets.dodge(),
                                 character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
-                ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
+                ScreenRouter router = new ScreenRouter(factories, loadingFactory, gameFactories, client::send);
                 new ClientFrontController(
                                 window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
                         .start();

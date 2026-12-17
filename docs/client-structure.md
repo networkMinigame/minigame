@@ -34,7 +34,7 @@ flowchart TD
 
 ClientMain은 이름 입력 뒤 LobbyAssetLoader와 DodgeAssetLoader, 로딩 배경으로 ClientAssets를 준비한다. 경기장 이미지는 로비 에셋에서 읽은 객체를 공유한다. 재접속할 때도 같은 에셋 묶음을 사용한다.
 
-로비·로딩 화면은 Map<ScreenType, Supplier<ScreenController>>로, 경기 화면은 EnumMap<MiniGameType, Supplier<ScreenController>>로 등록한다. LOBBY·LOADING과 모든 MiniGameType의 경기 화면이 있어야 하며, 빠지면 Router 생성 때 실패한다. Router는 로비를 한 번 생성해 보관하고 로딩 취소 시 복귀한다. 로딩 화면과 경기 화면은 새 로딩마다 생성하여 이전 경기 상태를 재사용하지 않는다.
+로비 화면은 Map<ScreenType, Supplier<ScreenController>>로, 로딩 화면은 LongFunction<ScreenController>로, 경기 화면은 EnumMap<MiniGameType, Supplier<ScreenController>>로 등록한다. 로딩 화면 함수는 Router가 LOAD_GAME을 받은 시각(System.nanoTime)을 받아, 진행 바와 로딩 경과 로그가 같은 시작 시각을 쓴다. 모든 MiniGameType의 경기 화면이 있어야 하며, 빠지면 Router 생성 때 실패한다. Router는 로비를 한 번 생성해 보관하고 로딩 취소 시 복귀한다. 로딩 화면과 경기 화면은 새 로딩마다 생성하여 이전 경기 상태를 재사용하지 않는다.
 
 미니게임 종류는 서버가 골라 LOAD_GAME의 `gameType`에 싣는다. Router는 그 값으로 경기 화면 생성 함수를 찾을 뿐이고 DodgeController 생성 코드나 DODGE 분기가 없다.
 

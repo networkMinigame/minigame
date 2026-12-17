@@ -6,6 +6,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.LongFunction;
 import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -95,15 +96,17 @@ public class ClientMain {
         JFrame window = new JFrame();
         ReconnectController reconnect =
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
-        Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
-                ScreenType.LOBBY, () -> new LobbyController(assets.lobby(), walkArea, client::send),
-                ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
+        Map<ScreenType, Supplier<ScreenController>> screenFactories =
+                Map.of(ScreenType.LOBBY, () -> new LobbyController(assets.lobby(), walkArea, client::send));
+        LongFunction<ScreenController> loadingScreenFactory =
+                loadingStartedNanos -> new LoadingController(assets.loadingBackground(), loadingStartedNanos);
         EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories = new EnumMap<>(MiniGameType.class);
         gameScreenFactories.put(
                 MiniGameType.DODGE,
                 () -> new DodgeController(
                         assets.dodge(), character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
-        ScreenRouter screenRouter = new ScreenRouter(screenFactories, gameScreenFactories, client::send);
+        ScreenRouter screenRouter =
+                new ScreenRouter(screenFactories, loadingScreenFactory, gameScreenFactories, client::send);
         new ClientFrontController(
                         window,
                         client,

@@ -103,7 +103,8 @@ class ReconnectControllerTest {
             JFrame nextWindow = new JFrame();
             reconnectedWindow.set(nextWindow);
             ScreenRouter router = new ScreenRouter(
-                    Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, TestScreen::new),
+                    Map.of(ScreenType.LOBBY, TestScreen::new),
+                    loadingStartedNanos -> new TestScreen(),
                     new EnumMap<>(
                             Map.<MiniGameType, Supplier<ScreenController>>of(MiniGameType.DODGE, TestScreen::new)),
                     connected::send);
