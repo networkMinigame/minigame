@@ -51,11 +51,12 @@ public record TrainAssets(
     }
 
     private static List<Map<Direction, BufferedImage>> loadPassengerIdles() throws IOException {
-        List<Map<Direction, BufferedImage>> idles = new ArrayList<>(TrainCarriage.PASSENGER_APPEARANCE_COUNT);
+        List<Map<Direction, BufferedImage>> idleByAppearance =
+                new ArrayList<>(TrainCarriage.PASSENGER_APPEARANCE_COUNT);
         for (int appearance = 0; appearance < TrainCarriage.PASSENGER_APPEARANCE_COUNT; appearance++) {
-            idles.add(loadIdleOfCat(FIRST_PASSENGER_CAT + appearance));
+            idleByAppearance.add(loadIdleOfCat(FIRST_PASSENGER_CAT + appearance));
         }
-        return List.copyOf(idles);
+        return List.copyOf(idleByAppearance);
     }
 
     private static Map<Direction, BufferedImage> loadIdleOfCat(int cat) throws IOException {
