@@ -46,7 +46,8 @@ public record TrainAssets(
     }
 
     public BufferedImage passengerIdle(int appearance, Direction facingDirection) {
-        return passengerIdleByAppearance.get(appearance).get(facingDirection);
+        Map<Direction, BufferedImage> idleByDirection = passengerIdleByAppearance.get(appearance);
+        return idleByDirection.get(facingDirection);
     }
 
     private static List<Map<Direction, BufferedImage>> loadPassengerIdles() throws IOException {
