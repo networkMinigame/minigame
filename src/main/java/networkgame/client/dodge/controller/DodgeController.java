@@ -2,8 +2,8 @@ package networkgame.client.dodge.controller;
 
 import java.awt.image.BufferedImage;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
-import java.util.function.IntFunction;
 import javax.swing.JComponent;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.dodge.model.DodgeState;
@@ -24,7 +24,8 @@ public final class DodgeController implements ScreenController {
     private Set<Direction> lastSentDirections = Set.of();
     private boolean inputEnabled;
 
-    public DodgeController(DodgeAssets assets, IntFunction<BufferedImage> catSprite, Consumer<ClientMsg> send) {
+    public DodgeController(
+            DodgeAssets assets, BiFunction<Integer, Direction, BufferedImage> catSprite, Consumer<ClientMsg> send) {
         this.send = send;
         view = new DodgeView(state::findAll, assets, catSprite);
         log.info("경기 화면 준비 완료");
@@ -43,6 +44,7 @@ public final class DodgeController implements ScreenController {
     @Override
     public void handleServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
+            case ServerMsg.GameMoveState movement -> state.applyMovement(movement.players());
             case ServerMsg.Left left -> {
                 state.removeByPlayerId(left.id());
                 log.info(

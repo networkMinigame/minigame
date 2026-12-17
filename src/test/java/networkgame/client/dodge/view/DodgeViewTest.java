@@ -8,10 +8,11 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingUtilities;
+import networkgame.client.dodge.model.DodgePlayer;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.dodge.view.assets.DodgeAssets;
 import networkgame.client.dodge.view.assets.DogSprites;
-import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.Direction;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,17 +36,19 @@ class DodgeViewTest {
     @DisplayName("실제 참가자의 색상 번호와 시작 좌표로 고양이를 그린다")
     void drawsServerAssignedPlayers() throws Exception {
         // given
-        List<GamePlayerInfo> players =
-                List.of(new GamePlayerInfo(3, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5));
+        List<DodgePlayer> players = List.of(
+                new DodgePlayer(3, "Dong9", 2, 1.5, 1.5, Direction.DOWN),
+                new DodgePlayer(1, "박지호", 0, 3.5, 3.5, Direction.DOWN));
         BufferedImage output = image(1000, 600, Color.BLACK);
         List<Integer> drawnCharacters = new ArrayList<>();
 
         // when
         SwingUtilities.invokeAndWait(() -> {
-            DodgeView view = new DodgeView(() -> players, assets(image(1000, 600, Color.BLACK)), character -> {
-                drawnCharacters.add(character);
-                return image(10, 10, character == 2 ? Color.RED : Color.BLUE);
-            });
+            DodgeView view =
+                    new DodgeView(() -> players, assets(image(1000, 600, Color.BLACK)), (character, direction) -> {
+                        drawnCharacters.add(character);
+                        return image(10, 10, character == 2 ? Color.RED : Color.BLUE);
+                    });
             paint(view, output);
         });
 
@@ -60,7 +63,7 @@ class DodgeViewTest {
     @DisplayName("창 크기가 달라도 논리 좌표를 변환한 위치에 고양이를 그린다")
     void drawsAtConvertedPosition(int width, int height) throws Exception {
         // given
-        GamePlayerInfo player = new GamePlayerInfo(3, "Dong9", 2, 1.5, 1.5);
+        DodgePlayer player = new DodgePlayer(3, "Dong9", 2, 1.5, 1.5, Direction.DOWN);
         DodgeViewport viewport = DodgeViewport.fitToWindow(width, height, 1000, 600);
         BufferedImage output = image(width, height, Color.BLACK);
 
@@ -69,7 +72,7 @@ class DodgeViewTest {
             DodgeView view = new DodgeView(
                     () -> List.of(player),
                     assets(image(1000, 600, Color.BLACK)),
-                    character -> image(10, 10, Color.RED));
+                    (character, direction) -> image(10, 10, Color.RED));
             paint(view, output);
         });
 
@@ -90,15 +93,15 @@ class DodgeViewTest {
         SwingUtilities.invokeAndWait(() -> {
             paint(
                     new DodgeView(
-                            () -> List.of(new GamePlayerInfo(0, "Dong9", 0, 1.5, 1.5)),
+                            () -> List.of(new DodgePlayer(0, "Dong9", 0, 1.5, 1.5, Direction.DOWN)),
                             assets(image(1000, 600, Color.BLACK)),
-                            character -> image(10, 10, Color.RED)),
+                            (character, direction) -> image(10, 10, Color.RED)),
                     first);
             paint(
                     new DodgeView(
-                            () -> List.of(new GamePlayerInfo(0, "박지호", 0, 1.5, 1.5)),
+                            () -> List.of(new DodgePlayer(0, "박지호", 0, 1.5, 1.5, Direction.DOWN)),
                             assets(image(1000, 600, Color.BLACK)),
-                            character -> image(10, 10, Color.RED)),
+                            (character, direction) -> image(10, 10, Color.RED)),
                     second);
         });
 
@@ -110,8 +113,9 @@ class DodgeViewTest {
     @DisplayName("다시 그릴 때 최신 참가자 목록을 읽어 퇴장한 고양이를 남기지 않는다")
     void redrawsCurrentPlayerList() throws Exception {
         // given
-        List<GamePlayerInfo> players = new ArrayList<>(
-                List.of(new GamePlayerInfo(3, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5)));
+        List<DodgePlayer> players = new ArrayList<>(List.of(
+                new DodgePlayer(3, "Dong9", 2, 1.5, 1.5, Direction.DOWN),
+                new DodgePlayer(1, "박지호", 0, 3.5, 3.5, Direction.DOWN)));
         BufferedImage before = image(1000, 600, Color.BLACK);
         BufferedImage after = image(1000, 600, Color.BLACK);
 
@@ -119,7 +123,7 @@ class DodgeViewTest {
             DodgeView view = new DodgeView(
                     () -> List.copyOf(players),
                     assets(image(1000, 600, Color.BLACK)),
-                    character -> image(10, 10, Color.RED));
+                    (character, direction) -> image(10, 10, Color.RED));
             paint(view, before);
 
             // when

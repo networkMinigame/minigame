@@ -62,6 +62,9 @@ public final class ScreenRouter {
             case ServerMsg.LoadGame load -> startLoading(load);
             case ServerMsg.Start start -> handleStart(start);
             case ServerMsg.LoadingCancelled cancelled -> handleLoadingCancelled(cancelled);
+            case ServerMsg.GameMoveState movement -> {
+                if (routePhase == RoutePhase.GAME) currentScreen.handleServerMessage(movement);
+            }
             case ServerMsg.Left left -> {
                 if (routePhase == RoutePhase.LOADING) departuresDuringLoading.add(left);
                 currentScreen.handleServerMessage(left);

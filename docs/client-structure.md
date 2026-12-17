@@ -47,6 +47,8 @@ ClientMain은 이름 입력 뒤 LobbyAssetLoader와 DodgeAssetLoader, 로딩 배
 - 화면 생성 실패는 걸린 시간과 함께 ERROR로 기록하며 LOAD_COMPLETE를 보내지 않는다. 로딩 화면에 머물다 서버의 로딩 시간 초과 취소로 로비에 돌아간다. 중복·이전 LOAD_GAME, 준비 화면 없는 START, 다른 loadingId의 취소는 무시한다.
 - RoutePhase는 LOAD_GAME에서 LOBBY → LOADING, START에서 LOADING → GAME, 로딩 취소에서 LOADING → LOBBY로 바뀐다. GAME → LOBBY는 경기 종료 메시지를 정의하는 후속 이슈에서 연결한다.
 - START 이후 DodgeController는 공용 입력 전송 타이머가 전달한 방향 집합이 직전 전송과 다를 때만 GAME_MOVE_INPUT을 보낸다. 모든 방향키를 떼거나 창이 포커스를 잃으면 다음 전송 주기에 빈 집합을 보내고, 이동 중 화면이 비활성화되면 즉시 빈 집합을 전송 큐에 넣는다.
+- ScreenRouter는 GAME일 때만 GAME_MOVE_STATE를 현재 경기 화면에 전달한다. 로비와 로딩 중에 도착한 상태는 버리며 다음 경기에 재사용하지 않는다.
+- DodgeState는 START의 참가자 ID·이름·색상과 시작 위치를 저장한다. 처음에는 아래를 보고, 이후에는 EDT에서 본인을 포함한 각 참가자의 좌표와 방향을 서버 값으로 갱신한다. 명단에 없는 ID는 무시하므로 LEFT로 제거된 참가자가 늦은 메시지로 다시 나타나지 않는다. DodgeView는 매 프레임 최신 위치와 방향에 맞는 고양이 그림을 표시한다.
 - DodgeViewport는 배경 비율을 유지하고 중앙 정사각형에 5×5 경기 좌표를 변환한다. View는 파일·소켓을 다루지 않는다.
 
 ## 화면별 코드 구성

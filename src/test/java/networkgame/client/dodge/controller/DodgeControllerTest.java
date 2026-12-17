@@ -15,6 +15,7 @@ import networkgame.client.dodge.view.assets.DogSprites;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -44,7 +45,7 @@ class DodgeControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             DodgeController controller = new DodgeController(
                     assets(background),
-                    character -> {
+                    (character, direction) -> {
                         drawnCharacters.add(character);
                         return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
                     },
@@ -71,7 +72,7 @@ class DodgeControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             DodgeController controller = new DodgeController(
                     assets(background),
-                    character -> {
+                    (character, direction) -> {
                         drawnCharacters.add(character);
                         return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
                     },
@@ -97,7 +98,7 @@ class DodgeControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             DodgeController controller = new DodgeController(
                     assets(background),
-                    character -> {
+                    (character, direction) -> {
                         drawnCharacters.add(character);
                         return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
                     },
@@ -163,9 +164,38 @@ class DodgeControllerTest {
                         new ClientMsg.GameMoveInput(Set.of(Direction.UP)), new ClientMsg.GameMoveInput(Set.of()));
     }
 
+    @Test
+    @DisplayName("서버 방향으로 그리며 퇴장 뒤 늦게 도착한 상태로 고양이를 복원하지 않는다")
+    void rendersServerDirectionAfterLeave() throws Exception {
+        // given
+        List<Direction> drawnDirections = new ArrayList<>();
+        BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
+        SwingUtilities.invokeAndWait(() -> {
+            DodgeController controller = new DodgeController(
+                    assets(image),
+                    (character, direction) -> {
+                        drawnDirections.add(direction);
+                        return image;
+                    },
+                    message -> {});
+            controller.handleServerMessage(new ServerMsg.Start(
+                    List.of(new GamePlayerInfo(0, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5))));
+            controller.handleServerMessage(new ServerMsg.Left(0));
+
+            // when
+            controller.handleServerMessage(new ServerMsg.GameMoveState(
+                    List.of(new GamePlayerState(0, 2, 1, Direction.UP), new GamePlayerState(1, 3, 3, Direction.LEFT))));
+            controller.updateFrame(Set.of(Direction.RIGHT));
+            render(controller);
+        });
+
+        // then
+        assertThat(drawnDirections).containsExactly(Direction.LEFT);
+    }
+
     private static DodgeController createController(List<ClientMsg> sent) {
         BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
-        return new DodgeController(assets(image), character -> image, sent::add);
+        return new DodgeController(assets(image), (character, direction) -> image, sent::add);
     }
 
     private static void render(DodgeController controller) {
