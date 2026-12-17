@@ -6,6 +6,10 @@ public final class TrainCarriage {
     public static final int MAX_PLAYERS = 4;
 
     public static final FootPosition ENTRY = new FootPosition(91, 676);
+    public static final double PLAYER_MIN_X = ENTRY.x();
+    public static final double PLAYER_MAX_X = 2600;
+    // 실제로 움직여 보며 정할 임시값이다.
+    public static final double PLAYER_PIXELS_PER_SECOND = 400;
 
     public static final double FLOOR_MIN_X = 200;
     public static final double FLOOR_MAX_X = 2600;
