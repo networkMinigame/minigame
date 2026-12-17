@@ -1,16 +1,22 @@
 package networkgame.client.minigame.train.view;
 
 import java.awt.*;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
+import java.util.List;
+import java.util.function.Supplier;
 import javax.swing.*;
 import networkgame.client.assets.ButtonImages;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.view.ImageButtons;
+import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerState;
 
 /** 열차 승객 세기 화면. 2×2로 나눠 왼쪽 위 칸에 1P 시점을 그리고, 나머지는 배경색으로 둔다. */
 public final class TrainView extends JPanel {
 
     // 출처: resources/train/layout.json의 camera. 한 칸에 보이는 객차 영역이다.
-    private static final int CELL_WIDTH = 1280;
+    private static final int CELL_WIDTH = TrainCamera.VIEW_WIDTH;
     private static final int CELL_HEIGHT = 720;
     private static final int GRID_COLUMNS = 2;
     private static final int GRID_ROWS = 2;
@@ -18,18 +24,24 @@ public final class TrainView extends JPanel {
     private static final int GRID_HEIGHT = CELL_HEIGHT * GRID_ROWS;
     // 출처: resources/train/layout.json의 player. 객차 픽셀 기준이다.
     private static final int SPRITE_SIZE = 147;
-    private static final int ENTRY_FOOT_X = 91;
-    private static final int ENTRY_FOOT_Y = 676;
     private static final int BAG_SIZE = 88;
     private static final int BAG_OFFSET_X_FACING_RIGHT = -7;
+    private static final int BAG_OFFSET_X_FACING_LEFT = 64;
     private static final int BAG_OFFSET_Y = 51;
-    // 입장 직후라 카메라가 객차 왼쪽 끝(입구)에 있다.
-    private static final int ENTRANCE_CAMERA_X = 0;
+    // 로비와 같은 빠르기다. 로비는 16ms 프레임 3번마다 걷기 그림을 넘긴다.
+    private static final long RUN_FRAME_NANOS = 48_000_000;
 
     private final TrainAssets trainAssets;
+    private final Supplier<GamePlayerState> firstPlayerState;
+    private double lastPaintedPlayerX = Double.NaN;
 
-    public TrainView(TrainAssets trainAssets, ButtonImages quitButtonImages, Runnable onQuitClicked) {
+    public TrainView(
+            TrainAssets trainAssets,
+            ButtonImages quitButtonImages,
+            Runnable onQuitClicked,
+            Supplier<GamePlayerState> firstPlayerState) {
         this.trainAssets = trainAssets;
+        this.firstPlayerState = firstPlayerState;
         // PR #86 로딩 화면과 같은 색이라 넘어올 때 남는 영역 색이 바뀌지 않는다.
         setBackground(Color.BLACK);
         // 그림은 paintComponent가 그리고, 레이아웃은 버튼을 오른쪽 위에 얹는 데만 쓴다.
@@ -44,7 +56,7 @@ public final class TrainView extends JPanel {
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
             fitGridToPanel(canvas);
-            drawFirstPlayerCell(canvas);
+            drawFirstPlayerCell(canvas, firstPlayerState.get());
         } finally {
             canvas.dispose();
         }
@@ -67,34 +79,48 @@ public final class TrainView extends JPanel {
     }
 
     // 객차가 칸 밖으로 넘치지 않게 자른다.
-    private void drawFirstPlayerCell(Graphics2D canvas) {
+    private void drawFirstPlayerCell(Graphics2D canvas, GamePlayerState player) {
         Graphics2D cell = (Graphics2D) canvas.create();
         try {
             cell.clipRect(0, 0, CELL_WIDTH, CELL_HEIGHT);
             // 카메라가 오른쪽으로 가면 객차는 왼쪽으로 밀려 보이므로 반대 방향으로 옮긴다.
             // 이후에는 layout.json의 좌표(객차 픽셀)를 그대로 넣어 그린다.
-            cell.translate(-ENTRANCE_CAMERA_X, 0);
+            cell.translate(-TrainCamera.leftXFollowing(player.x()), 0);
             cell.drawImage(trainAssets.carriage(), 0, 0, null);
-            drawEnteringPlayer(cell);
+            drawPlayer(cell, player);
         } finally {
             cell.dispose();
         }
     }
 
-    // 입장 위치는 발밑 가운데라 그림 왼쪽 위는 (발X - 반 폭, 발Y - 높이)다.
-    // 오른쪽을 보면 가방이 등 뒤에 오므로 가방을 먼저 그린다.
-    private void drawEnteringPlayer(Graphics2D cell) {
-        int spriteLeft = ENTRY_FOOT_X - SPRITE_SIZE / 2;
-        int spriteTop = ENTRY_FOOT_Y - SPRITE_SIZE;
+    // 위치는 발밑 가운데라 그림 왼쪽 위는 (발X - 반 폭, 발Y - 높이)다.
+    // 가방은 등 뒤에 오므로 먼저 그린다. 가방 오프셋은 발이 아니라 스프라이트 왼쪽 위 기준이다.
+    private void drawPlayer(Graphics2D cell, GamePlayerState player) {
+        double spriteLeft = player.x() - SPRITE_SIZE / 2.0;
+        double spriteTop = player.y() - SPRITE_SIZE;
+        boolean facingLeft = player.direction() == Direction.LEFT;
+        boolean walking = player.x() != lastPaintedPlayerX;
+        lastPaintedPlayerX = player.x();
 
-        drawBagFacingRight(cell, spriteLeft, spriteTop);
-        cell.drawImage(trainAssets.player(), spriteLeft, spriteTop, SPRITE_SIZE, SPRITE_SIZE, null);
+        int bagOffsetX = facingLeft ? BAG_OFFSET_X_FACING_LEFT : BAG_OFFSET_X_FACING_RIGHT;
+        drawAt(cell, trainAssets.bag(), spriteLeft + bagOffsetX, spriteTop + BAG_OFFSET_Y, BAG_SIZE);
+        BufferedImage sprite = walking ? runFrame(facingLeft) : idleFrame(facingLeft);
+        drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
     }
 
-    // 가방 오프셋은 발이 아니라 스프라이트 왼쪽 위 기준이다.
-    private void drawBagFacingRight(Graphics2D cell, int spriteLeft, int spriteTop) {
-        int bagLeft = spriteLeft + BAG_OFFSET_X_FACING_RIGHT;
-        int bagTop = spriteTop + BAG_OFFSET_Y;
-        cell.drawImage(trainAssets.bag(), bagLeft, bagTop, BAG_SIZE, BAG_SIZE, null);
+    private BufferedImage idleFrame(boolean facingLeft) {
+        return facingLeft ? trainAssets.playerIdleLeft() : trainAssets.playerIdleRight();
+    }
+
+    private BufferedImage runFrame(boolean facingLeft) {
+        List<BufferedImage> frames = facingLeft ? trainAssets.playerRunLeft() : trainAssets.playerRunRight();
+        return frames.get((int) ((System.nanoTime() / RUN_FRAME_NANOS) % frames.size()));
+    }
+
+    // drawImage(int, int)는 좌표를 정수로 잘라 걸을 때 흔들려서, 실수 위치를 변환 행렬로 넘긴다.
+    private static void drawAt(Graphics2D cell, BufferedImage image, double left, double top, double size) {
+        AffineTransform transform = AffineTransform.getTranslateInstance(left, top);
+        transform.scale(size / image.getWidth(), size / image.getHeight());
+        cell.drawImage(image, transform, null);
     }
 }
