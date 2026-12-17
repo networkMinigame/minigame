@@ -1,6 +1,7 @@
 package networkgame.client.controller;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -10,6 +11,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +21,7 @@ public final class ScreenRouter {
     private static final Logger log = LoggerFactory.getLogger(ScreenRouter.class);
     private final ScreenController lobbyScreen;
     private final Map<ScreenType, Supplier<ScreenController>> screenFactories;
-    private final ScreenType gameScreenType;
+    private final EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories;
     private final Consumer<ClientMsg> send;
     private Consumer<ScreenController> screenChangeListener = screen -> {};
     private final List<ServerMsg.Left> departuresDuringLoading = new ArrayList<>();
@@ -32,13 +34,13 @@ public final class ScreenRouter {
 
     public ScreenRouter(
             Map<ScreenType, Supplier<ScreenController>> screenFactories,
-            ScreenType gameScreenType,
+            EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories,
             Consumer<ClientMsg> send) {
         this.screenFactories = Map.copyOf(screenFactories);
-        this.gameScreenType = Objects.requireNonNull(gameScreenType);
+        this.gameScreenFactories = new EnumMap<>(gameScreenFactories);
         this.send = send;
         requireRegisteredScreen(ScreenType.LOADING);
-        requireRegisteredScreen(gameScreenType);
+        requireAllGameScreens();
         this.lobbyScreen = createScreen(ScreenType.LOBBY);
         this.currentScreen = lobbyScreen;
     }
@@ -57,7 +59,7 @@ public final class ScreenRouter {
 
     public void routeServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
-            case ServerMsg.LoadGame load -> startLoading(load.loadingId());
+            case ServerMsg.LoadGame load -> startLoading(load);
             case ServerMsg.Start start -> handleStart(start);
             case ServerMsg.LoadingCancelled cancelled -> handleLoadingCancelled(cancelled);
             case ServerMsg.Left left -> {
@@ -88,7 +90,8 @@ public final class ScreenRouter {
         return loadingId != null && loadingId.longValue() == candidateLoadingId;
     }
 
-    private void startLoading(long requestedLoadingId) {
+    private void startLoading(ServerMsg.LoadGame load) {
+        long requestedLoadingId = load.loadingId();
         if (isDuplicateOrOlderLoadingRequest(requestedLoadingId)) {
             log.debug("중복 또는 이전 LOAD_GAME 무시 loadingId={}", requestedLoadingId);
             return;
@@ -96,12 +99,17 @@ public final class ScreenRouter {
         enterLoadingPhase(requestedLoadingId);
         try {
             showLoadingScreen();
-            prepareGameScreen();
+            prepareGameScreen(load.gameType());
         } catch (RuntimeException error) {
-            log.error("경기 화면 준비 실패 loadingId={} elapsedMs={}", requestedLoadingId, elapsedLoadingMillis(), error);
+            log.error(
+                    "경기 화면 준비 실패 loadingId={} gameType={} elapsedMs={}",
+                    requestedLoadingId,
+                    load.gameType(),
+                    elapsedLoadingMillis(),
+                    error);
             return;
         }
-        sendLoadComplete(requestedLoadingId);
+        sendLoadComplete(load);
     }
 
     private void enterLoadingPhase(long requestedLoadingId) {
@@ -117,13 +125,17 @@ public final class ScreenRouter {
         replaceCurrentScreen(createScreen(ScreenType.LOADING));
     }
 
-    private void prepareGameScreen() {
-        preparedGameScreen = createScreen(gameScreenType);
+    private void prepareGameScreen(MiniGameType gameType) {
+        preparedGameScreen = createGameScreen(gameType);
     }
 
-    private void sendLoadComplete(long requestedLoadingId) {
-        send.accept(new ClientMsg.LoadComplete(requestedLoadingId));
-        log.info("경기 화면 준비 및 LOAD_COMPLETE 전송 loadingId={} elapsedMs={}", requestedLoadingId, elapsedLoadingMillis());
+    private void sendLoadComplete(ServerMsg.LoadGame load) {
+        send.accept(new ClientMsg.LoadComplete(load.loadingId()));
+        log.info(
+                "경기 화면 준비 및 LOAD_COMPLETE 전송 loadingId={} gameType={} elapsedMs={}",
+                load.loadingId(),
+                load.gameType(),
+                elapsedLoadingMillis());
     }
 
     private long elapsedLoadingMillis() {
@@ -191,6 +203,22 @@ public final class ScreenRouter {
         if (!screenFactories.containsKey(screenType)) {
             throw new IllegalArgumentException("등록되지 않은 화면: " + screenType);
         }
+    }
+
+    private void requireAllGameScreens() {
+        for (MiniGameType gameType : MiniGameType.values()) {
+            if (!gameScreenFactories.containsKey(gameType)) {
+                throw new IllegalArgumentException("등록되지 않은 경기 화면: " + gameType);
+            }
+        }
+    }
+
+    private ScreenController createGameScreen(MiniGameType gameType) {
+        Supplier<ScreenController> factory = gameScreenFactories.get(gameType);
+        if (factory == null) {
+            throw new IllegalArgumentException("등록되지 않은 경기 화면: " + gameType);
+        }
+        return Objects.requireNonNull(factory.get(), "경기 화면 생성 결과가 없습니다: " + gameType);
     }
 
     private ScreenController createScreen(ScreenType screenType) {
