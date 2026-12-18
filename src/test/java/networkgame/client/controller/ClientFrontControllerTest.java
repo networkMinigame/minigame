@@ -72,6 +72,7 @@ class ClientFrontControllerTest {
                 game = new RecordingScreen("경기 화면");
                 return game;
             });
+            gameFactories.put(MiniGameType.TRAIN, () -> new RecordingScreen("열차 화면"));
             ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
             new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), router, quitDialogAssets, () -> {})
                     .start();

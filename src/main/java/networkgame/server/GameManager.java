@@ -7,6 +7,8 @@ import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeArena;
 import networkgame.game.dodge.DodgeMatch;
+import networkgame.game.train.TrainCarriage;
+import networkgame.game.train.TrainMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
@@ -106,12 +108,14 @@ final class GameManager {
     private static boolean canStartWith(MiniGameType type, int playerCount) {
         return switch (type) {
             case DODGE -> DodgeArena.canStartWith(playerCount);
+            case TRAIN -> TrainCarriage.canStartWith(playerCount);
         };
     }
 
-    private static MiniGame createMatch(MiniGameType type, List<PlayerInfo> players) {
+    private MiniGame createMatch(MiniGameType type, List<PlayerInfo> players) {
         return switch (type) {
             case DODGE -> new DodgeMatch(players);
+            case TRAIN -> new TrainMatch(players, random);
         };
     }
 

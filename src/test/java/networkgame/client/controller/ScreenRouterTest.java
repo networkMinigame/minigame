@@ -251,6 +251,7 @@ class ScreenRouterTest {
             Supplier<ScreenController> dodgeFactory) {
         EnumMap<MiniGameType, Supplier<ScreenController>> factories = new EnumMap<>(MiniGameType.class);
         factories.put(MiniGameType.DODGE, dodgeFactory);
+        factories.put(MiniGameType.TRAIN, TestScreen::new);
         return factories;
     }
 

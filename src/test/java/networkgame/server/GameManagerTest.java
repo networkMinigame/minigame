@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeMatch;
+import networkgame.game.train.TrainMatch;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.MiniGameType;
@@ -95,20 +96,34 @@ class GameManagerTest {
         Optional<ServerMsg.LoadGame> result = fixedManager.tryStartGame(100, players, sessionIds, 0);
 
         // then
-        assertThat(random.requestedBounds).containsExactly(1);
+        assertThat(random.requestedBounds).containsExactly(2);
         assertThat(result).map(ServerMsg.LoadGame::gameType).contains(MiniGameType.DODGE);
         assertThat(fixedManager.currentGame()).isInstanceOf(DodgeMatch.class);
     }
 
     @ParameterizedTest(name = "{0}명")
     @ValueSource(ints = {2, 3, 4})
-    @DisplayName("돌진 피하기는 2~4명일 때 후보가 된다")
-    void includesDodgeForSupportedPlayerCount(int playerCount) {
+    @DisplayName("돌진 피하기와 열차 승객 세기는 2~4명일 때 후보가 된다")
+    void includesDodgeAndTrainForSupportedPlayerCount(int playerCount) {
         // when
         List<MiniGameType> candidates = GameManager.startableTypes(playerCount);
 
         // then
-        assertThat(candidates).containsExactly(MiniGameType.DODGE);
+        assertThat(candidates).containsExactly(MiniGameType.DODGE, MiniGameType.TRAIN);
+    }
+
+    @Test
+    @DisplayName("두 번째 후보를 뽑으면 열차 승객 세기 경기를 보관한다")
+    void createsTrainMatchWhenTrainIsPicked() {
+        // given
+        GameManager trainManager = new GameManager(new FixedIndexRandom(1));
+
+        // when
+        Optional<ServerMsg.LoadGame> result = trainManager.tryStartGame(100, players, sessionIds, 0);
+
+        // then
+        assertThat(result).map(ServerMsg.LoadGame::gameType).contains(MiniGameType.TRAIN);
+        assertThat(trainManager.currentGame()).isInstanceOf(TrainMatch.class);
     }
 
     @ParameterizedTest(name = "{0}명")

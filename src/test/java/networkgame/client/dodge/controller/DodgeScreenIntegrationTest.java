@@ -38,6 +38,8 @@ import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.loading.controller.LoadingController;
 import networkgame.client.loading.view.LoadingView;
 import networkgame.client.lobby.controller.LobbyController;
+import networkgame.client.minigame.train.controller.TrainController;
+import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.client.network.Client;
@@ -74,6 +76,7 @@ class DodgeScreenIntegrationTest {
         assets = new ClientAssets(
                 lobby,
                 DodgeAssetLoader.load(lobby.arena()),
+                TrainAssets.load(),
                 QuitDialogAssets.load(),
                 ResourceImages.read("map/loading-noticeboard.png"));
     }
@@ -92,8 +95,9 @@ class DodgeScreenIntegrationTest {
         JFrame[] window = new JFrame[1];
         SwingUtilities.invokeAndWait(() -> {
             window[0] = new JFrame();
+            LobbyController lobby = new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send);
             Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
-                    ScreenType.LOBBY, () -> new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
+                    ScreenType.LOBBY, () -> lobby,
                     ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
             EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
             gameFactories.put(
@@ -102,6 +106,8 @@ class DodgeScreenIntegrationTest {
                             assets.dodge(),
                             (character, direction) -> assets.lobby().sprite(character, direction, false, 0),
                             client::send));
+            gameFactories.put(
+                    MiniGameType.TRAIN, () -> new TrainController(assets.train(), lobby.localPlayerId(), client::send));
             ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
             new ClientFrontController(
                             window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
