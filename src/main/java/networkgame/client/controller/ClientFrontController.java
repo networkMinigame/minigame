@@ -92,7 +92,7 @@ public final class ClientFrontController {
         ArrowKeys keys = new ArrowKeys(window);
         timers = new Timer[] {
             new Timer(FRAME_MILLIS, event -> screenRouter.updateFrame(keys.pressed())),
-            new Timer(INPUT_SEND_MILLIS, event -> screenRouter.sendPendingInput())
+            new Timer(INPUT_SEND_MILLIS, event -> screenRouter.sendPendingInput(keys.pressed()))
         };
     }
 

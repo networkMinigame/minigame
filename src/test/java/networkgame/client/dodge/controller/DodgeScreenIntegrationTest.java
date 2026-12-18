@@ -3,8 +3,13 @@ package networkgame.client.dodge.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
+import java.awt.Component;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
+import java.awt.KeyboardFocusManager;
+import java.awt.event.KeyEvent;
+import java.awt.event.WindowEvent;
+import java.awt.event.WindowFocusListener;
 import java.awt.image.BufferedImage;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -15,6 +20,8 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.FutureTask;
 import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
@@ -25,6 +32,7 @@ import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.controller.ScreenRouter;
 import networkgame.client.controller.ScreenType;
+import networkgame.client.dodge.model.DodgePlayer;
 import networkgame.client.dodge.view.DodgeView;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.loading.controller.LoadingController;
@@ -33,12 +41,14 @@ import networkgame.client.lobby.controller.LobbyController;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.client.network.Client;
+import networkgame.game.dodge.DodgeMatch;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.MessageCodec;
 import networkgame.protocol.MiniGameType;
+import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
 import networkgame.util.Utf8LineReader;
 import org.junit.jupiter.api.AfterEach;
@@ -48,6 +58,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DodgeScreenIntegrationTest {
     private static ClientAssets assets;
@@ -70,32 +81,35 @@ class DodgeScreenIntegrationTest {
     @BeforeEach
     void connectTwoClients() throws Exception {
         listener = new ServerSocket(0, 2, InetAddress.getLoopbackAddress());
-        for (String name : List.of("Dong9", "박지호")) {
-            Client client = new Client(listener.getInetAddress().getHostAddress(), listener.getLocalPort());
-            Socket socket = listener.accept();
-            socket.setSoTimeout(3000);
-            JFrame[] window = new JFrame[1];
-            SwingUtilities.invokeAndWait(() -> {
-                window[0] = new JFrame();
-                Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
-                        ScreenType.LOBBY,
-                                () -> new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
-                        ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
-                EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
-                gameFactories.put(
-                        MiniGameType.DODGE,
-                        () -> new DodgeController(
-                                assets.dodge(),
-                                character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
-                ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
-                new ClientFrontController(
-                                window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
-                        .start();
-            });
-            Peer peer = new Peer(client, socket, new Utf8LineReader(socket.getInputStream()), window[0]);
-            peers.add(peer);
-            assertThat(MessageCodec.decodeClient(peer.input().readLine())).isEqualTo(new ClientMsg.Join(name, 0));
-        }
+        connectClient("Dong9");
+        connectClient("박지호");
+    }
+
+    private void connectClient(String name) throws Exception {
+        Client client = new Client(listener.getInetAddress().getHostAddress(), listener.getLocalPort());
+        Socket socket = listener.accept();
+        socket.setSoTimeout(3000);
+        JFrame[] window = new JFrame[1];
+        SwingUtilities.invokeAndWait(() -> {
+            window[0] = new JFrame();
+            Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
+                    ScreenType.LOBBY, () -> new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
+                    ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
+            EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
+            gameFactories.put(
+                    MiniGameType.DODGE,
+                    () -> new DodgeController(
+                            assets.dodge(),
+                            (character, direction) -> assets.lobby().sprite(character, direction, false, 0),
+                            client::send));
+            ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
+            new ClientFrontController(
+                            window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
+                    .start();
+        });
+        Peer peer = new Peer(client, socket, new Utf8LineReader(socket.getInputStream()), window[0]);
+        peers.add(peer);
+        assertThat(MessageCodec.decodeClient(peer.input().readLine())).isEqualTo(new ClientMsg.Join(name, 0));
     }
 
     @AfterEach
@@ -116,7 +130,7 @@ class DodgeScreenIntegrationTest {
     @DisplayName("두 TCP 클라이언트가 START의 닉네임 색상 좌표를 같은 화면으로 표시한다")
     void rendersSameMatchOnBothClients(int width, int height) throws Exception {
         // given
-        prepareBothScreens();
+        prepareScreens();
 
         // when
         for (Peer peer : peers) deliver(peer, START);
@@ -133,7 +147,7 @@ class DodgeScreenIntegrationTest {
     @DisplayName("START 직후 LEFT를 받아도 중복 START가 퇴장한 참가자를 복원하지 않는다")
     void doesNotRestoreDepartedPlayerOnDuplicateStart() throws Exception {
         // given
-        prepareBothScreens();
+        prepareScreens();
         for (Peer peer : peers) deliver(peer, START, new ServerMsg.Left(1));
         int[] before = render(peers.getFirst(), 1000, 650);
 
@@ -149,7 +163,7 @@ class DodgeScreenIntegrationTest {
     @DisplayName("경기 화면에서 창을 닫으면 두 TCP 연결과 Reader Writer가 종료된다")
     void closesConnectionsAndNetworkThreadsInGame() throws Exception {
         // given
-        prepareBothScreens();
+        prepareScreens();
         for (Peer peer : peers) deliver(peer, START);
         List<Thread> networkThreads = Thread.getAllStackTraces().entrySet().stream()
                 .filter(entry -> Arrays.stream(entry.getValue())
@@ -166,7 +180,106 @@ class DodgeScreenIntegrationTest {
         assertThat(networkThreads).hasSize(4).allMatch(thread -> !thread.isAlive());
     }
 
-    private void prepareBothScreens() throws Exception {
+    @Test
+    @DisplayName("포커스를 가진 경기 창만 방향을 전송하고 포커스를 잃으면 빈 입력을 보낸다")
+    void stopsFocusedClientOnFocusLoss() throws Exception {
+        // given
+        prepareScreens();
+        for (Peer peer : peers) deliver(peer, START);
+
+        // when
+        Peer active = pressUpInFocusedWindow();
+        Peer other = peers.getFirst().equals(active) ? peers.getLast() : peers.getFirst();
+        ClientMsg move = MessageCodec.decodeClient(active.input().readLine());
+        SwingUtilities.invokeAndWait(() -> {
+            WindowEvent lost = new WindowEvent(active.window(), WindowEvent.WINDOW_LOST_FOCUS);
+            for (WindowFocusListener listener : active.window().getWindowFocusListeners()) {
+                listener.windowLostFocus(lost);
+            }
+        });
+        ClientMsg stop = MessageCodec.decodeClient(active.input().readLine());
+        List<ClientMsg> otherMessages = deliver(other);
+
+        // then
+        assertThat(move).isEqualTo(new ClientMsg.GameMoveInput(Set.of(Direction.UP)));
+        assertThat(stop).isEqualTo(new ClientMsg.GameMoveInput(Set.of()));
+        assertThat(otherMessages).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2, 3, 4})
+    @DisplayName("한 창에서 보낸 방향을 서버 경기 모델이 계산하면 모든 TCP 참가자 화면에 같은 이동이 보인다")
+    void rendersServerMovementOnAllClients(int count) throws Exception {
+        // given
+        List<PlayerInfo> players = new ArrayList<>();
+        for (int id = 0; id < count; id++) {
+            String name = List.of("Dong9", "박지호", "모카", "구름").get(id);
+            if (id >= peers.size()) connectClient(name);
+            players.add(new PlayerInfo(id, name, id, 0, 0, Direction.DOWN));
+        }
+        DodgeMatch match = new DodgeMatch(players);
+        prepareScreens();
+        List<GamePlayerInfo> startPositions = match.startingPlayers();
+        for (Peer peer : peers) deliver(peer, new ServerMsg.Start(startPositions));
+
+        // when
+        Peer active = pressUpInFocusedWindow();
+        ClientMsg.GameMoveInput input = (ClientMsg.GameMoveInput)
+                MessageCodec.decodeClient(active.input().readLine());
+        match.setPressedDirections(peers.indexOf(active), input.pressedDirections());
+        match.updateGame(250);
+        ServerMsg.GameMoveState movement = new ServerMsg.GameMoveState(match.playerMoveStates());
+        for (Peer peer : peers) deliver(peer, movement);
+
+        // then
+        int playerId = peers.indexOf(active);
+        assertThat(movement.players().get(playerId).y())
+                .isLessThan(startPositions.get(playerId).y());
+        int[] expected = renderServerPositions(match);
+        for (Peer peer : peers) {
+            assertThat(Arrays.equals(render(peer, 1000, 650), expected))
+                    .as("참가자 %d의 화면이 서버 위치와 방향을 반영하는지", peers.indexOf(peer))
+                    .isTrue();
+        }
+    }
+
+    private static int[] renderServerPositions(DodgeMatch match) throws Exception {
+        // 클라이언트의 메시지 처리 경로를 거치지 않고 서버 모델에서 기대 화면을 만든다.
+        List<DodgePlayer> players = match.participants().stream()
+                .map(p -> new DodgePlayer(
+                        p.playerId(),
+                        p.name(),
+                        p.character(),
+                        p.position().x(),
+                        p.position().y(),
+                        p.facingDirection()))
+                .toList();
+        return render(
+                () -> new DodgeView(
+                        () -> players,
+                        List::of,
+                        assets.dodge(),
+                        (character, direction) -> assets.lobby().sprite(character, direction, false, 0)),
+                1000,
+                650);
+    }
+
+    private Peer pressUpInFocusedWindow() throws Exception {
+        FutureTask<Peer> pressUp = new FutureTask<>(() -> {
+            Peer active = peers.stream()
+                    .filter(peer -> peer.window().isFocused())
+                    .findFirst()
+                    .orElseThrow();
+            KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                    .dispatchEvent(new KeyEvent(
+                            active.window(), KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
+            return active;
+        });
+        SwingUtilities.invokeAndWait(pressUp);
+        return pressUp.get();
+    }
+
+    private void prepareScreens() throws Exception {
         for (Peer peer : peers) {
             assertThat(deliver(peer, new ServerMsg.LoadGame(1, MiniGameType.DODGE)))
                     .containsExactly(new ClientMsg.LoadComplete(1));
@@ -200,12 +313,17 @@ class DodgeScreenIntegrationTest {
     }
 
     private static int[] render(Peer peer, int width, int height) throws Exception {
+        return render(peer.window()::getContentPane, width, height);
+    }
+
+    private static int[] render(Supplier<Component> screen, int width, int height) throws Exception {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         SwingUtilities.invokeAndWait(() -> {
-            peer.window().getContentPane().setSize(width, height);
+            Component view = screen.get();
+            view.setSize(width, height);
             Graphics2D graphics = image.createGraphics();
             try {
-                peer.window().getContentPane().paint(graphics);
+                view.paint(graphics);
             } finally {
                 graphics.dispose();
             }

@@ -15,7 +15,7 @@ public interface ScreenController {
 
     void updateFrame(Set<Direction> pressed);
 
-    default void sendPendingInput() {}
+    default void sendPendingInput(Set<Direction> pressed) {}
 
     /** 화면 교체나 연결 종료 시 입력을 비활성화한다. 같은 화면에 여러 번 호출될 수 있다. */
     default void deactivate() {}

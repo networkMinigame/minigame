@@ -6,6 +6,7 @@ import java.util.List;
 import networkgame.protocol.Direction;
 import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.GamePlayerState;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -87,7 +88,10 @@ class DodgeStateTest {
 
         // then
         assertThat(started).isTrue();
-        assertThat(state.players()).containsExactlyElementsOf(players);
+        assertThat(state.players())
+                .containsExactly(
+                        new DodgePlayer(3, "Dong9", 2, 1.5, 1.5, Direction.DOWN),
+                        new DodgePlayer(1, "박지호", 0, 3.5, 3.5, Direction.DOWN));
     }
 
     @Test
@@ -105,7 +109,9 @@ class DodgeStateTest {
 
         // then
         assertThat(restarted).isFalse();
-        assertThat(state.players()).containsExactlyElementsOf(originalPlayers);
+        assertThat(state.players())
+                .containsExactlyElementsOf(
+                        originalPlayers.stream().map(DodgePlayer::atStart).toList());
     }
 
     @Test
@@ -120,7 +126,7 @@ class DodgeStateTest {
         state.removeByPlayerId(1);
 
         // then
-        assertThat(state.players()).containsExactly(remaining);
+        assertThat(state.players()).containsExactly(DodgePlayer.atStart(remaining));
     }
 
     @Test
@@ -137,6 +143,43 @@ class DodgeStateTest {
         state.start(players);
 
         // then
-        assertThat(state.players()).containsExactly(remaining);
+        assertThat(state.players()).containsExactly(DodgePlayer.atStart(remaining));
+    }
+
+    @Test
+    @DisplayName("순서가 바뀐 이동 상태를 반복 수신해도 ID별 이름과 색상을 유지하고 좌표와 방향만 바꾼다")
+    void updatesExistingPlayersById() {
+        // given
+        DodgeState state = new DodgeState();
+        state.start(List.of(new GamePlayerInfo(3, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5)));
+        List<GamePlayerState> gamePlayerStates = List.of(
+                new GamePlayerState(1, 2.5, 3.5, Direction.LEFT), new GamePlayerState(3, 1.5, 1.0, Direction.UP));
+
+        // when
+        state.applyMovement(gamePlayerStates);
+        state.applyMovement(gamePlayerStates);
+
+        // then
+        assertThat(state.players())
+                .containsExactly(
+                        new DodgePlayer(3, "Dong9", 2, 1.5, 1.0, Direction.UP),
+                        new DodgePlayer(1, "박지호", 0, 2.5, 3.5, Direction.LEFT));
+    }
+
+    @Test
+    @DisplayName("목록에 없는 ID의 이동 상태는 무시한다")
+    void ignoresMovementOfUnknownIds() {
+        // given
+        DodgeState state = new DodgeState();
+        GamePlayerInfo remaining = new GamePlayerInfo(3, "Dong9", 2, 1.5, 1.5);
+        state.start(List.of(remaining, new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5)));
+        state.removeByPlayerId(1);
+
+        // when
+        state.applyMovement(
+                List.of(new GamePlayerState(1, 2, 3, Direction.UP), new GamePlayerState(9, 1, 2, Direction.LEFT)));
+
+        // then
+        assertThat(state.players()).containsExactly(DodgePlayer.atStart(remaining));
     }
 }

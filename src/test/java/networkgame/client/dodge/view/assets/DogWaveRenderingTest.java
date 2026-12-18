@@ -22,6 +22,27 @@ class DogWaveRenderingTest {
     private static final Map<Direction, Color> RUN_COLORS =
             Map.of(Direction.RIGHT, Color.BLUE, Direction.LEFT, Color.GREEN, Direction.DOWN, Color.MAGENTA);
 
+    @Test
+    @DisplayName("지원하지 않는 위쪽 예고를 건너뛰고 함께 받은 돌진은 그린다")
+    void skipsUnsupportedWarning() throws Exception {
+        // given
+        BufferedImage output = image(500, 500);
+        ServerMsg.DogWaveState wave = new ServerMsg.DogWaveState(List.of(
+                new DogState(1, Direction.UP, 1, DogState.Phase.WARNING, 1.5, 5),
+                new DogState(2, Direction.RIGHT, 2, DogState.Phase.CHARGING, 2, 2.5)));
+
+        // when
+        SwingUtilities.invokeAndWait(() -> {
+            DodgeController controller = startGame();
+            controller.handleServerMessage(wave);
+            paint(controller, output);
+        });
+
+        // then
+        assertThat(pixel(output, 1.5, 5)).isEqualTo(Color.BLACK.getRGB());
+        assertThat(pixel(output, 2, 2.5)).isEqualTo(Color.BLUE.getRGB());
+    }
+
     @ParameterizedTest
     @CsvSource({"RIGHT, 1000, 600, 0, 1.5, 2, 1.5", "LEFT, 600, 900, 5, 1.5, 3, 1.5", "DOWN, 1500, 500, 1.5, 0, 1.5, 2"
     })
@@ -94,7 +115,8 @@ class DogWaveRenderingTest {
             run.put(direction, List.of(sprite(color)));
         });
         DodgeAssets assets = new DodgeAssets(sprite(Color.BLACK), new DogSprites(ready, run));
-        DodgeController controller = new DodgeController(assets, character -> sprite(Color.WHITE));
+        DodgeController controller =
+                new DodgeController(assets, (character, direction) -> sprite(Color.WHITE), ignored -> {});
         controller.handleServerMessage(new ServerMsg.Start(List.of()));
         return controller;
     }

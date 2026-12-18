@@ -8,27 +8,28 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.IntFunction;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import javax.swing.JPanel;
+import networkgame.client.dodge.model.DodgePlayer;
 import networkgame.client.dodge.view.assets.DodgeAssets;
+import networkgame.protocol.Direction;
 import networkgame.protocol.DogState;
-import networkgame.protocol.GamePlayerInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class DodgeView extends JPanel {
     private static final Logger log = LoggerFactory.getLogger(DodgeView.class);
-    private final Supplier<List<GamePlayerInfo>> players;
+    private final Supplier<List<DodgePlayer>> players;
     private final Supplier<List<DogState>> dogs;
     private final DodgeAssets assets;
-    private final IntFunction<BufferedImage> catSprite;
+    private final BiFunction<Integer, Direction, BufferedImage> catSprite;
 
     public DodgeView(
-            Supplier<List<GamePlayerInfo>> players,
+            Supplier<List<DodgePlayer>> players,
             Supplier<List<DogState>> dogs,
             DodgeAssets assets,
-            IntFunction<BufferedImage> catSprite) {
+            BiFunction<Integer, Direction, BufferedImage> catSprite) {
         this.players = players;
         this.dogs = dogs;
         this.assets = assets;
@@ -63,10 +64,10 @@ public final class DodgeView extends JPanel {
                     (int) Math.round(viewport.backgroundHeight()),
                     null);
             DogWaveRenderer.draw(canvas, viewport, assets.dogs(), dogs.get());
-            List<GamePlayerInfo> sortedPlayers = players.get().stream()
-                    .sorted(Comparator.comparingDouble(GamePlayerInfo::y))
+            List<DodgePlayer> sortedPlayers = players.get().stream()
+                    .sorted(Comparator.comparingDouble(DodgePlayer::y))
                     .toList();
-            for (GamePlayerInfo player : sortedPlayers) {
+            for (DodgePlayer player : sortedPlayers) {
                 drawPlayer(canvas, viewport, player);
             }
         } finally {
@@ -74,11 +75,12 @@ public final class DodgeView extends JPanel {
         }
     }
 
-    private void drawPlayer(Graphics2D canvas, DodgeViewport viewport, GamePlayerInfo player) {
+    private void drawPlayer(Graphics2D canvas, DodgeViewport viewport, DodgePlayer player) {
         int size = Math.max(1, (int) Math.round(viewport.cellSize() * 0.6));
         int x = (int) Math.round(viewport.toScreenX(player.x()));
         int y = (int) Math.round(viewport.toScreenY(player.y()));
-        canvas.drawImage(catSprite.apply(player.character()), x - size / 2, y - size / 2, size, size, null);
+        canvas.drawImage(
+                catSprite.apply(player.character(), player.direction()), x - size / 2, y - size / 2, size, size, null);
         canvas.setFont(getFont().deriveFont(Font.BOLD, (float) (viewport.cellSize() * 0.2)));
         int padding = Math.max(1, size / 10);
         int labelWidth = canvas.getFontMetrics().stringWidth(player.name()) + padding * 2;
