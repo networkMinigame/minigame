@@ -10,6 +10,8 @@ import java.util.function.Supplier;
 import javax.swing.*;
 import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.input.ArrowKeys;
+import networkgame.client.minigame.train.model.TrainPlayer;
+import networkgame.client.minigame.train.model.TrainState;
 import networkgame.client.minigame.train.view.TrainView;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.view.FullScreenWindow;
@@ -17,7 +19,6 @@ import networkgame.client.view.QuitDialog;
 import networkgame.game.train.Passenger;
 import networkgame.game.train.TrainMatch;
 import networkgame.protocol.Direction;
-import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PlayerInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +51,7 @@ public final class TrainPreview {
         FlatLightLaf.setup();
         JFrame window = new JFrame("열차 승객 세기");
         TrainMatch match = createPreviewMatch();
+        TrainState trainState = new TrainState(match.playerMoveStates());
         ArrowKeys keys = new ArrowKeys(window);
         Timer frameTimer = new Timer(FRAME_MILLIS, null);
         Runnable onQuitRequested = () -> quitIfConfirmed(window, quitDialogAssets, frameTimer);
@@ -60,15 +62,15 @@ public final class TrainPreview {
                 onQuitRequested.run();
             }
         });
-        Supplier<GamePlayerState> currentFirstPlayerState = () -> firstPlayerState(match);
+        Supplier<TrainPlayer> currentFirstPlayer = () -> trainState.findByPlayerId(FIRST_PLAYER_ID);
         Supplier<List<Passenger>> firstPlayerPassengers = () -> match.passengersOf(FIRST_PLAYER_ID);
         TrainView view = new TrainView(
-                trainAssets, quitDialogAssets.quit(), onQuitRequested, currentFirstPlayerState, firstPlayerPassengers);
+                trainAssets, quitDialogAssets.quit(), onQuitRequested, currentFirstPlayer, firstPlayerPassengers);
         window.setContentPane(view);
         FullScreenWindow.coverScreen(window);
         FullScreenWindow.bindEscape(window, onQuitRequested);
         window.setVisible(true);
-        advanceEachFrame(frameTimer, match, keys, view);
+        advanceEachFrame(frameTimer, match, trainState, keys, view);
     }
 
     // 경기는 2명부터라 화면에 그리지 않는 2P를 함께 넣는다.
@@ -79,24 +81,19 @@ public final class TrainPreview {
         return new TrainMatch(players, new SplittableRandom());
     }
 
-    // Timer는 EDT에서 돌아서 경기 모델을 한 스레드만 다룬다. 밀리초 미만 나머지는 다음 프레임으로 넘긴다.
-    private static void advanceEachFrame(Timer frameTimer, TrainMatch match, ArrowKeys keys, TrainView view) {
+    // Timer는 EDT에서 돌아서 경기 모델과 화면 상태를 한 스레드만 다룬다. 밀리초 미만 나머지는 다음 프레임으로 넘긴다.
+    private static void advanceEachFrame(
+            Timer frameTimer, TrainMatch match, TrainState trainState, ArrowKeys keys, TrainView view) {
         long[] lastFrameNanos = {System.nanoTime()};
         frameTimer.addActionListener(event -> {
             long elapsedMillis = (System.nanoTime() - lastFrameNanos[0]) / 1_000_000;
             lastFrameNanos[0] += elapsedMillis * 1_000_000;
             match.setPressedDirections(FIRST_PLAYER_ID, keys.pressed());
             match.updateGame(elapsedMillis);
+            trainState.moveAll(match.playerMoveStates());
             view.repaint();
         });
         frameTimer.start();
-    }
-
-    private static GamePlayerState firstPlayerState(TrainMatch match) {
-        return match.playerMoveStates().stream()
-                .filter(state -> state.id() == FIRST_PLAYER_ID)
-                .findFirst()
-                .orElseThrow();
     }
 
     private static void quitIfConfirmed(JFrame window, QuitDialogAssets quitDialogAssets, Timer frameTimer) {

@@ -8,11 +8,11 @@ import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.*;
 import networkgame.client.assets.ButtonImages;
+import networkgame.client.minigame.train.model.TrainPlayer;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.view.ImageButtons;
 import networkgame.game.train.Passenger;
 import networkgame.protocol.Direction;
-import networkgame.protocol.GamePlayerState;
 
 /** 열차 승객 세기 화면. 2×2로 나눠 왼쪽 위 칸에 1P 시점을 그리고, 나머지는 배경색으로 둔다. */
 public final class TrainView extends JPanel {
@@ -34,18 +34,17 @@ public final class TrainView extends JPanel {
     private static final long RUN_FRAME_NANOS = 48_000_000;
 
     private final TrainAssets trainAssets;
-    private final Supplier<GamePlayerState> firstPlayerState;
+    private final Supplier<TrainPlayer> firstPlayer;
     private final Supplier<List<Passenger>> firstPlayerPassengers;
-    private double lastPaintedPlayerX = Double.NaN;
 
     public TrainView(
             TrainAssets trainAssets,
             ButtonImages quitButtonImages,
             Runnable onQuitClicked,
-            Supplier<GamePlayerState> firstPlayerState,
+            Supplier<TrainPlayer> firstPlayer,
             Supplier<List<Passenger>> firstPlayerPassengers) {
         this.trainAssets = trainAssets;
-        this.firstPlayerState = firstPlayerState;
+        this.firstPlayer = firstPlayer;
         this.firstPlayerPassengers = firstPlayerPassengers;
         // PR #86 로딩 화면과 같은 색이라 넘어올 때 남는 영역 색이 바뀌지 않는다.
         setBackground(Color.BLACK);
@@ -61,7 +60,7 @@ public final class TrainView extends JPanel {
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
             fitGridToPanel(canvas);
-            drawFirstPlayerCell(canvas, firstPlayerState.get(), firstPlayerPassengers.get());
+            drawFirstPlayerCell(canvas, firstPlayer.get(), firstPlayerPassengers.get());
         } finally {
             canvas.dispose();
         }
@@ -84,7 +83,7 @@ public final class TrainView extends JPanel {
     }
 
     // 객차가 칸 밖으로 넘치지 않게 자른다.
-    private void drawFirstPlayerCell(Graphics2D canvas, GamePlayerState player, List<Passenger> passengers) {
+    private void drawFirstPlayerCell(Graphics2D canvas, TrainPlayer player, List<Passenger> passengers) {
         Graphics2D cell = (Graphics2D) canvas.create();
         try {
             cell.clipRect(0, 0, CELL_WIDTH, CELL_HEIGHT);
@@ -114,16 +113,14 @@ public final class TrainView extends JPanel {
 
     // 위치는 발밑 가운데라 그림 왼쪽 위는 (발X - 반 폭, 발Y - 높이)다.
     // 가방은 등 뒤에 오므로 먼저 그린다. 가방 오프셋은 발이 아니라 스프라이트 왼쪽 위 기준이다.
-    private void drawPlayer(Graphics2D cell, GamePlayerState player) {
+    private void drawPlayer(Graphics2D cell, TrainPlayer player) {
         double spriteLeft = player.x() - SPRITE_SIZE / 2.0;
         double spriteTop = player.y() - SPRITE_SIZE;
         boolean facingLeft = player.direction() == Direction.LEFT;
-        boolean walking = player.x() != lastPaintedPlayerX;
-        lastPaintedPlayerX = player.x();
 
         int bagOffsetX = facingLeft ? BAG_OFFSET_X_FACING_LEFT : BAG_OFFSET_X_FACING_RIGHT;
         drawAt(cell, trainAssets.bag(), spriteLeft + bagOffsetX, spriteTop + BAG_OFFSET_Y, BAG_SIZE);
-        BufferedImage sprite = walking ? runFrame(facingLeft) : idleFrame(facingLeft);
+        BufferedImage sprite = player.walking() ? runFrame(facingLeft) : idleFrame(facingLeft);
         drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
     }
 
