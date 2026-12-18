@@ -9,7 +9,8 @@ import networkgame.protocol.Direction;
 final class DogWaves {
     private static final List<Direction> DIRECTIONS = List.of(Direction.RIGHT, Direction.LEFT, Direction.DOWN);
     private static final long WARNING_MILLIS = 1_000;
-    private static final double CELLS_PER_SECOND = 4.0;
+    private static final int DOGS_PER_WAVE = 3;
+    private static final List<Double> SPEEDS_CELLS_PER_SECOND = List.of(3.0, 3.5, 4.0, 4.5, 5.0);
     private static final long INITIAL_INTERVAL_MILLIS = 3_000;
     private static final long MIN_INTERVAL_MILLIS = 1_000;
     private static final long DIFFICULTY_STEP_MILLIS = 10_000;
@@ -40,26 +41,40 @@ final class DogWaves {
         return Math.max(MIN_INTERVAL_MILLIS, INITIAL_INTERVAL_MILLIS - steps * INTERVAL_REDUCTION_MILLIS);
     }
 
-    /** 두 번째 줄은 첫 줄을 제외한 나머지 중에서 재추첨 없이 고른다. */
+    /** 뽑은 줄과 속도를 후보에서 제거해 같은 웨이브 안에서는 겹치지 않게 한다. */
     private void startWave() {
         Direction direction = DIRECTIONS.get(random.nextInt(DIRECTIONS.size()));
-        int first = random.nextInt(DodgeArena.GRID_SIZE);
-        int second = random.nextInt(DodgeArena.GRID_SIZE - 1);
-        if (second >= first) second++;
-        dogs.add(new Dog(nextId++, direction, first, gameMillis));
-        dogs.add(new Dog(nextId++, direction, second, gameMillis));
+        List<Integer> lanes = createAvailableLanes();
+        List<Double> speeds = new ArrayList<>(SPEEDS_CELLS_PER_SECOND);
+        for (int i = 0; i < DOGS_PER_WAVE; i++) {
+            int lane = removeRandom(lanes);
+            double speed = removeRandom(speeds);
+            dogs.add(new Dog(nextId++, direction, lane, gameMillis, speed));
+        }
         lastWaveMillis = gameMillis;
+    }
+
+    private static List<Integer> createAvailableLanes() {
+        List<Integer> lanes = new ArrayList<>(DodgeArena.GRID_SIZE);
+        for (int lane = 0; lane < DodgeArena.GRID_SIZE; lane++) {
+            lanes.add(lane);
+        }
+        return lanes;
+    }
+
+    private <T> T removeRandom(List<T> candidates) {
+        return candidates.remove(random.nextInt(candidates.size()));
     }
 
     List<DogCharge> snapshot() {
         return dogs.stream().map(dog -> dog.stateAt(gameMillis)).toList();
     }
 
-    record Dog(long id, Direction direction, int lane, long warningStartMillis) {
+    record Dog(long id, Direction direction, int lane, long warningStartMillis, double cellsPerSecond) {
         /** 예고 중에는 출발선에 머물고 이후에는 돌진에 사용한 시간만 거리로 바꾼다. */
         double distanceAt(long nowMillis) {
             long runningMillis = Math.max(0, nowMillis - warningStartMillis - WARNING_MILLIS);
-            return runningMillis * CELLS_PER_SECOND / 1_000;
+            return runningMillis * cellsPerSecond / 1_000;
         }
 
         DogCharge stateAt(long nowMillis) {

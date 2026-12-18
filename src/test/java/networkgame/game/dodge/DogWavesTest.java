@@ -7,7 +7,6 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.random.RandomGenerator;
 import java.util.stream.IntStream;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
@@ -19,8 +18,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 class DogWavesTest {
     private static final int SEED_COUNT = 300;
     private static final int WAVE_COUNT = 20;
-    private static final long MILLIS_PER_CELL = 250;
-    private static final long ARRIVAL_MILLIS = 1_000 + GRID_SIZE * MILLIS_PER_CELL;
+    private static final int DOGS_PER_WAVE = 3;
+    private static final long WARNING_MILLIS = 1_000;
 
     private static DodgeMatch match(long seed) {
         return new DodgeMatch(
@@ -31,7 +30,7 @@ class DogWavesTest {
     }
 
     @Test
-    @DisplayName("첫 웨이브는 경기 시작과 동시에 두 마리를 예고한다")
+    @DisplayName("첫 웨이브는 경기 시작과 동시에 세 마리를 예고한다")
     void startsWithOneWarningWave() {
         // given
         DodgeMatch match = match(42);
@@ -40,39 +39,37 @@ class DogWavesTest {
         List<DogCharge> first = match.dogCharges();
 
         // then
-        assertThat(first).hasSize(2).allMatch(dog -> dog.phase() == DogCharge.Phase.WARNING);
+        assertThat(first).hasSize(DOGS_PER_WAVE).allMatch(dog -> dog.phase() == DogCharge.Phase.WARNING);
     }
 
     @Test
-    @DisplayName("반대편 경계에 닿은 강아지는 아직 목록에 남아 있다")
-    void keepsDogsAtOppositeEdge() {
+    @DisplayName("가장 빠른 강아지도 경계에 닿을 때까지 남고 경계를 넘으면 그 강아지만 사라진다")
+    void removesOnlyDogBeyondEdge() {
         // given
-        DodgeMatch match = match(42);
-        List<DogCharge> initial = match.dogCharges();
+        DogWaves waves = firstWaveAtOppositeEdge();
+        List<DogCharge> atEdge = waves.snapshot();
+        List<Long> remainingIds = atEdge.stream()
+                .filter(dog -> distanceFromEntry(dog) < GRID_SIZE)
+                .map(DogCharge::id)
+                .toList();
 
         // when
-        match.updateGame(ARRIVAL_MILLIS);
+        waves.advance(1);
 
         // then
-        List<DogCharge> atEdge = match.dogCharges();
-        assertThat(atEdge).hasSize(2);
-        for (DogCharge dog : initial) {
-            Direction direction = dog.direction();
-            DodgeArena.Position exit = new DodgeArena.Position(
-                    dog.position().x() + GRID_SIZE * direction.dx(),
-                    dog.position().y() + GRID_SIZE * direction.dy());
-            assertThat(atEdge).contains(new DogCharge(dog.id(), direction, dog.lane(), DogCharge.Phase.CHARGING, exit));
-        }
+        assertThat(atEdge).hasSize(DOGS_PER_WAVE);
+        assertThat(remainingIds).hasSize(DOGS_PER_WAVE - 1);
+        assertThat(waves.snapshot()).extracting(DogCharge::id).containsExactlyInAnyOrderElementsOf(remainingIds);
     }
 
     @Test
-    @DisplayName("반대편 경계를 넘은 강아지는 목록에서 제거한다")
-    void removesDogsBeyondOppositeEdge() {
+    @DisplayName("가장 느린 강아지도 다음 웨이브 전에 반대 경계를 넘어 사라진다")
+    void clearsFirstWaveBeforeNextWarning() {
         // given
         DodgeMatch match = match(42);
 
         // when
-        match.updateGame(ARRIVAL_MILLIS + 1);
+        match.updateGame(2_800);
 
         // then
         assertThat(match.dogCharges()).isEmpty();
@@ -92,7 +89,7 @@ class DogWavesTest {
     }
 
     @Test
-    @DisplayName("여러 시드로 만들어도 한 웨이브의 두 줄은 서로 다르고 범위 안에 있다")
+    @DisplayName("여러 시드로 만들어도 한 웨이브의 세 줄은 서로 다르고 범위 안에 있다")
     void selectsDistinctLanesWithinArena() {
         // given
         int lastLane = GRID_SIZE - 1;
@@ -105,7 +102,7 @@ class DogWavesTest {
             assertThat(waves.get(seed))
                     .extracting(DogCharge::lane)
                     .as("seed=%d", seed)
-                    .hasSize(2)
+                    .hasSize(DOGS_PER_WAVE)
                     .doesNotHaveDuplicates()
                     .allMatch(lane -> lane >= 0 && lane <= lastLane);
         }
@@ -115,7 +112,7 @@ class DogWavesTest {
     @DisplayName("여러 시드로 만들어도 한 웨이브의 강아지는 같은 방향으로 달린다")
     void sharesDirectionWithinEachWave() {
         // given
-        int dogsPerWave = 2;
+        List<Direction> directions = List.of(Direction.RIGHT, Direction.LEFT, Direction.DOWN);
 
         // when
         List<List<DogCharge>> waves = firstWavesBySeed(SEED_COUNT);
@@ -124,8 +121,9 @@ class DogWavesTest {
         for (int seed = 0; seed < waves.size(); seed++) {
             List<DogCharge> wave = waves.get(seed);
 
+            assertThat(wave.getFirst().direction()).isIn(directions);
             assertThat(wave)
-                    .hasSize(dogsPerWave)
+                    .hasSize(DOGS_PER_WAVE)
                     .extracting(DogCharge::direction)
                     .as("seed=%d", seed)
                     .containsOnly(wave.getFirst().direction());
@@ -153,36 +151,82 @@ class DogWavesTest {
                 .toList();
     }
 
-    @ParameterizedTest
-    @CsvSource({"0, 0, 1", "4, 3, 3", "2, 2, 3", "2, 1, 1"})
-    @DisplayName("두 번째 줄은 첫 줄을 건너뛰고 범위 안에서 고른다")
-    void picksSecondLaneSkippingFirst(int first, int drawnSecond, int expectedSecond) {
+    @Test
+    @DisplayName("속도는 시드에 따라 달라지고 같은 시드에서는 같은 순서로 배정된다")
+    void randomizesSpeedsReproducibly() {
         // given
-        RandomGenerator random = fixedInts(0, first, drawnSecond);
+        List<List<Double>> samples = IntStream.range(0, SEED_COUNT)
+                .mapToObj(DogWavesTest::firstWaveSpeeds)
+                .toList();
 
         // when
-        List<DogCharge> wave = new DogWaves(random).snapshot();
+        List<Double> repeated = firstWaveSpeeds(42);
 
         // then
-        assertThat(wave).extracting(DogCharge::lane).containsExactly(first, expectedSecond);
+        assertThat(repeated).isEqualTo(samples.get(42));
+        assertThat(samples.stream().distinct().count()).isGreaterThan(1);
+        assertThat(samples)
+                .allSatisfy(speeds -> assertThat(speeds)
+                        .hasSize(DOGS_PER_WAVE)
+                        .doesNotHaveDuplicates()
+                        .isSubsetOf(3.0, 3.5, 4.0, 4.5, 5.0));
+        assertThat(samples).flatExtracting(speeds -> speeds).containsOnly(3.0, 3.5, 4.0, 4.5, 5.0);
     }
 
-    private static RandomGenerator fixedInts(int... values) {
-        return new RandomGenerator() {
-            private int index;
+    private static List<Double> firstWaveSpeeds(long seed) {
+        DodgeMatch match = match(seed);
+        match.updateGame(WARNING_MILLIS + 1_000);
+        return match.dogCharges().stream().map(DogWavesTest::distanceFromEntry).toList();
+    }
 
-            @Override
-            public long nextLong() {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public int nextInt(int bound) {
-                int value = values[index++];
-                assertThat(value).isBetween(0, bound - 1);
-                return value;
-            }
+    private static double distanceFromEntry(DogCharge dog) {
+        return switch (dog.direction()) {
+            case RIGHT -> dog.position().x();
+            case LEFT -> GRID_SIZE - dog.position().x();
+            case DOWN -> dog.position().y();
+            case UP -> throw new AssertionError("지원하지 않는 방향");
         };
+    }
+
+    @Test
+    @DisplayName("웨이브마다 세 마리가 동시에 출발하고 각자 배정된 속도를 유지한다")
+    void keepsIndividualSpeedsAcrossTicks() {
+        // given
+        DodgeMatch match = match(42);
+        List<List<Double>> assignments = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            match.updateGame(WARNING_MILLIS);
+            List<DogCharge> start = match.dogCharges();
+
+            // when
+            match.updateGame(500);
+            List<DogCharge> halfway = match.dogCharges();
+            match.updateGame(500);
+            List<DogCharge> afterOneSecond = match.dogCharges();
+
+            // then
+            assertThat(start)
+                    .hasSize(DOGS_PER_WAVE)
+                    .allMatch(dog -> dog.phase() == DogCharge.Phase.CHARGING && distanceFromEntry(dog) == 0);
+            List<Double> speeds =
+                    afterOneSecond.stream().map(DogWavesTest::distanceFromEntry).toList();
+            assertThat(speeds).hasSize(DOGS_PER_WAVE).doesNotHaveDuplicates();
+            assertThat(halfway).extracting(dog -> 2 * distanceFromEntry(dog)).containsExactlyElementsOf(speeds);
+            assignments.add(speeds);
+            match.updateGame(1_000);
+        }
+        assertThat(assignments.stream().distinct().count()).isGreaterThan(1);
+    }
+
+    private static DogWaves firstWaveAtOppositeEdge() {
+        for (int seed = 0; seed < SEED_COUNT; seed++) {
+            DogWaves waves = new DogWaves(new Random(seed));
+            waves.advance(WARNING_MILLIS + 1_000);
+            if (waves.snapshot().stream().anyMatch(dog -> distanceFromEntry(dog) == GRID_SIZE)) {
+                return waves;
+            }
+        }
+        throw new AssertionError("돌진 1초 후 반대편 경계에 도달한 강아지가 없습니다.");
     }
 
     @Test
@@ -197,7 +241,7 @@ class DogWavesTest {
         // then
         assertThat(waves)
                 .flatExtracting(wave -> wave)
-                .hasSize(WAVE_COUNT * 2)
+                .hasSize(WAVE_COUNT * DOGS_PER_WAVE)
                 .extracting(DogCharge::id)
                 .doesNotHaveDuplicates();
     }
@@ -232,7 +276,7 @@ class DogWavesTest {
         assertThat(before).allMatch(dog -> currentIds.contains(dog.id()));
         assertThat(after)
                 .filteredOn(dog -> dog.phase() == DogCharge.Phase.WARNING)
-                .hasSize(2)
+                .hasSize(DOGS_PER_WAVE)
                 .extracting(DogCharge::id)
                 .doesNotContainAnyElementsOf(currentIds);
     }
@@ -247,7 +291,7 @@ class DogWavesTest {
         match.updateGame(40_000);
 
         // then
-        assertThat(match.dogCharges()).hasSize(2).allMatch(dog -> dog.phase() == DogCharge.Phase.WARNING);
+        assertThat(match.dogCharges()).hasSize(DOGS_PER_WAVE).allMatch(dog -> dog.phase() == DogCharge.Phase.WARNING);
     }
 
     @Test
@@ -264,43 +308,43 @@ class DogWavesTest {
 
         // then
         List<DogCharge> overlapping = match.dogCharges();
-        assertThat(overlapping).hasSize(6).extracting(DogCharge::id).doesNotHaveDuplicates();
+        assertThat(overlapping)
+                .hasSize(3 * DOGS_PER_WAVE)
+                .extracting(DogCharge::id)
+                .doesNotHaveDuplicates();
         assertThat(overlapping)
                 .filteredOn(dog -> dog.phase() == DogCharge.Phase.CHARGING)
-                .hasSize(4)
+                .hasSize(2 * DOGS_PER_WAVE)
                 .extracting(DogCharge::id)
                 .containsExactlyInAnyOrderElementsOf(earlierIds);
         assertThat(overlapping)
                 .filteredOn(dog -> dog.phase() == DogCharge.Phase.WARNING)
-                .hasSize(2)
+                .hasSize(DOGS_PER_WAVE)
                 .extracting(DogCharge::id)
                 .doesNotContainAnyElementsOf(earlierIds);
     }
 
     @Test
-    @DisplayName("겹친 웨이브는 먼저 출발한 웨이브부터 경계를 넘을 때 제거한다")
-    void removesOnlyOldestWaveAfterItLeavesArena() {
+    @DisplayName("겹친 웨이브에서 가장 오래된 세 마리가 모두 나가도 다음 웨이브는 유지된다")
+    void keepsLaterWavesAfterOldestWaveLeaves() {
         // given
         DodgeMatch match = match(13);
-        // 40초부터 1초 간격으로 세 웨이브가 생긴다. 42초에는 앞 두 웨이브가 돌진 중이다.
         match.updateGame(40_000);
-        List<Long> oldestIds = match.dogCharges().stream().map(DogCharge::id).toList();
         match.updateGame(1_000);
+        List<Long> laterIds = match.dogCharges().stream()
+                .filter(dog -> dog.phase() == DogCharge.Phase.WARNING)
+                .map(DogCharge::id)
+                .toList();
         match.updateGame(1_000);
-        match.updateGame(ARRIVAL_MILLIS - 2_000); // 가장 먼저 출발한 두 마리가 반대편 경계에 도달한다.
-        List<Long> idsAtEdge = match.dogCharges().stream().map(DogCharge::id).toList();
-        List<Long> laterIds =
-                idsAtEdge.stream().filter(id -> !oldestIds.contains(id)).toList();
 
         // when
-        match.updateGame(1);
+        match.updateGame(800);
 
         // then
-        assertThat(idsAtEdge).containsAll(oldestIds);
         assertThat(match.dogCharges())
-                .hasSize(4)
+                .hasSize(2 * DOGS_PER_WAVE)
                 .extracting(DogCharge::id)
-                .containsExactlyInAnyOrderElementsOf(laterIds);
+                .containsAll(laterIds);
     }
 
     @Test
