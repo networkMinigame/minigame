@@ -40,16 +40,19 @@ public final class TrainView extends JPanel {
     private static final long RUN_FRAME_NANOS = 48_000_000;
 
     private final TrainAssets trainAssets;
+    private final CatSpriteLookup catSprites;
     private final int localPlayerId;
     private final Supplier<List<TrainPlayer>> participants;
     private final IntFunction<List<Passenger>> passengersOfPlayer;
 
     public TrainView(
             TrainAssets trainAssets,
+            CatSpriteLookup catSprites,
             int localPlayerId,
             Supplier<List<TrainPlayer>> participants,
             IntFunction<List<Passenger>> passengersOfPlayer) {
         this.trainAssets = trainAssets;
+        this.catSprites = catSprites;
         this.localPlayerId = localPlayerId;
         this.participants = participants;
         this.passengersOfPlayer = passengersOfPlayer;
@@ -139,7 +142,9 @@ public final class TrainView extends JPanel {
         if (isLocalPlayer(player)) {
             drawFootCircle(cell, player, facingLeft);
         }
-        BufferedImage sprite = player.walking() ? runFrame(facingLeft) : idleFrame(facingLeft);
+        Direction facing = facingLeft ? Direction.LEFT : Direction.RIGHT;
+        long runTick = System.nanoTime() / RUN_FRAME_NANOS;
+        BufferedImage sprite = catSprites.sprite(player.character(), facing, player.walking(), runTick);
         drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
     }
 
@@ -163,15 +168,6 @@ public final class TrainView extends JPanel {
         double circleLeft = player.x() + centerOffsetX - FOOT_CIRCLE_WIDTH / 2;
         double circleTop = player.y() - FOOT_CIRCLE_CENTER_RISE - FOOT_CIRCLE_HEIGHT / 2;
         return new Ellipse2D.Double(circleLeft, circleTop, FOOT_CIRCLE_WIDTH, FOOT_CIRCLE_HEIGHT);
-    }
-
-    private BufferedImage idleFrame(boolean facingLeft) {
-        return facingLeft ? trainAssets.playerIdleLeft() : trainAssets.playerIdleRight();
-    }
-
-    private BufferedImage runFrame(boolean facingLeft) {
-        List<BufferedImage> frames = facingLeft ? trainAssets.playerRunLeft() : trainAssets.playerRunRight();
-        return frames.get((int) ((System.nanoTime() / RUN_FRAME_NANOS) % frames.size()));
     }
 
     // drawImage(int, int)는 좌표를 정수로 잘라 걸을 때 흔들려서, 실수 위치를 변환 행렬로 넘긴다.

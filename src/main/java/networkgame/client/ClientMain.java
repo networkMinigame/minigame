@@ -110,7 +110,8 @@ public class ClientMain {
                         client::send));
         // LOAD_GAME 때 만들어지므로 WELCOME으로 받은 내 ID가 이미 있다.
         gameScreenFactories.put(
-                MiniGameType.TRAIN, () -> new TrainController(assets.train(), lobby.localPlayerId(), client::send));
+                MiniGameType.TRAIN,
+                () -> new TrainController(assets.train(), assets.lobby()::sprite, lobby.localPlayerId(), client::send));
         ScreenRouter screenRouter = new ScreenRouter(screenFactories, gameScreenFactories, client::send);
         new ClientFrontController(
                         window,

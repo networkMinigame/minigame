@@ -107,7 +107,9 @@ class DodgeScreenIntegrationTest {
                             (character, direction) -> assets.lobby().sprite(character, direction, false, 0),
                             client::send));
             gameFactories.put(
-                    MiniGameType.TRAIN, () -> new TrainController(assets.train(), lobby.localPlayerId(), client::send));
+                    MiniGameType.TRAIN,
+                    () -> new TrainController(
+                            assets.train(), assets.lobby()::sprite, lobby.localPlayerId(), client::send));
             ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
             new ClientFrontController(
                             window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
