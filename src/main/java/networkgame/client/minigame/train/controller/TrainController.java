@@ -45,6 +45,7 @@ public final class TrainController implements ScreenController {
             case ServerMsg.GameMoveState movement -> state.moveAll(movement.players());
             case ServerMsg.Left left -> removeLeftPlayer(left);
             case ServerMsg.Start start -> startMatch(start);
+            case ServerMsg.TrainPassengers trainPassengers -> placePassengers(trainPassengers);
             default -> {}
         }
     }
@@ -64,6 +65,11 @@ public final class TrainController implements ScreenController {
         }
         moveInputActive = true;
         log.info("열차 경기 시작 상태 반영 participants={}", state.findAll());
+    }
+
+    private void placePassengers(ServerMsg.TrainPassengers trainPassengers) {
+        state.placePassengers(trainPassengers.players());
+        log.info("열차 승객 배치 반영 players={}", trainPassengers.players().size());
     }
 
     @Override
