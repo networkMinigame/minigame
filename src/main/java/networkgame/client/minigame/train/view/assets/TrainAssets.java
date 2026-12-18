@@ -18,7 +18,6 @@ public record TrainAssets(
         BufferedImage playerIdleLeft,
         List<BufferedImage> playerRunRight,
         List<BufferedImage> playerRunLeft,
-        BufferedImage bag,
         List<Map<Direction, BufferedImage>> passengerIdleByAppearance) {
 
     private static final String FIRST_PLAYER_BASE = "characters/round-cats/player1/player1";
@@ -26,23 +25,16 @@ public record TrainAssets(
     // 승객은 1P 고양이(player1)와 헷갈리지 않게 player2부터 쓴다.
     private static final int FIRST_PASSENGER_CAT = 2;
 
-    // 1P는 로비와 같은 player1 고양이, 가방은 layout.json의 bagsBySeat 첫 번째(빨강)다.
+    // 1P는 로비와 같은 player1 고양이다.
     public static TrainAssets load() throws IOException {
         BufferedImage carriage = ResourceImages.read("train/carriage.png");
         BufferedImage playerIdleRight = ResourceImages.read(FIRST_PLAYER_BASE + "_idle_right_01.png");
         BufferedImage playerIdleLeft = ResourceImages.read(FIRST_PLAYER_BASE + "_idle_left_01.png");
         List<BufferedImage> playerRunRight = loadRun("right");
         List<BufferedImage> playerRunLeft = loadRun("left");
-        BufferedImage bag = ResourceImages.read("train/pack-red.png");
         List<Map<Direction, BufferedImage>> passengerIdleByAppearance = loadPassengerIdles();
         return new TrainAssets(
-                carriage,
-                playerIdleRight,
-                playerIdleLeft,
-                playerRunRight,
-                playerRunLeft,
-                bag,
-                passengerIdleByAppearance);
+                carriage, playerIdleRight, playerIdleLeft, playerRunRight, playerRunLeft, passengerIdleByAppearance);
     }
 
     public BufferedImage passengerIdle(int appearance, Direction facingDirection) {
