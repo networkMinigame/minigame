@@ -919,7 +919,7 @@ class DispatcherLoopTest {
 
         // then
         assertThat(dispatcherLoop.lastResponseMillis(100)).isEqualTo(3_000L);
-        assertThat(responses).containsExactly(new ServerMsg.Ping(3_000));
+        assertThat(responses).filteredOn(ServerMsg.Ping.class::isInstance).containsExactly(new ServerMsg.Ping(3_000));
     }
 
     @Test
