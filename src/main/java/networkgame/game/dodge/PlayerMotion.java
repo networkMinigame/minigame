@@ -1,5 +1,7 @@
 package networkgame.game.dodge;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import networkgame.game.dodge.DodgeArena.Position;
 import networkgame.protocol.Direction;
@@ -25,8 +27,9 @@ record PlayerMotion(Position start, double vx, double vy) {
 
     Position positionAfterMillis(double elapsedMillis) {
         double seconds = elapsedMillis / MILLIS_PER_SECOND;
-        return new Position(
-                Math.clamp(start.x() + vx * seconds, MIN, MAX), Math.clamp(start.y() + vy * seconds, MIN, MAX));
+        double x = Math.clamp(start.x() + vx * seconds, MIN, MAX);
+        double y = Math.clamp(start.y() + vy * seconds, MIN, MAX);
+        return new Position(x, y);
     }
 
     Direction facingDirection(Direction previous) {
@@ -35,33 +38,38 @@ record PlayerMotion(Position start, double vx, double vy) {
         return previous;
     }
 
-    /** 무적 종료 후의 경로를 벽에 닿는 시각마다 나눠 각 직선 구간만 검사한다. */
-    boolean collidesWith(DogWaves.Dog dog, long tickStartMillis, long tickEndMillis, long vulnerableFromMillis) {
-        double segmentStartMillis = (double) Math.max(tickStartMillis, vulnerableFromMillis);
-        if (segmentStartMillis > tickEndMillis) return false;
+    /** 요청한 시간 범위에서 벽에 닿을 때마다 경로를 나눈다. 두 시각이 같으면 해당 순간도 포함한다. */
+    List<PlayerStep> stepsBetween(long tickStartMillis, long fromMillis, long untilMillis) {
+        if (fromMillis > untilMillis) return List.of();
 
+        List<PlayerStep> steps = new ArrayList<>(3);
+        double stepStartMillis = (double) fromMillis;
         for (double wallMillis : orderedWallContactTimesMillis(tickStartMillis)) {
-            if (wallMillis <= segmentStartMillis) continue;
-            if (wallMillis >= tickEndMillis) break;
-
-            if (collidesInSegment(dog, tickStartMillis, segmentStartMillis, wallMillis)) return true;
-            segmentStartMillis = wallMillis;
+            if (isStrictlyBetween(wallMillis, stepStartMillis, (double) untilMillis)) {
+                steps.add(stepBetween(tickStartMillis, stepStartMillis, wallMillis));
+                stepStartMillis = wallMillis;
+            }
         }
+        steps.add(stepBetween(tickStartMillis, stepStartMillis, (double) untilMillis));
+        return steps;
+    }
 
-        return collidesInSegment(dog, tickStartMillis, segmentStartMillis, (double) tickEndMillis);
+    private static boolean isStrictlyBetween(double millis, double fromMillis, double untilMillis) {
+        return fromMillis < millis && millis < untilMillis;
     }
 
     private double[] orderedWallContactTimesMillis(long tickStartMillis) {
         double xWallMillis = wallContactTimeMillis(tickStartMillis, start.x(), vx);
         double yWallMillis = wallContactTimeMillis(tickStartMillis, start.y(), vy);
-        return new double[] {Math.min(xWallMillis, yWallMillis), Math.max(xWallMillis, yWallMillis)};
+        double firstWallMillis = Math.min(xWallMillis, yWallMillis);
+        double secondWallMillis = Math.max(xWallMillis, yWallMillis);
+        return new double[] {firstWallMillis, secondWallMillis};
     }
 
-    private boolean collidesInSegment(DogWaves.Dog dog, long tickStartMillis, double fromMillis, double untilMillis) {
+    private PlayerStep stepBetween(long tickStartMillis, double fromMillis, double untilMillis) {
         Position startPosition = positionAfterMillis(fromMillis - tickStartMillis);
         Position endPosition = positionAfterMillis(untilMillis - tickStartMillis);
-        PlayerStep step = new PlayerStep(startPosition, endPosition, fromMillis, untilMillis);
-        return DogCollision.collidesWithPlayer(dog, step);
+        return new PlayerStep(startPosition, endPosition, fromMillis, untilMillis);
     }
 
     private static double wallContactTimeMillis(long tickStartMillis, double coordinate, double velocity) {

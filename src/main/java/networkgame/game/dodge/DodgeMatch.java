@@ -98,11 +98,19 @@ public final class DodgeMatch implements MiniGame {
     /** 한 tick에 여러 강아지가 닿아도 목숨은 한 번만 차감한다. */
     private void applyHitIfNeeded(int id, PlayerMotion motion, long elapsedMillis) {
         DodgeHealth health = healthByPlayerId.get(id);
-        long tickEnd = dogWaves.gameMillis() + elapsedMillis;
-        if (health == null || !health.canBeHitAt(tickEnd)) return;
-        if (dogWaves.collidesWith(motion, tickEnd, health.invulnerableUntilMillis())) {
+        long tickStart = dogWaves.gameMillis();
+        long tickEnd = tickStart + elapsedMillis;
+        if (!canBeHit(health, tickEnd)) return;
+
+        long vulnerableFrom = Math.max(tickStart, health.invulnerableUntilMillis());
+        List<PlayerStep> vulnerableSteps = motion.stepsBetween(tickStart, vulnerableFrom, tickEnd);
+        if (dogWaves.collidesWith(vulnerableSteps)) {
             healthByPlayerId.put(id, health.afterHit(tickEnd));
         }
+    }
+
+    private static boolean canBeHit(DodgeHealth health, long tickEnd) {
+        return health != null && health.canBeHitAt(tickEnd);
     }
 
     /** 퇴장한 참가자의 입력과 피격 상태를 정리한다. */
