@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.SplittableRandom;
 import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PlayerInfo;
 import org.junit.jupiter.api.DisplayName;
@@ -50,6 +51,23 @@ class TrainMatchTest {
                 .containsExactly(
                         new GamePlayerState(3, entry.x(), entry.y(), Direction.RIGHT),
                         new GamePlayerState(8, entry.x(), entry.y(), Direction.RIGHT));
+    }
+
+    @Test
+    @DisplayName("시작 정보는 참가자의 이름·캐릭터와 입구 위치를 담는다")
+    void reportsEntryAsStartingPlayers() {
+        // given
+        TrainMatch match = new TrainMatch(List.of(MOCHA, CLOUD), new SplittableRandom(1));
+
+        // when
+        List<GamePlayerInfo> startingPlayers = match.startingPlayers();
+
+        // then
+        TrainCarriage.FootPosition entry = TrainCarriage.ENTRY;
+        assertThat(startingPlayers)
+                .containsExactly(
+                        new GamePlayerInfo(3, "모카", 0, entry.x(), entry.y()),
+                        new GamePlayerInfo(8, "구름", 2, entry.x(), entry.y()));
     }
 
     @Test
