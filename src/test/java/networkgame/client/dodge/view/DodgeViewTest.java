@@ -7,6 +7,7 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.ResourceImages;
@@ -249,10 +250,12 @@ class DodgeViewTest {
         int x = (int) Math.round(viewport.toScreenX(player.x()));
         int y = (int) Math.round(viewport.toScreenY(player.y()));
         int spriteSize = (int) Math.round(viewport.cellSize() * 0.6);
-        int belowY = y - spriteSize / 2 + spriteSize + 3;
-        // 경기장 선은 밝으므로 회색 배경보다 어두운 이름표 배경을 확인한다.
-        return frame.getRGB(x, belowY) == frame.getRGB(x, belowY + 1)
-                && new Color(frame.getRGB(x, belowY)).getRed() < Color.GRAY.getRed();
+        int spriteBottom = y - spriteSize / 2 + spriteSize;
+        int areaSize = spriteSize / 2;
+        BufferedImage below = frame.getSubimage(x - areaSize / 2, spriteBottom, areaSize, areaSize);
+
+        // 글꼴에 따라 글자가 덮는 픽셀이 달라지므로 영역 안에 이름표 배경이 있는지 확인한다.
+        return Arrays.stream(pixels(below)).anyMatch(pixel -> new Color(pixel).getRed() < Color.GRAY.getRed());
     }
 
     @Test
