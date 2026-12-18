@@ -86,7 +86,8 @@ class DodgeScreenIntegrationTest {
                         MiniGameType.DODGE,
                         () -> new DodgeController(
                                 assets.dodge(),
-                                character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
+                                character -> assets.lobby().sprite(character, Direction.DOWN, false, 0),
+                                client::send));
                 ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
                 new ClientFrontController(
                                 window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})

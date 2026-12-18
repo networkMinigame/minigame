@@ -48,6 +48,10 @@ ClientMain은 이름 입력 뒤 LobbyAssetLoader와 DodgeAssetLoader, 로딩 배
 - RoutePhase는 LOAD_GAME에서 LOBBY → LOADING, START에서 LOADING → GAME, 로딩 취소에서 LOADING → LOBBY로 바뀐다. GAME → LOBBY는 경기 종료 메시지를 정의하는 후속 이슈에서 연결한다.
 - DodgeViewport는 배경 비율을 유지하고 중앙 정사각형에 5×5 경기 좌표를 변환한다. View는 파일·소켓을 다루지 않는다.
 
+## 경기 방향 입력
+
+DodgeController는 START 이후 공용 프레임 타이머가 넘긴 방향 집합을 복사해 보관한다. 공용 입력 전송 타이머에서는 마지막 전송과 달라졌을 때만 GAME_MOVE_INPUT을 Client.send에 넘긴다. 키가 모두 해제되면 빈 집합을 보내며, 화면 비활성화 시에도 전송한 이동 입력을 비운다. 좌표 계산은 서버가 담당하고 클라이언트는 좌표나 playerId를 입력 메시지에 넣지 않는다.
+
 ## 화면별 코드 구성
 
 화면별 패키지 안에서 Model·View·Controller를 나누며, 화면 진입 클래스에 View·Controller 접미사를 붙인다. 플레이어 상태처럼 담는 내용이 명확한 모델에는 접미사를 반복하지 않는다.
