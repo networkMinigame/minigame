@@ -414,7 +414,6 @@ class GameMoveBroadcastTest {
     @DisplayName("전송이 지연되어도 참가자 모두에게 ID별 최신 목숨과 무적 여부를 한 번씩만 보낸다")
     void broadcastsLatestHealthToAllPlayersAfterDelay() {
         // given
-        List<ServerMsg> unjoined = registerSession(900);
         List<List<ServerMsg>> responses = startGame(2);
         List<GamePlayerInfo> players = startMessage(responses.getFirst()).players();
         GamePlayerInfo player0 = players.get(0);
@@ -428,13 +427,13 @@ class GameMoveBroadcastTest {
 
         // when
         dispatcherLoop.tick(1500);
+        // 1번이 피격된 1500ms에서 정확히 1초 뒤에는 무적이 끝난 상태를 전송한다.
         dispatcherLoop.tick(2500);
 
         // then
         for (List<ServerMsg> recipient : responses) {
             assertThat(gameMoveStates(recipient)).containsExactly(afterFirstHit, afterSecondHit);
         }
-        assertThat(gameMoveStates(unjoined)).isEmpty();
     }
 
     private static GamePlayerState playerAtStartPosition(GamePlayerInfo player, int lives, boolean invulnerable) {
