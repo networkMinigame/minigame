@@ -123,6 +123,21 @@ class PassengerGeneratorTest {
     }
 
     @Test
+    @DisplayName("모든 승객은 1P가 걷는 줄보다 안쪽에 선다")
+    void allFeetBehindPlayerLine() {
+        // given
+        List<List<Passenger>> generatedPassengers = generatedForManySeeds();
+
+        // when
+        List<Passenger> allPassengers =
+                generatedPassengers.stream().flatMap(List::stream).toList();
+
+        // then
+        assertThat(allPassengers)
+                .allSatisfy(passenger -> assertThat(passenger.foot().y()).isLessThan(TrainCarriage.START.y()));
+    }
+
+    @Test
     @DisplayName("승객끼리 최소 간격을 지킨다")
     void keepsMinGapBetweenPassengers() {
         // given
