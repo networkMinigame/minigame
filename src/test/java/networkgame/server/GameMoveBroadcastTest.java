@@ -29,8 +29,8 @@ class GameMoveBroadcastTest {
     @DisplayName("강아지 상태 전송")
     class DogWaveBroadcast {
         private static final long FIRST_CHARGE_MILLIS = 1_000;
-        // 예고 1초와 5칸 돌진(초당 4칸)이 끝나고 다음 웨이브가 나오기 전이다.
-        private static final long ALL_DOGS_GONE_MILLIS = 2_300;
+        // 가장 느린 강아지(초당 3칸)까지 퇴장하고 다음 웨이브가 나오기 전이다.
+        private static final long ALL_DOGS_GONE_MILLIS = 2_800;
 
         @ParameterizedTest
         @ValueSource(ints = {2, 3, 4})
@@ -41,10 +41,14 @@ class GameMoveBroadcastTest {
 
             // when
             dispatcherLoop.tick(33);
+            dispatcherLoop.tick(FIRST_CHARGE_MILLIS + 500);
+            dispatcherLoop.tick(ALL_DOGS_GONE_MILLIS);
 
             // then
             List<ServerMsg.DogWaveState> first = dogWaves(responses.getFirst());
-            assertThat(first).hasSize(1);
+            assertThat(first).hasSize(3);
+            assertThat(first.get(1).dogs()).isNotEmpty();
+            assertThat(first.getLast().dogs()).isEmpty();
             assertThat(responses)
                     .allSatisfy(recipient -> assertThat(dogWaves(recipient)).isEqualTo(first));
         }
@@ -111,7 +115,7 @@ class GameMoveBroadcastTest {
             assertThat(dogWaves(recipient))
                     .singleElement()
                     .satisfies(wave ->
-                            assertThat(wave.dogs()).hasSize(2).allMatch(dog -> dog.phase() == DogState.Phase.WARNING));
+                            assertThat(wave.dogs()).hasSize(3).allMatch(dog -> dog.phase() == DogState.Phase.WARNING));
         }
 
         @Test
