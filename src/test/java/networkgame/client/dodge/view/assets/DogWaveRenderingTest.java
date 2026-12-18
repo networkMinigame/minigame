@@ -138,7 +138,7 @@ class DogWaveRenderingTest {
             ready.put(direction, sprite(Color.YELLOW));
             run.put(direction, List.of(sprite(color)));
         });
-        DodgeAssets assets = new DodgeAssets(sprite(Color.BLACK), new DogSprites(ready, run));
+        DodgeAssets assets = new DodgeAssets(sprite(Color.BLACK), new DogSprites(ready, run), List.of());
         DodgeController controller =
                 new DodgeController(assets, (character, direction) -> sprite(Color.WHITE), ignored -> {});
         controller.handleServerMessage(new ServerMsg.Start(List.of()));

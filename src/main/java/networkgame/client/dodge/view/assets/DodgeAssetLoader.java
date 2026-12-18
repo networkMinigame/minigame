@@ -20,6 +20,7 @@ public final class DodgeAssetLoader {
     private static final String DOG_DIRECTORY = "enemies/helmet-dog";
     private static final Set<Direction> SUPPORTED_DIRECTIONS =
             EnumSet.of(Direction.DOWN, Direction.LEFT, Direction.RIGHT);
+    private static final int CAT_COUNT = 4;
     private static final int RUN_FRAMES = 3;
 
     private DodgeAssetLoader() {}
@@ -27,8 +28,18 @@ public final class DodgeAssetLoader {
     public static DodgeAssets load(BufferedImage arena) throws IOException {
         Objects.requireNonNull(arena, "경기장 이미지가 필요합니다.");
         DogSprites dogs = loadDogs(DOG_DIRECTORY);
+        List<BufferedImage> stunnedCats = loadStunnedCats();
         log.info("경기 에셋 준비 완료 arenaWidth={} arenaHeight={}", arena.getWidth(), arena.getHeight());
-        return new DodgeAssets(arena, dogs);
+        return new DodgeAssets(arena, dogs, stunnedCats);
+    }
+
+    private static List<BufferedImage> loadStunnedCats() throws IOException {
+        List<BufferedImage> cats = new ArrayList<>();
+        for (int number = 1; number <= CAT_COUNT; number++) {
+            String player = "player" + number;
+            cats.add(read("characters/round-cats/" + player + "/" + player + "_stun_01.png"));
+        }
+        return cats;
     }
 
     static DogSprites loadDogs(String directory) throws IOException {
@@ -57,7 +68,7 @@ public final class DodgeAssetLoader {
         try {
             return ResourceImages.read(path);
         } catch (IOException error) {
-            log.error("강아지 에셋 로딩 실패 path={}", path, error);
+            log.error("경기 에셋 로딩 실패 path={}", path, error);
             throw error;
         }
     }

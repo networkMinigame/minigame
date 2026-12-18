@@ -58,6 +58,7 @@ tasks.processResources {
     from("resources") {
         include("map/shoulder-bash-arena-grass-v4.png", "map/lobby.png", "map/loading-noticeboard.png",
                 "characters/round-cats/**/*_idle_*.png", "characters/round-cats/**/*_run_*.png",
+                "characters/round-cats/**/*_stun_01.png",
                 "train/*.png", "train/layout.json", "lobby/*.png", "enemies/helmet-dog/*.png", "audio/**/*.wav")
     }
 }

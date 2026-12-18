@@ -101,7 +101,7 @@ class DodgeAssetLoaderTest {
         assertThat(captured.list).singleElement().satisfies(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.ERROR);
             assertThat(event.getFormattedMessage())
-                    .contains("강아지 에셋 로딩 실패", "path=missing/helmet-dog/dog_ready_down_01.png");
+                    .contains("경기 에셋 로딩 실패", "path=missing/helmet-dog/dog_ready_down_01.png");
             assertThat(event.getThrowableProxy()).isNotNull();
             assertThat(event.getThrowableProxy().getClassName()).isEqualTo(IOException.class.getName());
             assertThat(event.getThrowableProxy().getMessage()).isEqualTo(thrown.getMessage());

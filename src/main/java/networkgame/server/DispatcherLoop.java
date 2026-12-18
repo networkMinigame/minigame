@@ -238,7 +238,7 @@ public final class DispatcherLoop implements Runnable {
             return;
         }
 
-        clearPlayerMoveInput(departed.id());
+        handleGameDeparture(departed.id());
         log.info("로비 퇴장 sessionId={} playerId={}", sessionId, departed.id());
         ServerMsg.Left left = new ServerMsg.Left(departed.id());
         for (long recipient : playerManager.sessionIds()) {
@@ -354,9 +354,11 @@ public final class DispatcherLoop implements Runnable {
                 gameMoveInput.pressedDirections());
     }
 
-    private void clearPlayerMoveInput(int playerId) {
+    private void handleGameDeparture(int playerId) {
         MiniGame currentGame = gameManager.currentGame();
-        if (currentGame != null) {
+        if (currentGame instanceof DodgeMatch dodgeMatch) {
+            dodgeMatch.playerLeft(playerId);
+        } else if (currentGame != null) {
             currentGame.setPressedDirections(playerId, Set.of());
         }
     }
