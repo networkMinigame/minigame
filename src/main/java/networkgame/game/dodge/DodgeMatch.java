@@ -17,12 +17,12 @@ import org.slf4j.LoggerFactory;
 /** 경기 상태는 DispatcherLoop 스레드에서만 변경한다. */
 public final class DodgeMatch implements MiniGame {
     private static final Logger log = LoggerFactory.getLogger(DodgeMatch.class);
-    private static final double MOVE_CELLS_PER_SECOND = 2.0;
 
     public record Participant(
             int playerId, String name, int character, DodgeArena.Position position, Direction facingDirection) {}
 
     private final DogWaves dogWaves;
+    private final Map<Integer, DodgeHealth> healthByPlayerId = new HashMap<>();
     private List<Participant> participants;
     private final Map<Integer, Set<Direction>> pressedDirectionsByPlayerId = new HashMap<>();
 
@@ -38,6 +38,7 @@ public final class DodgeMatch implements MiniGame {
 
         for (int index = 0; index < playersAtStart.size(); index++) {
             PlayerInfo player = playersAtStart.get(index);
+            healthByPlayerId.put(player.id(), DodgeHealth.initial());
             participantsWithStartingPositions.add(new Participant(
                     player.id(), player.name(), player.character(), startingPositions.get(index), Direction.DOWN));
         }
@@ -67,7 +68,7 @@ public final class DodgeMatch implements MiniGame {
 
     @Override
     public void updateGame(long elapsedMillis) {
-        movePlayers(elapsedMillis);
+        movePlayersAndApplyHits(elapsedMillis);
         dogWaves.advance(elapsedMillis);
     }
 
@@ -76,41 +77,58 @@ public final class DodgeMatch implements MiniGame {
         return dogWaves.snapshot();
     }
 
-    /** 지난 갱신 이후 경과 시간(밀리초)만큼 이동한다. 시계 조회와 대기는 호출자가 담당한다. */
-    public void movePlayers(long elapsedMillis) {
+    private void movePlayersAndApplyHits(long elapsedMillis) {
         if (elapsedMillis < 0) {
             throw new IllegalArgumentException("이동 경과 시간은 음수일 수 없습니다.");
         }
         if (elapsedMillis == 0) {
             return;
         }
-        participants = participants.stream()
-                .map(participant -> moveParticipant(participant, elapsedMillis))
-                .toList();
+        List<Participant> moved = new ArrayList<>(participants.size());
+        for (Participant participant : participants) {
+            int id = participant.playerId();
+            PlayerMotion motion =
+                    PlayerMotion.from(participant.position(), pressedDirectionsByPlayerId.getOrDefault(id, Set.of()));
+            applyHitIfNeeded(id, motion, elapsedMillis);
+            moved.add(moveParticipant(participant, motion, elapsedMillis));
+        }
+        participants = List.copyOf(moved);
+    }
+
+    /** 한 tick에 여러 강아지가 닿아도 목숨은 한 번만 차감한다. */
+    private void applyHitIfNeeded(int id, PlayerMotion motion, long elapsedMillis) {
+        DodgeHealth health = healthByPlayerId.get(id);
+        long tickEnd = dogWaves.gameMillis() + elapsedMillis;
+        if (health == null || !health.canBeHitAt(tickEnd)) return;
+        if (dogWaves.collidesWith(motion, tickEnd, health.invulnerableUntilMillis())) {
+            healthByPlayerId.put(id, health.afterHit(tickEnd));
+        }
+    }
+
+    /** 퇴장한 참가자의 입력과 피격 상태를 정리한다. */
+    public void playerLeft(int playerId) {
+        pressedDirectionsByPlayerId.remove(playerId);
+        healthByPlayerId.remove(playerId);
+    }
+
+    private boolean isInvulnerable(int playerId) {
+        DodgeHealth health = healthOf(playerId);
+        return health != null && health.isInvulnerableAt(dogWaves.gameMillis());
+    }
+
+    DodgeHealth healthOf(int playerId) {
+        return healthByPlayerId.get(playerId);
     }
 
     private boolean hasParticipant(int playerId) {
-        return participants.stream().anyMatch(participant -> participant.playerId() == playerId);
+        return healthByPlayerId.containsKey(playerId);
     }
 
-    private Participant moveParticipant(Participant participant, long elapsedMillis) {
-        Set<Direction> pressedDirections = pressedDirectionsByPlayerId.getOrDefault(participant.playerId(), Set.of());
-        int horizontal = 0;
-        int vertical = 0;
-        for (Direction direction : pressedDirections) {
-            horizontal += direction.dx();
-            vertical += direction.dy();
-        }
-        double inputLength = Math.hypot(horizontal, vertical);
-        if (inputLength == 0) {
-            return participant;
-        }
-        double distance = MOVE_CELLS_PER_SECOND * elapsedMillis / 1000.0;
+    private Participant moveParticipant(Participant participant, PlayerMotion motion, long elapsedMillis) {
+        if (motion.vx() == 0 && motion.vy() == 0) return participant;
         DodgeArena.Position previous = participant.position();
-        DodgeArena.Position next = new DodgeArena.Position(
-                limitToArenaBounds(previous.x() + horizontal / inputLength * distance),
-                limitToArenaBounds(previous.y() + vertical / inputLength * distance));
-        Direction facingDirection = facingDirectionFromInput(horizontal, vertical);
+        DodgeArena.Position next = motion.positionAfterMillis((double) elapsedMillis);
+        Direction facingDirection = motion.facingDirection(participant.facingDirection());
         if (isPositionAndDirectionUnchanged(participant, next, facingDirection)) {
             return participant;
         }
@@ -129,17 +147,6 @@ public final class DodgeMatch implements MiniGame {
         return nextPosition.equals(participant.position()) && nextDirection == participant.facingDirection();
     }
 
-    private Direction facingDirectionFromInput(int horizontal, int vertical) {
-        if (horizontal != 0) {
-            return horizontal < 0 ? Direction.LEFT : Direction.RIGHT;
-        }
-        return vertical < 0 ? Direction.UP : Direction.DOWN;
-    }
-
-    private double limitToArenaBounds(double coordinate) {
-        return Math.clamp(coordinate, DodgeArena.PLAYER_RADIUS, DodgeArena.GRID_SIZE - DodgeArena.PLAYER_RADIUS);
-    }
-
     @Override
     public List<GamePlayerState> playerMoveStates() {
         return participants.stream()
@@ -147,7 +154,8 @@ public final class DodgeMatch implements MiniGame {
                         participant.playerId(),
                         participant.position().x(),
                         participant.position().y(),
-                        participant.facingDirection()))
+                        participant.facingDirection(),
+                        isInvulnerable(participant.playerId())))
                 .toList();
     }
 

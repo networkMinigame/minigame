@@ -124,8 +124,10 @@ public final class DodgeView extends JPanel {
         int size = Math.max(1, (int) Math.round(viewport.cellSize() * 0.6));
         int x = (int) Math.round(viewport.toScreenX(player.x()));
         int y = (int) Math.round(viewport.toScreenY(player.y()));
-        canvas.drawImage(
-                catSprite.apply(player.character(), player.direction()), x - size / 2, y - size / 2, size, size, null);
+        BufferedImage sprite = player.invulnerable()
+                ? assets.stunnedCats().get(player.character())
+                : catSprite.apply(player.character(), player.direction());
+        canvas.drawImage(sprite, x - size / 2, y - size / 2, size, size, null);
         canvas.setFont(getFont().deriveFont(Font.BOLD, (float) (viewport.cellSize() * 0.2)));
         int padding = Math.max(1, size / 10);
         int labelWidth = canvas.getFontMetrics().stringWidth(player.name()) + padding * 2;

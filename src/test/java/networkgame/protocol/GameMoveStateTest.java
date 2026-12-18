@@ -19,7 +19,8 @@ class GameMoveStateTest {
     void roundTripsGameMoveState() {
         // given
         ServerMsg.GameMoveState serverMsg = new ServerMsg.GameMoveState(List.of(
-                new GamePlayerState(7, 1.5, 2.5, Direction.RIGHT), new GamePlayerState(3, 3.5, 1.5, Direction.UP)));
+                new GamePlayerState(7, 1.5, 2.5, Direction.RIGHT, true),
+                new GamePlayerState(3, 3.5, 1.5, Direction.UP)));
 
         // when
         String line = MessageCodec.encode(serverMsg);
@@ -28,8 +29,8 @@ class GameMoveStateTest {
         // then
         assertThat(line)
                 .isEqualTo("{\"type\":\"GAME_MOVE_STATE\",\"players\":["
-                        + "{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"RIGHT\"},"
-                        + "{\"id\":3,\"x\":3.5,\"y\":1.5,\"direction\":\"UP\"}]}");
+                        + "{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"RIGHT\",\"invulnerable\":true},"
+                        + "{\"id\":3,\"x\":3.5,\"y\":1.5,\"direction\":\"UP\",\"invulnerable\":false}]}");
         assertThat(line).doesNotContain("\n", "\r");
         assertThat(decoded).isEqualTo(serverMsg);
     }
@@ -81,12 +82,14 @@ class GameMoveStateTest {
                 "{\"type\":\"GAME_MOVE_STATE\"}",
                 "{\"type\":\"GAME_MOVE_STATE\",\"players\":null}",
                 "{\"type\":\"GAME_MOVE_STATE\",\"players\":[null]}",
-                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5}]}",
-                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":null}]}",
-                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"NORTH\"}]}",
-                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":null,\"y\":2.5,\"direction\":\"RIGHT\"}]}"
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"invulnerable\":false}]}",
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":null,\"invulnerable\":false}]}",
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"NORTH\",\"invulnerable\":false}]}",
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":null,\"y\":2.5,\"direction\":\"RIGHT\",\"invulnerable\":false}]}",
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"RIGHT\"}]}",
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"RIGHT\",\"invulnerable\":null}]}"
             })
-    @DisplayName("목록 좌표 방향이 누락되거나 잘못된 메시지는 변환 예외로 거부한다")
+    @DisplayName("목록, 좌표, 방향, 무적 여부가 누락되거나 잘못된 메시지는 변환 예외로 거부한다")
     void rejectsMalformedGameMoveState(String line) {
         // when
         Throwable failure = catchThrowable(() -> MessageCodec.decodeServer(line));

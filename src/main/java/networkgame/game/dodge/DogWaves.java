@@ -66,6 +66,18 @@ final class DogWaves {
         return candidates.remove(random.nextInt(candidates.size()));
     }
 
+    long gameMillis() {
+        return gameMillis;
+    }
+
+    /** advance에서 퇴장한 강아지를 제거하기 전에 현재 tick의 접촉을 확인한다. */
+    boolean collidesWith(PlayerMotion motion, long tickEnd, long vulnerableFrom) {
+        for (Dog dog : dogs) {
+            if (motion.collidesWith(dog, gameMillis, tickEnd, vulnerableFrom)) return true;
+        }
+        return false;
+    }
+
     List<DogCharge> snapshot() {
         return dogs.stream().map(dog -> dog.stateAt(gameMillis)).toList();
     }

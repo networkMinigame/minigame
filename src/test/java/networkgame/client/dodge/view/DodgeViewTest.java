@@ -9,10 +9,13 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import networkgame.client.dodge.model.DodgePlayer;
+import networkgame.client.dodge.model.DodgeState;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.dodge.view.assets.DodgeAssets;
 import networkgame.client.dodge.view.assets.DogSprites;
 import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.GamePlayerState;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,6 +25,29 @@ import org.junit.jupiter.params.provider.CsvSource;
 class DodgeViewTest {
     private static DogSprites dogs;
 
+    @Test
+    @DisplayName("서버 무적 상태에 따라 해당 고양이의 넘어짐과 원래 모습을 번갈아 그린다")
+    void rendersStunnedCatUntilRecovery() throws Exception {
+        // given
+        BufferedImage output = image(1000, 600, Color.BLACK);
+        DodgeAssets sprites = new DodgeAssets(
+                image(1000, 600, Color.BLACK), dogs, List.of(image(10, 10, Color.BLUE), image(10, 10, Color.RED)));
+        SwingUtilities.invokeAndWait(() -> {
+            DodgeState state = new DodgeState();
+            state.start(List.of(new GamePlayerInfo(3, "cat", 1, 1.5, 1.5)));
+            DodgeView view = new DodgeView(
+                    state::players, List::of, sprites, (character, direction) -> image(10, 10, Color.GREEN));
+            // when
+            state.applyMovement(List.of(new GamePlayerState(3, 1.5, 1.5, Direction.DOWN, true)));
+            paint(view, output);
+            // then
+            assertThat(output.getRGB(404, 204)).isEqualTo(Color.RED.getRGB());
+            state.applyMovement(List.of(new GamePlayerState(3, 1.5, 1.5, Direction.DOWN, false)));
+            paint(view, output);
+            assertThat(output.getRGB(404, 204)).isEqualTo(Color.GREEN.getRGB());
+        });
+    }
+
     @BeforeAll
     static void loadDogs() throws Exception {
         dogs = DodgeAssetLoader.load(new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB))
@@ -29,7 +55,7 @@ class DodgeViewTest {
     }
 
     private static DodgeAssets assets(BufferedImage background) {
-        return new DodgeAssets(background, dogs);
+        return new DodgeAssets(background, dogs, List.of());
     }
 
     @ParameterizedTest

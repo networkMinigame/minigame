@@ -31,7 +31,7 @@ class DodgeControllerTest {
     }
 
     private static DodgeAssets assets(BufferedImage background) {
-        return new DodgeAssets(background, dogs);
+        return new DodgeAssets(background, dogs, List.of());
     }
 
     @Test

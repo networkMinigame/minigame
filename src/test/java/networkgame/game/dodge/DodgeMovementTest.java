@@ -51,7 +51,7 @@ class DodgeMovementTest {
         match.setPressedDirections(7, Set.of(vertical, horizontal));
 
         // when
-        match.movePlayers(500);
+        match.updateGame(500);
 
         // then
         DodgeArena.Position end = positionOf(7);
@@ -68,7 +68,7 @@ class DodgeMovementTest {
         match.setPressedDirections(7, Set.of(direction));
 
         // when
-        match.movePlayers(10_000);
+        match.updateGame(10_000);
 
         // then
         assertThat(positionOf(7)).isEqualTo(new DodgeArena.Position(x, y));
@@ -89,7 +89,7 @@ class DodgeMovementTest {
         populated.setPressedDirections(10 + targetIndex, Set.of(Direction.UP));
 
         // when
-        populated.movePlayers(100);
+        populated.updateGame(100);
 
         // then
         for (int index = 0; index < playerCount; index++) {
@@ -108,12 +108,12 @@ class DodgeMovementTest {
     void stopsWhenKeysReleased() {
         // given
         match.setPressedDirections(7, Set.of(Direction.RIGHT));
-        match.movePlayers(100);
+        match.updateGame(100);
         DodgeArena.Position before = positionOf(7);
 
         // when
         match.setPressedDirections(7, Set.of());
-        match.movePlayers(500);
+        match.updateGame(500);
 
         // then
         assertThat(positionOf(7)).isEqualTo(before);
@@ -126,7 +126,7 @@ class DodgeMovementTest {
         List<DodgeMatch.Participant> before = match.participants();
 
         // when
-        match.movePlayers(500);
+        match.updateGame(500);
 
         // then
         assertThat(match.participants()).isEqualTo(before);
@@ -140,7 +140,7 @@ class DodgeMovementTest {
         match.setPressedDirections(7, EnumSet.allOf(Direction.class));
 
         // when
-        match.movePlayers(500);
+        match.updateGame(500);
 
         // then
         assertThat(positionOf(7)).isEqualTo(before);
@@ -156,8 +156,8 @@ class DodgeMovementTest {
         split.setPressedDirections(7, Set.of(Direction.RIGHT));
 
         // when
-        match.movePlayers(500);
-        for (int tick = 0; tick < 5; tick++) split.movePlayers(100);
+        match.updateGame(500);
+        for (int tick = 0; tick < 5; tick++) split.updateGame(100);
 
         // then
         assertThat(split.participants().getFirst().position().x())
@@ -173,7 +173,7 @@ class DodgeMovementTest {
         directions.clear();
 
         // when
-        match.movePlayers(500);
+        match.updateGame(500);
 
         // then
         assertThat(positionOf(7)).isEqualTo(new DodgeArena.Position(2.5, 1.5));
@@ -187,7 +187,7 @@ class DodgeMovementTest {
 
         // when
         match.setPressedDirections(99, Set.of(Direction.RIGHT));
-        match.movePlayers(500);
+        match.updateGame(500);
 
         // then
         assertThat(match.participants()).isEqualTo(before);
@@ -200,7 +200,7 @@ class DodgeMovementTest {
         match.setPressedDirections(7, Set.of(Direction.RIGHT));
 
         // when
-        match.movePlayers(500);
+        match.updateGame(500);
 
         // then
         DodgeMatch.Participant player = match.participants().getFirst();
@@ -213,7 +213,7 @@ class DodgeMovementTest {
     @DisplayName("음수 경과 시간은 예외로 거부한다")
     void rejectsNegativeElapsedTime() {
         // when
-        Throwable failure = catchThrowable(() -> match.movePlayers(-1));
+        Throwable failure = catchThrowable(() -> match.updateGame(-1));
 
         // then
         assertThat(failure).isInstanceOf(IllegalArgumentException.class);
@@ -227,7 +227,7 @@ class DodgeMovementTest {
         match.setPressedDirections(7, Set.of(Direction.RIGHT));
 
         // when
-        match.movePlayers(0);
+        match.updateGame(0);
 
         // then
         assertThat(match.participants()).isEqualTo(before);

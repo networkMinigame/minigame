@@ -125,7 +125,10 @@ class DodgePlayerStateTest {
         match.updateGame(100);
 
         // then
-        assertThat(stateOf(7)).isEqualTo(new GamePlayerState(7, before.x(), before.y(), Direction.UP));
+        GamePlayerState after = stateOf(7);
+        assertThat(after.x()).isEqualTo(before.x());
+        assertThat(after.y()).isEqualTo(before.y());
+        assertThat(after.direction()).isEqualTo(Direction.UP);
     }
 
     @ParameterizedTest
