@@ -5,11 +5,12 @@ import java.util.List;
 import java.util.SplittableRandom;
 import java.util.random.RandomGenerator;
 
-/** 범위를 받는 순번 뽑기는 늘 같은 순번을 돌려주고 받은 범위를 기록한다. 나머지 난수는 고정 시드로 만든다. */
+/** 첫 순번 뽑기(경기 고르기)만 정한 순번을 돌려주고 받은 범위를 기록한다. 나머지 난수는 고정 시드로 만든다. */
 final class FixedIndexRandom implements RandomGenerator {
     private final int index;
     private final RandomGenerator seededRandom = new SplittableRandom(0);
     final List<Integer> requestedBounds = new ArrayList<>();
+    private boolean indexPicked;
 
     FixedIndexRandom(int index) {
         this.index = index;
@@ -22,6 +23,10 @@ final class FixedIndexRandom implements RandomGenerator {
 
     @Override
     public int nextInt(int bound) {
+        if (indexPicked) {
+            return seededRandom.nextInt(bound);
+        }
+        indexPicked = true;
         requestedBounds.add(bound);
         return index;
     }
