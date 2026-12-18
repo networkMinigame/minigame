@@ -220,12 +220,22 @@ class PassengerGeneratorTest {
             for (int j = i + 1; j < passengers.size(); j++) {
                 Rectangle2D first = boundsOf(passengers.get(i));
                 Rectangle2D second = boundsOf(passengers.get(j));
-                double smallerArea = Math.min(PassengerGenerator.area(first), PassengerGenerator.area(second));
-                double overlapRatio = PassengerGenerator.overlapArea(first, second) / smallerArea;
+                double smallerArea = Math.min(area(first), area(second));
+                double overlapRatio = overlapArea(first, second) / smallerArea;
                 largest = Math.max(largest, overlapRatio);
             }
         }
         return largest;
+    }
+
+    private static double overlapArea(Rectangle2D first, Rectangle2D second) {
+        double overlapWidth = Math.min(first.getMaxX(), second.getMaxX()) - Math.max(first.getX(), second.getX());
+        double overlapHeight = Math.min(first.getMaxY(), second.getMaxY()) - Math.max(first.getY(), second.getY());
+        return Math.max(0, overlapWidth) * Math.max(0, overlapHeight);
+    }
+
+    private static double area(Rectangle2D bounds) {
+        return bounds.getWidth() * bounds.getHeight();
     }
 
     private static Rectangle2D boundsOf(Passenger passenger) {

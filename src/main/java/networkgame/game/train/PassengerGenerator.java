@@ -57,12 +57,12 @@ final class PassengerGenerator {
         return overlapArea(first, second) <= TrainCarriage.PASSENGER_MAX_OVERLAP_RATIO * smallerArea;
     }
 
-    static double overlapArea(Rectangle2D first, Rectangle2D second) {
+    private static double overlapArea(Rectangle2D first, Rectangle2D second) {
         Rectangle2D overlap = first.createIntersection(second);
         return overlap.isEmpty() ? 0 : area(overlap);
     }
 
-    static double area(Rectangle2D bounds) {
+    private static double area(Rectangle2D bounds) {
         return bounds.getWidth() * bounds.getHeight();
     }
 
