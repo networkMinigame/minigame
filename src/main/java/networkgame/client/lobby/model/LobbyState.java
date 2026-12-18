@@ -96,6 +96,13 @@ public final class LobbyState {
         return localPlayerId == null ? null : players.get(localPlayerId);
     }
 
+    public int localPlayerId() {
+        if (localPlayerId == null) {
+            throw new IllegalStateException("WELCOME을 받기 전에는 내 플레이어 ID가 없습니다.");
+        }
+        return localPlayerId;
+    }
+
     /**
      * 플레이어 한 명을 찾는다.
      *

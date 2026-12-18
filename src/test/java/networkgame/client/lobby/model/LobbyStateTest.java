@@ -1,6 +1,7 @@
 package networkgame.client.lobby.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.util.List;
 import networkgame.protocol.Direction;
@@ -340,5 +341,31 @@ class LobbyStateTest {
 
         // then
         assertThat(state.findAll()).containsExactly(remaining);
+    }
+
+    @Test
+    @DisplayName("WELCOME으로 받은 내 플레이어 ID를 돌려준다")
+    void returnsLocalPlayerIdFromWelcome() {
+        // given
+        LobbyState state = new LobbyState();
+
+        // when
+        state.welcome(7, List.of());
+
+        // then
+        assertThat(state.localPlayerId()).isEqualTo(7);
+    }
+
+    @Test
+    @DisplayName("WELCOME을 받기 전에는 내 플레이어 ID를 조회할 수 없다")
+    void rejectsLocalPlayerIdBeforeWelcome() {
+        // given
+        LobbyState state = new LobbyState();
+
+        // when
+        Throwable thrown = catchThrowable(state::localPlayerId);
+
+        // then
+        assertThat(thrown).isInstanceOf(IllegalStateException.class);
     }
 }

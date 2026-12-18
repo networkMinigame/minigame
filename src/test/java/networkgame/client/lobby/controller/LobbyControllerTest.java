@@ -7,6 +7,7 @@ import java.awt.Image;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JPanel;
@@ -257,6 +258,20 @@ class LobbyControllerTest {
             assertThat(readyButton.isVisible()).isFalse();
             assertThat(startButton.isVisible()).isFalse();
         });
+    }
+
+    @Test
+    @DisplayName("WELCOME으로 받은 내 플레이어 ID를 경기 화면 생성에 쓸 수 있게 돌려준다")
+    void returnsLocalPlayerIdAfterWelcome() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(1, TWO_PLAYERS));
+
+        // when
+        AtomicInteger localPlayerId = new AtomicInteger();
+        SwingUtilities.invokeAndWait(() -> localPlayerId.set(controller.localPlayerId()));
+
+        // then
+        assertThat(localPlayerId).hasValue(1);
     }
 
     private void receive(ServerMsg... messages) throws Exception {
