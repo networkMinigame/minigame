@@ -1,15 +1,19 @@
 package networkgame.client.minigame.train.model;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.PassengerState;
+import networkgame.protocol.PlayerPassengers;
 
 /** EDT에서만 변경한다. */
 public final class TrainState {
     // 들어온 순서대로 돌려주려고 LinkedHashMap을 쓴다.
     private final Map<Integer, TrainPlayer> trainPlayers = new LinkedHashMap<>();
+    private final Map<Integer, List<PassengerState>> passengersByPlayerId = new HashMap<>();
     private boolean started;
 
     public boolean start(List<GamePlayerInfo> startingPlayers) {
@@ -29,6 +33,17 @@ public final class TrainState {
             trainPlayers.computeIfPresent(
                     gamePlayerState.id(), (playerId, trainPlayer) -> trainPlayer.moveTo(gamePlayerState));
         }
+    }
+
+    public void placePassengers(List<PlayerPassengers> playerPassengers) {
+        for (PlayerPassengers placed : playerPassengers) {
+            passengersByPlayerId.put(placed.playerId(), placed.passengers());
+        }
+    }
+
+    /** 승객 배치를 아직 받지 못한 참가자는 빈 목록이다. */
+    public List<PassengerState> passengersOf(int playerId) {
+        return passengersByPlayerId.getOrDefault(playerId, List.of());
     }
 
     public void removeByPlayerId(int playerId) {

@@ -6,6 +6,8 @@ import java.util.List;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.PassengerState;
+import networkgame.protocol.PlayerPassengers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -130,5 +132,35 @@ class TrainStateTest {
 
         // then
         assertThat(state.findAll()).extracting(TrainPlayer::startOrder).containsExactly(1);
+    }
+
+    @Test
+    @DisplayName("받은 승객 배치를 참가자별로 담는다")
+    void placesPassengersForEachPlayer() {
+        // given
+        TrainState state = new TrainState();
+        PassengerState firstPassenger = new PassengerState(0, 1, 665, 495, 585, Direction.RIGHT);
+        PassengerState secondPassenger = new PassengerState(0, 2, 900, 610, 610, Direction.LEFT);
+        List<PlayerPassengers> received = List.of(
+                new PlayerPassengers(0, List.of(firstPassenger)), new PlayerPassengers(1, List.of(secondPassenger)));
+
+        // when
+        state.placePassengers(received);
+
+        // then
+        assertThat(state.passengersOf(1)).containsExactly(secondPassenger);
+    }
+
+    @Test
+    @DisplayName("승객 배치를 받지 못한 참가자의 승객은 빈 목록이다")
+    void hasNoPassengersBeforePlacement() {
+        // given
+        TrainState state = new TrainState();
+
+        // when
+        List<PassengerState> passengers = state.passengersOf(0);
+
+        // then
+        assertThat(passengers).isEmpty();
     }
 }
