@@ -24,9 +24,11 @@ class TrainControllerTest {
             List.of(new GamePlayerInfo(0, "모카", 0, 640, 676), new GamePlayerInfo(1, "구름", 1, 640, 676)));
     private static final int VIEW_WIDTH = 1000;
     private static final int VIEW_HEIGHT = 600;
-    // 2×2 전체를 비율을 유지해 맞추면 왼쪽 위 칸의 가운데가 이 픽셀에 온다.
-    private static final int TOP_LEFT_CELL_CENTER_X = 250;
-    private static final int TOP_LEFT_CELL_CENTER_Y = 160;
+    // 2×2 전체를 비율을 유지해 맞추면 칸 가운데가 이 픽셀들에 온다.
+    private static final int LEFT_CELL_CENTER_X = 250;
+    private static final int RIGHT_CELL_CENTER_X = 750;
+    private static final int TOP_CELL_CENTER_Y = 160;
+    private static final int BOTTOM_CELL_CENTER_Y = 440;
 
     private static TrainAssets trainAssets;
 
@@ -142,13 +144,12 @@ class TrainControllerTest {
     }
 
     @Test
-    @DisplayName("START 명단에 내 ID가 없으면 다른 참가자의 객차를 대신 그리지 않는다")
-    void doesNotDrawOtherPlayerInPlaceOfLocalPlayer() throws Exception {
+    @DisplayName("START 두 번째 참가자는 오른쪽 위 칸에 그린다")
+    void drawsSecondPlayerInTopRightCell() throws Exception {
         // given
-        int absentPlayerId = 9;
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, absentPlayerId, serverMsg -> {});
+            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, serverMsg -> {});
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
@@ -156,7 +157,60 @@ class TrainControllerTest {
         });
 
         // then
+        assertThat(topRightCellCenter(rendered[0])).isNotEqualTo(Color.BLACK);
+    }
+
+    @Test
+    @DisplayName("참가자가 없는 칸은 비워 둔다")
+    void leavesCellWithoutPlayerEmpty() throws Exception {
+        // given
+        BufferedImage[] rendered = new BufferedImage[1];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+
+            // when
+            rendered[0] = render(controller);
+        });
+
+        // then
+        assertThat(bottomLeftCellCenter(rendered[0])).isEqualTo(Color.BLACK);
+    }
+
+    @Test
+    @DisplayName("나간 참가자의 칸은 비운다")
+    void emptiesCellOfLeftPlayer() throws Exception {
+        // given
+        BufferedImage[] rendered = new BufferedImage[1];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            controller.handleServerMessage(new ServerMsg.Left(LOCAL_PLAYER_ID));
+
+            // when
+            rendered[0] = render(controller);
+        });
+
+        // then
         assertThat(topLeftCellCenter(rendered[0])).isEqualTo(Color.BLACK);
+    }
+
+    @Test
+    @DisplayName("앞 참가자가 나가도 남은 참가자는 제 칸에 그린다")
+    void keepsRemainingPlayerInOwnCell() throws Exception {
+        // given
+        BufferedImage[] rendered = new BufferedImage[1];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            controller.handleServerMessage(new ServerMsg.Left(LOCAL_PLAYER_ID));
+
+            // when
+            rendered[0] = render(controller);
+        });
+
+        // then
+        assertThat(topRightCellCenter(rendered[0])).isNotEqualTo(Color.BLACK);
     }
 
     private static BufferedImage render(TrainController controller) {
@@ -172,6 +226,14 @@ class TrainControllerTest {
     }
 
     private static Color topLeftCellCenter(BufferedImage image) {
-        return new Color(image.getRGB(TOP_LEFT_CELL_CENTER_X, TOP_LEFT_CELL_CENTER_Y));
+        return new Color(image.getRGB(LEFT_CELL_CENTER_X, TOP_CELL_CENTER_Y));
+    }
+
+    private static Color topRightCellCenter(BufferedImage image) {
+        return new Color(image.getRGB(RIGHT_CELL_CENTER_X, TOP_CELL_CENTER_Y));
+    }
+
+    private static Color bottomLeftCellCenter(BufferedImage image) {
+        return new Color(image.getRGB(LEFT_CELL_CENTER_X, BOTTOM_CELL_CENTER_Y));
     }
 }
