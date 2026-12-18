@@ -4,7 +4,7 @@ import java.awt.geom.Rectangle2D;
 import java.util.Comparator;
 import java.util.List;
 
-/** 깊이 y가 클수록 앞쪽이라 승객을 크게 그린다. 복도 승객은 깊이 y가 발 y와 같다. */
+/** 깊이 y가 클수록 앞쪽이라 승객을 크게 그린다. 바닥 승객은 깊이 y가 발 y와 같다. */
 public final class TrainPerspective {
     // 출처: resources/train/layout.json의 passengers. 시안의 승객 크기는 발 y에 대해 이 두 점을 잇는 직선 위에 있다.
     static final double BACK_FOOT_Y = 568;

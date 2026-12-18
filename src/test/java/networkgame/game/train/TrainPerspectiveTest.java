@@ -65,13 +65,13 @@ class TrainPerspectiveTest {
     void drawsBackToFrontByDepthNotFoot() {
         // given
         Passenger rackPassenger = passengerAt(0, 300, 140, 640);
-        Passenger aislePassenger = passengerAt(1, 300, 600, 600);
+        Passenger floorPassenger = passengerAt(1, 300, 600, 600);
 
         // when
-        List<Passenger> drawOrder = TrainPerspective.backToFront(List.of(rackPassenger, aislePassenger));
+        List<Passenger> drawOrder = TrainPerspective.backToFront(List.of(rackPassenger, floorPassenger));
 
         // then
-        assertThat(drawOrder).containsExactly(aislePassenger, rackPassenger);
+        assertThat(drawOrder).containsExactly(floorPassenger, rackPassenger);
     }
 
     @Test

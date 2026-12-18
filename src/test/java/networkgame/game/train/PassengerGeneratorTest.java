@@ -108,17 +108,19 @@ class PassengerGeneratorTest {
     }
 
     @Test
-    @DisplayName("모든 승객의 발 위치는 객차 바닥 영역 안에 있다")
-    void allFeetOnFloor() {
+    @DisplayName("좌석에 앉지 않은 승객의 발 위치는 객차 바닥 영역 안에 있다")
+    void floorPassengersStandOnFloor() {
         // given
         List<List<Passenger>> generatedPassengers = generatedForManySeeds();
 
         // when
-        List<Passenger> allPassengers =
-                generatedPassengers.stream().flatMap(List::stream).toList();
+        List<Passenger> floorPassengers = generatedPassengers.stream()
+                .flatMap(List::stream)
+                .filter(passenger -> !isSeated(passenger))
+                .toList();
 
         // then
-        assertThat(allPassengers)
+        assertThat(floorPassengers)
                 .allSatisfy(passenger ->
                         assertThat(TrainCarriage.isOnFloor(passenger.foot())).isTrue());
     }
@@ -139,19 +141,70 @@ class PassengerGeneratorTest {
     }
 
     @Test
-    @DisplayName("복도 승객의 깊이 y는 발 y와 같다")
-    void aisleDepthEqualsFootY() {
+    @DisplayName("바닥 승객의 깊이 y는 발 y와 같다")
+    void floorDepthEqualsFootY() {
         // given
         List<List<Passenger>> generatedPassengers = generatedForManySeeds();
 
         // when
-        List<Passenger> allPassengers =
-                generatedPassengers.stream().flatMap(List::stream).toList();
+        List<Passenger> floorPassengers = generatedPassengers.stream()
+                .flatMap(List::stream)
+                .filter(passenger -> !isSeated(passenger))
+                .toList();
 
         // then
-        assertThat(allPassengers)
+        assertThat(floorPassengers)
                 .allSatisfy(passenger -> assertThat(passenger.depthY())
                         .isEqualTo(passenger.foot().y()));
+    }
+
+    @Test
+    @DisplayName("좌석 승객은 그 좌석의 깊이 y와 방향을 따른다")
+    void seatedPassengersFollowSeat() {
+        // given
+        List<List<Passenger>> generatedPassengers = generatedForManySeeds();
+
+        // when
+        List<PassengerSpot> seatedSpots = generatedPassengers.stream()
+                .flatMap(List::stream)
+                .filter(PassengerGeneratorTest::isSeated)
+                .map(PassengerGeneratorTest::spotOf)
+                .toList();
+
+        // then
+        assertThat(TrainCarriage.SEATS).containsAll(seatedSpots);
+    }
+
+    @Test
+    @DisplayName("한 좌석에는 승객 한 마리만 앉는다")
+    void seatsOnePassengerPerSeat() {
+        // given
+        List<List<Passenger>> generatedPassengers = generatedForManySeeds();
+
+        // when
+        List<Long> duplicateSeatCounts = generatedPassengers.stream()
+                .map(PassengerGeneratorTest::duplicateSeatCount)
+                .toList();
+
+        // then
+        assertThat(duplicateSeatCounts).containsOnly(0L);
+    }
+
+    @Test
+    @DisplayName("여러 시드로 만들면 좌석 6곳이 모두 쓰인다")
+    void usesEverySeatAcrossSeeds() {
+        // given
+        List<List<Passenger>> generatedPassengers = generatedForManySeeds();
+
+        // when
+        Set<TrainCarriage.FootPosition> usedSeatFeet = generatedPassengers.stream()
+                .flatMap(List::stream)
+                .filter(PassengerGeneratorTest::isSeated)
+                .map(Passenger::foot)
+                .collect(Collectors.toSet());
+
+        // then
+        assertThat(usedSeatFeet).hasSize(TrainCarriage.SEATS.size());
     }
 
     @Test
@@ -236,6 +289,22 @@ class PassengerGeneratorTest {
 
     private static double area(Rectangle2D bounds) {
         return bounds.getWidth() * bounds.getHeight();
+    }
+
+    private static boolean isSeated(Passenger passenger) {
+        return TrainCarriage.SEATS.stream().anyMatch(seat -> seat.foot().equals(passenger.foot()));
+    }
+
+    private static PassengerSpot spotOf(Passenger passenger) {
+        return new PassengerSpot(passenger.foot(), passenger.depthY(), passenger.facingDirection());
+    }
+
+    private static long duplicateSeatCount(List<Passenger> passengers) {
+        List<TrainCarriage.FootPosition> seatedFeet = passengers.stream()
+                .filter(PassengerGeneratorTest::isSeated)
+                .map(Passenger::foot)
+                .toList();
+        return seatedFeet.size() - seatedFeet.stream().distinct().count();
     }
 
     private static Rectangle2D boundsOf(Passenger passenger) {
