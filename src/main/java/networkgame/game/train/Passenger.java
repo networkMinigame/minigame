@@ -2,4 +2,6 @@ package networkgame.game.train;
 
 import networkgame.protocol.Direction;
 
-public record Passenger(int id, int appearance, TrainCarriage.FootPosition foot, Direction facingDirection) {}
+/** depthY는 승객을 바닥에 내렸을 때의 y로, 화면이 크기와 그리는 순서를 정할 때 쓴다. */
+public record Passenger(
+        int id, int appearance, TrainCarriage.FootPosition foot, double depthY, Direction facingDirection) {}

@@ -138,6 +138,21 @@ class PassengerGeneratorTest {
     }
 
     @Test
+    @DisplayName("복도 승객의 깊이 y는 발 y와 같다")
+    void aisleDepthEqualsFootY() {
+        // given
+        List<List<Passenger>> generatedPassengers = generatedForManySeeds();
+
+        // when
+        List<Passenger> allPassengers =
+                generatedPassengers.stream().flatMap(List::stream).toList();
+
+        // then
+        assertThat(allPassengers)
+                .allSatisfy(passenger -> assertThat(passenger.depthY()).isEqualTo(passenger.foot().y()));
+    }
+
+    @Test
     @DisplayName("승객끼리 최소 간격을 지킨다")
     void keepsMinGapBetweenPassengers() {
         // given

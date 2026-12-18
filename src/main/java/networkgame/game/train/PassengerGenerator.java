@@ -19,8 +19,9 @@ final class PassengerGenerator {
         List<Passenger> passengers = new ArrayList<>(passengerCount);
         for (int id = 0; id < passengerCount; id++) {
             TrainCarriage.FootPosition foot = findFreeFootPosition(randomGenerator, passengers);
-            passengers.add(
-                    new Passenger(id, randomAppearance(randomGenerator), foot, randomFacingDirection(randomGenerator)));
+            double aisleDepthY = foot.y();
+            passengers.add(new Passenger(
+                    id, randomAppearance(randomGenerator), foot, aisleDepthY, randomFacingDirection(randomGenerator)));
         }
         return List.copyOf(passengers);
     }
