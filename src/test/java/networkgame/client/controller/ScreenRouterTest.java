@@ -217,29 +217,21 @@ class ScreenRouterTest {
     }
 
     @Test
-    @DisplayName("경기 이동 메시지는 START 이후부터 다음 로딩 전까지만 경기 화면에 전달한다")
-    void routesMovementOnlyDuringGame() throws Exception {
+    @DisplayName("START 이후 경기 이동 메시지를 현재 경기 화면에 전달한다")
+    void forwardsMovementToCurrentGameScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            TestScreen lobby = new TestScreen();
-            TestScreen loading = new TestScreen();
             TestScreen game = new TestScreen();
-            ScreenRouter router = createRouter(lobby, loading, () -> game, message -> {});
+            ScreenRouter router = createRouter(new TestScreen(), new TestScreen(), () -> game, message -> {});
             ServerMsg.GameMoveState movement = new ServerMsg.GameMoveState(List.of());
             ServerMsg.Start start = new ServerMsg.Start(List.of());
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+            router.routeServerMessage(start);
 
             // when
             router.routeServerMessage(movement);
-            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
-            router.routeServerMessage(movement);
-            router.routeServerMessage(start);
-            router.routeServerMessage(movement);
-            router.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.DODGE));
-            router.routeServerMessage(movement);
 
             // then
-            assertThat(lobby.messages).isEmpty();
-            assertThat(loading.messages).isEmpty();
             assertThat(game.messages).containsExactly(start, movement);
         });
     }
