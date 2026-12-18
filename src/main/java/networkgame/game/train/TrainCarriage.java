@@ -26,8 +26,9 @@ public final class TrainCarriage {
     public static final int MIN_PASSENGERS = 15;
     public static final int MAX_PASSENGERS = 20;
 
-    // 바닥 y 570~650에 20마리를 5,000번 배치해 실패가 없던 간격이다.
-    public static final double PASSENGER_MIN_GAP = 70;
+    // 두 승객 그림이 겹친 넓이는 작은 쪽 그림 넓이의 이 비율까지 허락한다.
+    // 바닥 y 570~650에 20마리를 3,000번 배치해 실패가 없던 비율이다.
+    public static final double PASSENGER_MAX_OVERLAP_RATIO = 0.5;
 
     public static final int PASSENGER_APPEARANCE_COUNT = 4;
 
