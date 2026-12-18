@@ -2,6 +2,7 @@ package networkgame.client.minigame.train.view;
 
 import java.awt.*;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 import java.util.Comparator;
 import java.util.List;
@@ -24,6 +25,15 @@ public final class TrainView extends JPanel {
     private static final int GRID_HEIGHT = CELL_HEIGHT * GRID_ROWS;
     // 출처: resources/train/layout.json의 player. 객차 픽셀 기준이다.
     private static final int SPRITE_SIZE = 147;
+    // 출처: layout.json의 player.footCircle. 서 있는 그림의 발은 가운데보다 보는 방향 쪽으로 치우쳐 있고
+    // 발바닥이 그림 바닥보다 위에 있어서, 원 중심을 그만큼 옮겨 발이 원 안에 오게 한다.
+    private static final double FOOT_CIRCLE_WIDTH = 90;
+    private static final double FOOT_CIRCLE_HEIGHT = 26;
+    private static final double FOOT_CIRCLE_CENTER_OFFSET_X = 16.5;
+    private static final double FOOT_CIRCLE_CENTER_RISE = 14;
+    private static final Color FOOT_CIRCLE_LINE = new Color(0xD6, 0x34, 0x34);
+    private static final Color FOOT_CIRCLE_FILL = new Color(0xD6, 0x34, 0x34, 90);
+    private static final BasicStroke FOOT_CIRCLE_STROKE = new BasicStroke(4);
     // 로비와 같은 빠르기다. 로비는 16ms 프레임 3번마다 걷기 그림을 넘긴다.
     private static final long RUN_FRAME_NANOS = 48_000_000;
 
@@ -110,8 +120,30 @@ public final class TrainView extends JPanel {
         double spriteLeft = player.x() - SPRITE_SIZE / 2.0;
         double spriteTop = player.y() - SPRITE_SIZE;
         boolean facingLeft = player.direction() == Direction.LEFT;
+        drawFootCircle(cell, player, facingLeft);
         BufferedImage sprite = player.walking() ? runFrame(facingLeft) : idleFrame(facingLeft);
         drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
+    }
+
+    // 걷는 그림은 발이 뛰어올라도 원은 바닥에 둔다.
+    private static void drawFootCircle(Graphics2D cell, TrainPlayer player, boolean facingLeft) {
+        double centerOffsetX = facingLeft ? -FOOT_CIRCLE_CENTER_OFFSET_X : FOOT_CIRCLE_CENTER_OFFSET_X;
+        double centerX = player.x() + centerOffsetX;
+        double centerY = player.y() - FOOT_CIRCLE_CENTER_RISE;
+        double circleLeft = centerX - FOOT_CIRCLE_WIDTH / 2;
+        double circleTop = centerY - FOOT_CIRCLE_HEIGHT / 2;
+        Ellipse2D footCircle = new Ellipse2D.Double(circleLeft, circleTop, FOOT_CIRCLE_WIDTH, FOOT_CIRCLE_HEIGHT);
+        Graphics2D circle = (Graphics2D) cell.create();
+        try {
+            circle.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            circle.setColor(FOOT_CIRCLE_FILL);
+            circle.fill(footCircle);
+            circle.setColor(FOOT_CIRCLE_LINE);
+            circle.setStroke(FOOT_CIRCLE_STROKE);
+            circle.draw(footCircle);
+        } finally {
+            circle.dispose();
+        }
     }
 
     private BufferedImage idleFrame(boolean facingLeft) {
