@@ -22,6 +22,32 @@ import org.junit.jupiter.api.Test;
 
 class ScreenRouterTest {
     @Test
+    @DisplayName("강아지 상태는 로비와 로딩을 건너뛰고 START를 받은 경기 화면에만 전달한다")
+    void routesDogWavesOnlyDuringGame() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            TestScreen lobby = new TestScreen();
+            TestScreen loading = new TestScreen();
+            TestScreen game = new TestScreen();
+            ScreenRouter router = createRouter(lobby, loading, () -> game, message -> {});
+            ServerMsg.DogWaveState wave = new ServerMsg.DogWaveState(List.of());
+            ServerMsg.Start start = new ServerMsg.Start(List.of());
+
+            // when
+            router.routeServerMessage(wave);
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+            router.routeServerMessage(wave);
+            router.routeServerMessage(start);
+            router.routeServerMessage(wave);
+
+            // then
+            assertThat(lobby.messages).doesNotContain(wave);
+            assertThat(loading.messages).doesNotContain(wave);
+            assertThat(game.messages).containsExactly(start, wave);
+        });
+    }
+
+    @Test
     @DisplayName("LOAD_GAME은 로딩 화면을 띄우고 경기 화면을 준비한 뒤 LOAD_COMPLETE를 보낸다")
     void showsLoadingScreenAndPreparesGame() throws Exception {
         SwingUtilities.invokeAndWait(() -> {

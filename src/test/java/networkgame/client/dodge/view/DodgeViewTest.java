@@ -42,10 +42,11 @@ class DodgeViewTest {
 
         // when
         SwingUtilities.invokeAndWait(() -> {
-            DodgeView view = new DodgeView(() -> players, assets(image(1000, 600, Color.BLACK)), character -> {
-                drawnCharacters.add(character);
-                return image(10, 10, character == 2 ? Color.RED : Color.BLUE);
-            });
+            DodgeView view =
+                    new DodgeView(() -> players, List::of, assets(image(1000, 600, Color.BLACK)), character -> {
+                        drawnCharacters.add(character);
+                        return image(10, 10, character == 2 ? Color.RED : Color.BLUE);
+                    });
             paint(view, output);
         });
 
@@ -68,6 +69,7 @@ class DodgeViewTest {
         SwingUtilities.invokeAndWait(() -> {
             DodgeView view = new DodgeView(
                     () -> List.of(player),
+                    List::of,
                     assets(image(1000, 600, Color.BLACK)),
                     character -> image(10, 10, Color.RED));
             paint(view, output);
@@ -91,12 +93,14 @@ class DodgeViewTest {
             paint(
                     new DodgeView(
                             () -> List.of(new GamePlayerInfo(0, "Dong9", 0, 1.5, 1.5)),
+                            List::of,
                             assets(image(1000, 600, Color.BLACK)),
                             character -> image(10, 10, Color.RED)),
                     first);
             paint(
                     new DodgeView(
                             () -> List.of(new GamePlayerInfo(0, "박지호", 0, 1.5, 1.5)),
+                            List::of,
                             assets(image(1000, 600, Color.BLACK)),
                             character -> image(10, 10, Color.RED)),
                     second);
@@ -118,6 +122,7 @@ class DodgeViewTest {
         SwingUtilities.invokeAndWait(() -> {
             DodgeView view = new DodgeView(
                     () -> List.copyOf(players),
+                    List::of,
                     assets(image(1000, 600, Color.BLACK)),
                     character -> image(10, 10, Color.RED));
             paint(view, before);

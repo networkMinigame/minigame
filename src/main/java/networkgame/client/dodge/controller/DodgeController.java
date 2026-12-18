@@ -19,7 +19,7 @@ public final class DodgeController implements ScreenController {
     private final DodgeView view;
 
     public DodgeController(DodgeAssets assets, IntFunction<BufferedImage> catSprite) {
-        view = new DodgeView(state::findAll, assets, catSprite);
+        view = new DodgeView(state::players, state::dogs, assets, catSprite);
         log.info("경기 화면 준비 완료");
     }
 
@@ -41,15 +41,16 @@ public final class DodgeController implements ScreenController {
                 log.info(
                         "경기 참가자 퇴장 playerId={} remaining={}",
                         left.id(),
-                        state.findAll().size());
+                        state.players().size());
             }
             case ServerMsg.Start start -> {
                 if (state.start(start.players())) {
-                    log.info("경기 시작 상태 반영 participants={}", state.findAll());
+                    log.info("경기 시작 상태 반영 participants={}", state.players());
                 } else {
                     log.debug("중복 START 무시");
                 }
             }
+            case ServerMsg.DogWaveState wave -> state.replaceDogs(wave.dogs());
             default -> {}
         }
     }
