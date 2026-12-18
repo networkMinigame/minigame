@@ -132,27 +132,41 @@ public final class DodgeView extends JPanel {
         BufferedImage sprite = player.invulnerable()
                 ? assets.stunnedCats().get(player.character())
                 : catSprite.apply(player.character(), player.direction());
-        canvas.drawImage(sprite, x - size / 2, y - size / 2, size, size, null);
+        Rectangle spriteBounds = new Rectangle(x - size / 2, y - size / 2, size, size);
+        canvas.drawImage(sprite, spriteBounds.x, spriteBounds.y, size, size, null);
         canvas.setFont(getFont().deriveFont(Font.BOLD, (float) (viewport.cellSize() * 0.2)));
-        drawPlayerLabel(canvas, player.name(), x, y, size, panels);
+        drawPlayerLabel(canvas, player.name(), spriteBounds, panels);
     }
 
-    private void drawPlayerLabel(Graphics2D canvas, String name, int x, int y, int size, List<DodgeLivesPanel> panels) {
-        int padding = Math.max(1, size / 10);
+    private void drawPlayerLabel(Graphics2D canvas, String name, Rectangle sprite, List<DodgeLivesPanel> panels) {
+        int padding = Math.max(1, sprite.width / 10);
+        Rectangle label = labelAbove(canvas, name, sprite, padding);
+        if (overlapsPanel(label, panels)) {
+            int bottom = sprite.y + sprite.height + padding;
+            label.y = Math.clamp(bottom, 0, Math.max(0, getHeight() - label.height));
+        }
+        drawLabel(canvas, name, label, padding);
+    }
+
+    private Rectangle labelAbove(Graphics2D canvas, String name, Rectangle sprite, int padding) {
         int labelWidth = canvas.getFontMetrics().stringWidth(name) + padding * 2;
         int labelHeight = canvas.getFontMetrics().getHeight() + padding;
-        int labelX = Math.max(0, Math.min(x - labelWidth / 2, getWidth() - labelWidth));
-        int labelY = Math.max(0, y - size / 2 - labelHeight - padding);
-        Rectangle above = new Rectangle(labelX, labelY, labelWidth, labelHeight);
-        if (panels.stream().anyMatch(panel -> panel.bounds().intersects(above))) {
-            labelY = y - size / 2 + size + padding;
-        }
+        int labelX = Math.max(0, Math.min((int) sprite.getCenterX() - labelWidth / 2, getWidth() - labelWidth));
+        int labelY = Math.max(0, sprite.y - labelHeight - padding);
+        return new Rectangle(labelX, labelY, labelWidth, labelHeight);
+    }
+
+    private static boolean overlapsPanel(Rectangle label, List<DodgeLivesPanel> panels) {
+        return panels.stream().anyMatch(panel -> panel.bounds().intersects(label));
+    }
+
+    private static void drawLabel(Graphics2D canvas, String name, Rectangle label, int padding) {
         canvas.setColor(new Color(36, 59, 50, 225));
-        canvas.fillRoundRect(labelX, labelY, labelWidth, labelHeight, padding, padding);
+        canvas.fillRoundRect(label.x, label.y, label.width, label.height, padding, padding);
         canvas.setColor(Color.WHITE);
         canvas.drawString(
                 name,
-                labelX + padding,
-                labelY + padding / 2 + canvas.getFontMetrics().getAscent());
+                label.x + padding,
+                label.y + padding / 2 + canvas.getFontMetrics().getAscent());
     }
 }

@@ -3,6 +3,7 @@ package networkgame.client.dodge.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import networkgame.game.dodge.DodgeArena;
 import networkgame.protocol.Direction;
 import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerInfo;
@@ -165,6 +166,23 @@ class DodgeStateTest {
                 .containsExactly(
                         new DodgePlayer(3, "Dong9", 2, 1.5, 1.0, Direction.UP, 1, false),
                         new DodgePlayer(1, "박지호", 0, 2.5, 3.5, Direction.LEFT, 2, true));
+    }
+
+    @Test
+    @DisplayName("같은 ID로 새 경기를 시작하면 목숨이 초기값으로 돌아온다")
+    void restoresInitialLivesInNewMatch() {
+        // given
+        GamePlayerInfo player = new GamePlayerInfo(3, "구름", 0, 1.5, 1.5);
+        DodgeState previousMatch = new DodgeState();
+        previousMatch.start(List.of(player));
+        previousMatch.applyPlayerStates(List.of(new GamePlayerState(3, 1.5, 1.5, Direction.DOWN, 1, false)));
+
+        // when
+        DodgeState newMatch = new DodgeState();
+        newMatch.start(List.of(player));
+
+        // then
+        assertThat(newMatch.players()).extracting(DodgePlayer::lives).containsExactly(DodgeArena.INITIAL_LIVES);
     }
 
     @Test

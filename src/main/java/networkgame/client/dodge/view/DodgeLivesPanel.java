@@ -14,27 +14,38 @@ record DodgeLivesPanel(DodgePlayer player, Rectangle bounds, int diameter) {
 
     /** 참가자 목록의 순서와 관계없이 서버가 배정한 캐릭터 번호로 모서리를 결정한다. */
     static List<DodgeLivesPanel> layout(List<DodgePlayer> players, int width, int height) {
-        int diameter = Math.clamp(Math.min(width, height) / WINDOW_DIVISOR, MIN_CIRCLE_DIAMETER, MAX_CIRCLE_DIAMETER);
+        int diameter = circleDiameterFor(width, height);
         int margin = diameter / 2;
         int panelWidth = Math.min(width / 2 - 2 * margin, diameter * PANEL_WIDTH_IN_DIAMETERS);
         int panelHeight = diameter * 2;
         if (panelWidth <= 0 || height < 2 * (panelHeight + margin)) return List.of();
 
-        int right = width - margin - panelWidth;
-        int bottom = height - margin - panelHeight;
+        Rectangle topLeft = new Rectangle(margin, margin, panelWidth, panelHeight);
         return players.stream()
-                .map(player -> {
-                    Rectangle bounds = switch (player.character()) {
-                        case 0 -> new Rectangle(margin, margin, panelWidth, panelHeight);
-                        case 1 -> new Rectangle(right, margin, panelWidth, panelHeight);
-                        case 2 -> new Rectangle(margin, bottom, panelWidth, panelHeight);
-                        case 3 -> new Rectangle(right, bottom, panelWidth, panelHeight);
-                        default -> throw new IllegalArgumentException("지원하지 않는 캐릭터 번호: " + player.character());
-                    };
-                    return new DodgeLivesPanel(player, bounds, diameter);
-                })
-                .filter(panel -> panel.nameWidth() > 0)
+                .map(player ->
+                        new DodgeLivesPanel(player, cornerBounds(player.character(), topLeft, width, height), diameter))
+                .filter(DodgeLivesPanel::hasRoomForName)
                 .toList();
+    }
+
+    private static int circleDiameterFor(int width, int height) {
+        return Math.clamp(Math.min(width, height) / WINDOW_DIVISOR, MIN_CIRCLE_DIAMETER, MAX_CIRCLE_DIAMETER);
+    }
+
+    private static Rectangle cornerBounds(int character, Rectangle topLeft, int width, int height) {
+        int right = width - topLeft.x - topLeft.width;
+        int bottom = height - topLeft.y - topLeft.height;
+        return switch (character) {
+            case 0 -> new Rectangle(topLeft);
+            case 1 -> new Rectangle(right, topLeft.y, topLeft.width, topLeft.height);
+            case 2 -> new Rectangle(topLeft.x, bottom, topLeft.width, topLeft.height);
+            case 3 -> new Rectangle(right, bottom, topLeft.width, topLeft.height);
+            default -> throw new IllegalArgumentException("지원하지 않는 캐릭터 번호: " + character);
+        };
+    }
+
+    private boolean hasRoomForName() {
+        return nameWidth() > 0;
     }
 
     int padding() {

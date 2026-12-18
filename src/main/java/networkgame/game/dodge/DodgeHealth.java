@@ -2,7 +2,6 @@ package networkgame.game.dodge;
 
 /** 한 참가자의 남은 목숨과 서버 경기 시각 기준의 무적 종료 시각이다. */
 record DodgeHealth(int lives, long invulnerableUntilMillis) {
-
     private static final long INVULNERABLE_MILLIS = 1_000;
 
     static DodgeHealth initial() {
