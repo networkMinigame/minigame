@@ -22,7 +22,7 @@ class DogCollisionTest {
         Position player = new Position(0.3, 2.5);
 
         // when
-        boolean collided = DogCollision.collidesWithPlayer(RIGHT, 0, endMillis, player, player);
+        boolean collided = DogCollision.collidesWithPlayer(RIGHT, new PlayerStep(player, player, 0, endMillis));
 
         // then
         assertThat(collided).isEqualTo(expected);
@@ -36,7 +36,7 @@ class DogCollisionTest {
         Position player = new Position(2.5, y);
 
         // when
-        boolean collided = DogCollision.collidesWithPlayer(RIGHT, 1000, 2000, player, player);
+        boolean collided = DogCollision.collidesWithPlayer(RIGHT, new PlayerStep(player, player, 1000, 2000));
 
         // then
         assertThat(collided).isEqualTo(expected);
@@ -53,7 +53,7 @@ class DogCollisionTest {
         Position center = new Position(2.5, 2.5);
 
         // when
-        boolean collided = DogCollision.collidesWithPlayer(dog, 0, 3000, center, center);
+        boolean collided = DogCollision.collidesWithPlayer(dog, new PlayerStep(center, center, 0, 3000));
 
         // then
         assertThat(collided).isTrue();
@@ -68,7 +68,7 @@ class DogCollisionTest {
         Position end = new Position(2.5, y + 2);
 
         // when
-        boolean collided = DogCollision.collidesWithPlayer(RIGHT, 1000, 2000, start, end);
+        boolean collided = DogCollision.collidesWithPlayer(RIGHT, new PlayerStep(start, end, 1000, 2000));
 
         // then
         assertThat(collided).isEqualTo(expected);
@@ -82,7 +82,7 @@ class DogCollisionTest {
         Position end = new Position(2.5, 2.5);
 
         // when
-        boolean collided = DogCollision.collidesWithPlayer(RIGHT, 0, 1100, start, end);
+        boolean collided = DogCollision.collidesWithPlayer(RIGHT, new PlayerStep(start, end, 0, 1100));
 
         // then
         assertThat(collided).isFalse();
@@ -95,7 +95,7 @@ class DogCollisionTest {
         Position player = new Position(2.5, 2.5);
 
         // when
-        boolean collided = DogCollision.collidesWithPlayer(RIGHT, 1500, 1900, player, player);
+        boolean collided = DogCollision.collidesWithPlayer(RIGHT, new PlayerStep(player, player, 1500, 1900));
 
         // then
         assertThat(collided).isTrue();
@@ -109,7 +109,7 @@ class DogCollisionTest {
         Position player = new Position(4.7, 2.5);
 
         // when
-        boolean collided = DogCollision.collidesWithPlayer(RIGHT, time, time, player, player);
+        boolean collided = DogCollision.collidesWithPlayer(RIGHT, new PlayerStep(player, player, time, time));
 
         // then
         assertThat(collided).isEqualTo(expected);
