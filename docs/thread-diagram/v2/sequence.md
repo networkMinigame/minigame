@@ -48,7 +48,7 @@ sequenceDiagram
     end
     participant S as Server
 
-    S->>R: LOAD_GAME loadingId
+    S->>R: LOAD_GAME loadingId, gameType
     R-->>E: invokeLater(handleServerMessageIfOpen(LOAD_GAME))
     Note over E: 로딩 화면으로 교체<br/>경기 화면은 만들어 두기만 함
     E-->>W: send(LOAD_COMPLETE) → sendQueue

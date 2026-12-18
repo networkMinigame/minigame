@@ -3,7 +3,9 @@ package networkgame.game.train;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Set;
 import java.util.SplittableRandom;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,6 +55,55 @@ class PassengerGeneratorTest {
 
         // then
         assertThat(passengers).hasSize(passengerCount);
+    }
+
+    @Test
+    @DisplayName("여러 시드로 뽑으면 범위 안의 모든 승객 수가 나온다")
+    void producesEveryPassengerCountAcrossSeeds() {
+        // given
+        List<SplittableRandom> randomGenerators =
+                IntStream.range(0, SEED_COUNT).mapToObj(SplittableRandom::new).toList();
+        Set<Integer> allowedCounts = integersBetween(TrainCarriage.MIN_PASSENGERS, TrainCarriage.MAX_PASSENGERS);
+
+        // when
+        Set<Integer> distinctCounts =
+                randomGenerators.stream().map(PassengerGenerator::randomCount).collect(Collectors.toSet());
+
+        // then
+        assertThat(distinctCounts).isEqualTo(allowedCounts);
+    }
+
+    @Test
+    @DisplayName("여러 시드로 만들면 승객 위치가 시드마다 다르다")
+    void placesPassengersDifferentlyAcrossSeeds() {
+        // given
+        List<List<Passenger>> generated = generatedForManySeeds();
+
+        // when
+        long distinctPlacements = generated.stream()
+                .map(passengers -> passengers.stream().map(Passenger::foot).toList())
+                .distinct()
+                .count();
+
+        // then
+        assertThat(distinctPlacements).isEqualTo(SEED_COUNT);
+    }
+
+    @Test
+    @DisplayName("여러 시드로 만들면 모든 승객 모습이 나온다")
+    void producesEveryAppearanceAcrossSeeds() {
+        // given
+        List<List<Passenger>> generated = generatedForManySeeds();
+        Set<Integer> allAppearances = integersBetween(0, TrainCarriage.PASSENGER_APPEARANCE_COUNT - 1);
+
+        // when
+        Set<Integer> distinctAppearances = generated.stream()
+                .flatMap(List::stream)
+                .map(Passenger::appearance)
+                .collect(Collectors.toSet());
+
+        // then
+        assertThat(distinctAppearances).isEqualTo(allAppearances);
     }
 
     @Test
@@ -125,6 +176,10 @@ class PassengerGeneratorTest {
         return IntStream.range(0, SEED_COUNT)
                 .mapToObj(seed -> PassengerGenerator.generate(new SplittableRandom(seed), TrainCarriage.MAX_PASSENGERS))
                 .toList();
+    }
+
+    private static Set<Integer> integersBetween(int first, int last) {
+        return IntStream.rangeClosed(first, last).boxed().collect(Collectors.toSet());
     }
 
     private static double closestGap(List<Passenger> passengers) {

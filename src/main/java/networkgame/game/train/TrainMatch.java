@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PlayerInfo;
 import org.slf4j.Logger;
@@ -88,6 +89,18 @@ public final class TrainMatch implements MiniGame {
                         participant.foot().x(),
                         participant.foot().y(),
                         participant.facingDirection()))
+                .toList();
+    }
+
+    @Override
+    public List<GamePlayerInfo> startingPlayers() {
+        return participants.stream()
+                .map(participant -> new GamePlayerInfo(
+                        participant.playerId(),
+                        participant.name(),
+                        participant.character(),
+                        participant.foot().x(),
+                        participant.foot().y()))
                 .toList();
     }
 
