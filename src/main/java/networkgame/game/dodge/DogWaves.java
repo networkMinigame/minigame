@@ -30,7 +30,7 @@ final class DogWaves {
     /** 기존 강아지는 지연된 시간까지 이동시키되, 밀린 웨이브는 지금부터 한 번만 예고한다. */
     void advance(long elapsedMillis) {
         gameMillis += elapsedMillis;
-        dogs.removeIf(dog -> dog.distanceAt(gameMillis) > DodgeArena.GRID_SIZE);
+        dogs.removeIf(dog -> gameMillis > dog.chargeEndMillis());
         if (gameMillis - lastWaveMillis >= intervalMillis(lastWaveMillis)) {
             startWave();
         }
@@ -71,25 +71,37 @@ final class DogWaves {
     }
 
     record Dog(long id, Direction direction, int lane, long warningStartMillis, double cellsPerSecond) {
+        private static final double MILLIS_PER_SECOND = 1_000.0;
+
+        double chargeEndMillis() {
+            return chargeStartMillis() + DodgeArena.GRID_SIZE * MILLIS_PER_SECOND / cellsPerSecond;
+        }
+
+        double chargeStartMillis() {
+            return (double) (warningStartMillis + WARNING_MILLIS);
+        }
+
         /** 예고 중에는 출발선에 머물고 이후에는 돌진에 사용한 시간만 거리로 바꾼다. */
-        double distanceAt(long nowMillis) {
-            long runningMillis = Math.max(0, nowMillis - warningStartMillis - WARNING_MILLIS);
-            return runningMillis * cellsPerSecond / 1_000;
+        private double distanceAt(double nowMillis) {
+            double runningMillis = Math.max(0, nowMillis - chargeStartMillis());
+            return runningMillis * cellsPerSecond / MILLIS_PER_SECOND;
         }
 
         DogCharge stateAt(long nowMillis) {
-            DogCharge.Phase phase = nowMillis - warningStartMillis < WARNING_MILLIS
-                    ? DogCharge.Phase.WARNING
-                    : DogCharge.Phase.CHARGING;
+            DogCharge.Phase phase =
+                    nowMillis < chargeStartMillis() ? DogCharge.Phase.WARNING : DogCharge.Phase.CHARGING;
+            return new DogCharge(id, direction, lane, phase, centerAt((double) nowMillis));
+        }
+
+        DodgeArena.Position centerAt(double nowMillis) {
             double distance = distanceAt(nowMillis);
             double center = lane + 0.5;
-            DodgeArena.Position position = switch (direction) {
+            return switch (direction) {
                 case RIGHT -> new DodgeArena.Position(distance, center);
                 case LEFT -> new DodgeArena.Position(DodgeArena.GRID_SIZE - distance, center);
                 case DOWN -> new DodgeArena.Position(center, distance);
                 case UP -> throw new IllegalStateException("지원하지 않는 돌진 방향: " + direction);
             };
-            return new DogCharge(id, direction, lane, phase, position);
         }
     }
 }
