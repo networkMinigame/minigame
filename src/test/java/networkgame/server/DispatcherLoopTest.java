@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 
 class DispatcherLoopTest {
     private final SessionManager sessionManager = new SessionManager();
-    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.firstCandidate());
+    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
 
     @Test
     @DisplayName("첫 참가자는 자기 정보만 담긴 WELCOME을 받는다")

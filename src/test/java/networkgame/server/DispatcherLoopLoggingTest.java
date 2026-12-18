@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
 
 class DispatcherLoopLoggingTest {
     private final SessionManager sessionManager = new SessionManager();
-    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.firstCandidate());
+    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
     private final Logger logger = (Logger) LoggerFactory.getLogger(DispatcherLoop.class);
     private final ListAppender<ILoggingEvent> capturedLogs = new ListAppender<>();
     private final Logger gameLogger = (Logger) LoggerFactory.getLogger(GameManager.class);

@@ -15,8 +15,8 @@ final class FixedIndexRandom implements RandomGenerator {
         this.index = index;
     }
 
-    /** 후보 중 선언 순서가 첫 번째인 돌진 피하기를 고른다. */
-    static FixedIndexRandom firstCandidate() {
+    /** 후보는 MiniGameType 선언 순서라 순번 0이 돌진 피하기다. */
+    static FixedIndexRandom pickingDodge() {
         return new FixedIndexRandom(0);
     }
 
