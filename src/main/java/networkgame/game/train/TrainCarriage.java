@@ -1,0 +1,37 @@
+package networkgame.game.train;
+
+/** 좌표는 resources/train/layout.json의 객차 픽셀이고, 위치는 양발 사이의 바닥점이다. */
+public final class TrainCarriage {
+    public static final int MIN_PLAYERS = 2;
+    public static final int MAX_PLAYERS = 4;
+
+    public static final FootPosition ENTRY = new FootPosition(91, 676);
+    public static final double PLAYER_MIN_X = ENTRY.x();
+    public static final double PLAYER_MAX_X = 2600;
+    // 실제로 움직여 보며 정할 임시값이다.
+    public static final double PLAYER_PIXELS_PER_SECOND = 400;
+
+    public static final double FLOOR_MIN_X = 200;
+    public static final double FLOOR_MAX_X = 2600;
+    public static final double FLOOR_MIN_Y = 570;
+    public static final double FLOOR_MAX_Y = 685;
+
+    public static final int MIN_PASSENGERS = 15;
+    public static final int MAX_PASSENGERS = 20;
+
+    public static final double PASSENGER_MIN_GAP = 90;
+
+    public static final int PASSENGER_APPEARANCE_COUNT = 5;
+
+    public record FootPosition(double x, double y) {}
+
+    private TrainCarriage() {}
+
+    public static boolean canStartWith(int playerCount) {
+        return playerCount >= MIN_PLAYERS && playerCount <= MAX_PLAYERS;
+    }
+
+    public static boolean isOnFloor(FootPosition foot) {
+        return foot.x() >= FLOOR_MIN_X && foot.x() <= FLOOR_MAX_X && foot.y() >= FLOOR_MIN_Y && foot.y() <= FLOOR_MAX_Y;
+    }
+}
