@@ -97,23 +97,21 @@ public final class DodgeMatch implements MiniGame {
 
     /** 한 tick에 여러 강아지가 닿아도 목숨은 한 번만 차감한다. */
     private void applyHitIfNeeded(int id, PlayerMotion motion, long elapsedMillis) {
-        DodgeHealth health = healthByPlayerId.get(id);
+        DodgeHealth health = healthOf(id);
         long tickEnd = dogWaves.gameMillis() + elapsedMillis;
-        if (health == null || !health.canBeHitAt(tickEnd)) return;
+        if (!health.canBeHitAt(tickEnd)) return;
         if (dogWaves.collidesWith(motion, tickEnd, health.invulnerableUntilMillis())) {
             healthByPlayerId.put(id, health.afterHit(tickEnd));
         }
     }
 
-    /** 퇴장한 참가자의 입력과 피격 상태를 정리한다. */
-    public void playerLeft(int playerId) {
+    /** 퇴장한 참가자를 경기 명단에서 제거하고 입력과 피격 상태를 함께 정리한다. */
+    public void removeParticipant(int playerId) {
+        participants = participants.stream()
+                .filter(participant -> participant.playerId() != playerId)
+                .toList();
         pressedDirectionsByPlayerId.remove(playerId);
         healthByPlayerId.remove(playerId);
-    }
-
-    private boolean isInvulnerable(int playerId) {
-        DodgeHealth health = healthOf(playerId);
-        return health != null && health.isInvulnerableAt(dogWaves.gameMillis());
     }
 
     DodgeHealth healthOf(int playerId) {
@@ -121,7 +119,7 @@ public final class DodgeMatch implements MiniGame {
     }
 
     private boolean hasParticipant(int playerId) {
-        return healthByPlayerId.containsKey(playerId);
+        return participants.stream().anyMatch(participant -> participant.playerId() == playerId);
     }
 
     private Participant moveParticipant(Participant participant, PlayerMotion motion, long elapsedMillis) {
@@ -149,14 +147,19 @@ public final class DodgeMatch implements MiniGame {
 
     @Override
     public List<GamePlayerState> playerMoveStates() {
-        return participants.stream()
-                .map(participant -> new GamePlayerState(
-                        participant.playerId(),
-                        participant.position().x(),
-                        participant.position().y(),
-                        participant.facingDirection(),
-                        isInvulnerable(participant.playerId())))
-                .toList();
+        return participants.stream().map(this::toGamePlayerState).toList();
+    }
+
+    /** 위치와 목숨, 무적 여부를 같은 경기 시각의 상태로 묶는다. */
+    private GamePlayerState toGamePlayerState(Participant participant) {
+        DodgeHealth health = healthOf(participant.playerId());
+        return new GamePlayerState(
+                participant.playerId(),
+                participant.position().x(),
+                participant.position().y(),
+                participant.facingDirection(),
+                health.lives(),
+                health.isInvulnerableAt(dogWaves.gameMillis()));
     }
 
     @Override

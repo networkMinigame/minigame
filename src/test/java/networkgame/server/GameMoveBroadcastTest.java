@@ -9,6 +9,7 @@ import java.util.Set;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.DogState;
+import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.ServerMsg;
@@ -225,7 +226,7 @@ class GameMoveBroadcastTest {
         List<List<ServerMsg>> responses = startGame(playerCount);
         ServerMsg.Start start = startMessage(responses.getFirst());
         List<GamePlayerState> initialStates = start.players().stream()
-                .map(player -> new GamePlayerState(player.id(), player.x(), player.y(), Direction.DOWN))
+                .map(player -> playerAtStartPosition(player, 3, false))
                 .toList();
         ServerMsg.GameMoveState expected = new ServerMsg.GameMoveState(initialStates);
 
@@ -349,8 +350,8 @@ class GameMoveBroadcastTest {
         // then
         assertThat(gameMoveStates(responses.getFirst()))
                 .containsExactly(new ServerMsg.GameMoveState(List.of(
-                        new GamePlayerState(0, 1.566, 1.5, Direction.RIGHT),
-                        new GamePlayerState(1, 3.5, 3.5, Direction.DOWN))));
+                        new GamePlayerState(0, 1.566, 1.5, Direction.RIGHT, 3, false),
+                        new GamePlayerState(1, 3.5, 3.5, Direction.DOWN, 3, false))));
     }
 
     @Test
@@ -407,6 +408,37 @@ class GameMoveBroadcastTest {
                         .extracting(GamePlayerState::id)
                         .containsExactly(0, 2));
         assertThat(gameMoveStates(responses.get(1))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("전송이 지연되어도 참가자 모두에게 ID별 최신 목숨과 무적 여부를 한 번씩만 보낸다")
+    void broadcastsLatestHealthToAllPlayersAfterDelay() {
+        // given
+        List<ServerMsg> unjoined = registerSession(900);
+        List<List<ServerMsg>> responses = startGame(2);
+        List<GamePlayerInfo> players = startMessage(responses.getFirst()).players();
+        GamePlayerInfo player0 = players.get(0);
+        GamePlayerInfo player1 = players.get(1);
+
+        // 고정 시드에서 1번이 먼저 맞고, 1번의 무적이 끝날 때까지 0번도 맞는다.
+        ServerMsg.GameMoveState afterFirstHit = new ServerMsg.GameMoveState(
+                List.of(playerAtStartPosition(player0, 3, false), playerAtStartPosition(player1, 2, true)));
+        ServerMsg.GameMoveState afterSecondHit = new ServerMsg.GameMoveState(
+                List.of(playerAtStartPosition(player0, 2, true), playerAtStartPosition(player1, 2, false)));
+
+        // when
+        dispatcherLoop.tick(1500);
+        dispatcherLoop.tick(2500);
+
+        // then
+        for (List<ServerMsg> recipient : responses) {
+            assertThat(gameMoveStates(recipient)).containsExactly(afterFirstHit, afterSecondHit);
+        }
+        assertThat(gameMoveStates(unjoined)).isEmpty();
+    }
+
+    private static GamePlayerState playerAtStartPosition(GamePlayerInfo player, int lives, boolean invulnerable) {
+        return new GamePlayerState(player.id(), player.x(), player.y(), Direction.DOWN, lives, invulnerable);
     }
 
     private List<List<ServerMsg>> startGame(int playerCount) {

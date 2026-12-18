@@ -114,7 +114,7 @@ final class GameManager {
 
     private MiniGame createMatch(MiniGameType type, List<PlayerInfo> players) {
         return switch (type) {
-            case DODGE -> new DodgeMatch(players);
+            case DODGE -> new DodgeMatch(players, random);
             case TRAIN -> new TrainMatch(players, random);
         };
     }

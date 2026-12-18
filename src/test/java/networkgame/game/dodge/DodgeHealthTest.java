@@ -104,16 +104,22 @@ class DodgeHealthTest {
     }
 
     @Test
-    @DisplayName("퇴장한 참가자의 피격 상태는 다음 갱신에서 다시 생성되지 않는다")
-    void skipsDepartedPlayer() {
+    @DisplayName("퇴장한 참가자는 이후 입력과 갱신에도 경기 명단과 전송 상태에 다시 나타나지 않는다")
+    void removesDepartedPlayerFromMatchAndBroadcast() {
         // given
         DodgeMatch match = match();
-        match.playerLeft(9);
+        match.setPressedDirections(9, Set.of(Direction.LEFT));
 
         // when
+        match.removeParticipant(9);
+        match.setPressedDirections(9, Set.of(Direction.RIGHT));
         match.updateGame(1700);
 
         // then
+        assertThat(match.participants())
+                .extracting(DodgeMatch.Participant::playerId)
+                .containsExactly(7);
+        assertThat(match.playerMoveStates()).extracting(player -> player.id()).containsExactly(7);
         assertThat(match.healthOf(9)).isNull();
         assertThat(match.healthOf(7)).isEqualTo(DodgeHealth.initial());
     }

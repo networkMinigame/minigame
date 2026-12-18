@@ -15,11 +15,11 @@ import tools.jackson.core.JacksonException;
 
 class GameMoveStateTest {
     @Test
-    @DisplayName("경기 참가자의 ID 위치 방향 목록을 정해 둔 JSON 한 줄로 왕복한다")
+    @DisplayName("참가자 ID별 위치, 방향, 목숨과 무적 여부를 JSON 한 줄로 왕복한다")
     void roundTripsGameMoveState() {
         // given
         ServerMsg.GameMoveState serverMsg = new ServerMsg.GameMoveState(List.of(
-                new GamePlayerState(7, 1.5, 2.5, Direction.RIGHT, true),
+                new GamePlayerState(7, 1.5, 2.5, Direction.RIGHT, 2, true),
                 new GamePlayerState(3, 3.5, 1.5, Direction.UP)));
 
         // when
@@ -29,8 +29,8 @@ class GameMoveStateTest {
         // then
         assertThat(line)
                 .isEqualTo("{\"type\":\"GAME_MOVE_STATE\",\"players\":["
-                        + "{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"RIGHT\",\"invulnerable\":true},"
-                        + "{\"id\":3,\"x\":3.5,\"y\":1.5,\"direction\":\"UP\",\"invulnerable\":false}]}");
+                        + "{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"RIGHT\",\"lives\":2,\"invulnerable\":true},"
+                        + "{\"id\":3,\"x\":3.5,\"y\":1.5,\"direction\":\"UP\",\"lives\":0,\"invulnerable\":false}]}");
         assertThat(line).doesNotContain("\n", "\r");
         assertThat(decoded).isEqualTo(serverMsg);
     }
@@ -82,14 +82,16 @@ class GameMoveStateTest {
                 "{\"type\":\"GAME_MOVE_STATE\"}",
                 "{\"type\":\"GAME_MOVE_STATE\",\"players\":null}",
                 "{\"type\":\"GAME_MOVE_STATE\",\"players\":[null]}",
-                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"invulnerable\":false}]}",
-                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":null,\"invulnerable\":false}]}",
-                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"NORTH\",\"invulnerable\":false}]}",
-                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":null,\"y\":2.5,\"direction\":\"RIGHT\",\"invulnerable\":false}]}",
-                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"RIGHT\"}]}",
-                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"RIGHT\",\"invulnerable\":null}]}"
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"lives\":3,\"invulnerable\":false}]}",
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":null,\"lives\":3,\"invulnerable\":false}]}",
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"NORTH\",\"lives\":3,\"invulnerable\":false}]}",
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":null,\"y\":2.5,\"direction\":\"RIGHT\",\"lives\":3,\"invulnerable\":false}]}",
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"RIGHT\",\"lives\":3}]}",
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"RIGHT\",\"invulnerable\":false}]}",
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"RIGHT\",\"lives\":null,\"invulnerable\":false}]}",
+                "{\"type\":\"GAME_MOVE_STATE\",\"players\":[{\"id\":7,\"x\":1.5,\"y\":2.5,\"direction\":\"RIGHT\",\"lives\":3,\"invulnerable\":null}]}"
             })
-    @DisplayName("목록, 좌표, 방향, 무적 여부가 누락되거나 잘못된 메시지는 변환 예외로 거부한다")
+    @DisplayName("목록, 좌표, 방향, 목숨, 무적 여부가 누락되거나 잘못된 메시지는 변환 예외로 거부한다")
     void rejectsMalformedGameMoveState(String line) {
         // when
         Throwable failure = catchThrowable(() -> MessageCodec.decodeServer(line));

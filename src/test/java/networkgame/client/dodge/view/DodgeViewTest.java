@@ -38,11 +38,11 @@ class DodgeViewTest {
             DodgeView view = new DodgeView(
                     state::players, List::of, sprites, (character, direction) -> image(10, 10, Color.GREEN));
             // when
-            state.applyMovement(List.of(new GamePlayerState(3, 1.5, 1.5, Direction.DOWN, true)));
+            state.applyMovement(List.of(new GamePlayerState(3, 1.5, 1.5, Direction.DOWN, 2, true)));
             paint(view, output);
             // then
             assertThat(output.getRGB(404, 204)).isEqualTo(Color.RED.getRGB());
-            state.applyMovement(List.of(new GamePlayerState(3, 1.5, 1.5, Direction.DOWN, false)));
+            state.applyMovement(List.of(new GamePlayerState(3, 1.5, 1.5, Direction.DOWN, 2, false)));
             paint(view, output);
             assertThat(output.getRGB(404, 204)).isEqualTo(Color.GREEN.getRGB());
         });
