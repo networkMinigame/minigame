@@ -14,6 +14,7 @@ import networkgame.client.minigame.train.view.TrainView;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.view.FullScreenWindow;
 import networkgame.client.view.QuitDialog;
+import networkgame.game.train.Passenger;
 import networkgame.game.train.TrainMatch;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerState;
@@ -60,7 +61,9 @@ public final class TrainPreview {
             }
         });
         Supplier<GamePlayerState> currentFirstPlayerState = () -> firstPlayerState(match);
-        TrainView view = new TrainView(trainAssets, quitDialogAssets.quit(), onQuitRequested, currentFirstPlayerState);
+        Supplier<List<Passenger>> firstPlayerPassengers = () -> match.passengersOf(FIRST_PLAYER_ID);
+        TrainView view = new TrainView(
+                trainAssets, quitDialogAssets.quit(), onQuitRequested, currentFirstPlayerState, firstPlayerPassengers);
         window.setContentPane(view);
         FullScreenWindow.coverScreen(window);
         FullScreenWindow.bindEscape(window, onQuitRequested);
