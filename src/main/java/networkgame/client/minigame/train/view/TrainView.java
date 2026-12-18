@@ -82,8 +82,9 @@ public final class TrainView extends JPanel {
         // 이동량에 배율이 곱해지지 않게 늘리기 전에 옮긴다.
         canvas.translate(marginX, marginY);
         canvas.scale(gridToPanelScale, gridToPanelScale);
-        // 줄이거나 늘린 그림이 계단처럼 보이지 않게 한다.
+        // 줄이거나 늘린 그림과 발밑 원 테두리가 계단처럼 보이지 않게 한다.
         canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     }
 
     // 객차가 칸 밖으로 넘치지 않게 자른다.
@@ -125,25 +126,21 @@ public final class TrainView extends JPanel {
         drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
     }
 
-    // 걷는 그림은 발이 뛰어올라도 원은 바닥에 둔다.
     private static void drawFootCircle(Graphics2D cell, TrainPlayer player, boolean facingLeft) {
+        Ellipse2D footCircle = footCircleUnder(player, facingLeft);
+        cell.setColor(FOOT_CIRCLE_FILL);
+        cell.fill(footCircle);
+        cell.setColor(FOOT_CIRCLE_LINE);
+        cell.setStroke(FOOT_CIRCLE_STROKE);
+        cell.draw(footCircle);
+    }
+
+    // 걷는 그림은 발이 뛰어올라도 원은 바닥에 둔다.
+    private static Ellipse2D footCircleUnder(TrainPlayer player, boolean facingLeft) {
         double centerOffsetX = facingLeft ? -FOOT_CIRCLE_CENTER_OFFSET_X : FOOT_CIRCLE_CENTER_OFFSET_X;
-        double centerX = player.x() + centerOffsetX;
-        double centerY = player.y() - FOOT_CIRCLE_CENTER_RISE;
-        double circleLeft = centerX - FOOT_CIRCLE_WIDTH / 2;
-        double circleTop = centerY - FOOT_CIRCLE_HEIGHT / 2;
-        Ellipse2D footCircle = new Ellipse2D.Double(circleLeft, circleTop, FOOT_CIRCLE_WIDTH, FOOT_CIRCLE_HEIGHT);
-        Graphics2D circle = (Graphics2D) cell.create();
-        try {
-            circle.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            circle.setColor(FOOT_CIRCLE_FILL);
-            circle.fill(footCircle);
-            circle.setColor(FOOT_CIRCLE_LINE);
-            circle.setStroke(FOOT_CIRCLE_STROKE);
-            circle.draw(footCircle);
-        } finally {
-            circle.dispose();
-        }
+        double circleLeft = player.x() + centerOffsetX - FOOT_CIRCLE_WIDTH / 2;
+        double circleTop = player.y() - FOOT_CIRCLE_CENTER_RISE - FOOT_CIRCLE_HEIGHT / 2;
+        return new Ellipse2D.Double(circleLeft, circleTop, FOOT_CIRCLE_WIDTH, FOOT_CIRCLE_HEIGHT);
     }
 
     private BufferedImage idleFrame(boolean facingLeft) {
