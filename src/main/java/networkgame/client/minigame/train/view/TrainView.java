@@ -3,8 +3,8 @@ package networkgame.client.minigame.train.view;
 import java.awt.*;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
-import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.*;
@@ -103,17 +103,11 @@ public final class TrainView extends JPanel {
         }
     }
 
-    // 깊이 y가 작을수록 안쪽이라 먼저 그려야 앞 승객에게 가려진다.
     private void drawPassengers(Graphics2D cell, List<Passenger> passengers) {
-        List<Passenger> passengersByDepth = passengers.stream()
-                .sorted(Comparator.comparingDouble(Passenger::depthY))
-                .toList();
-        for (Passenger passenger : passengersByDepth) {
-            double size = TrainPerspective.passengerSizeAt(passenger.depthY());
-            double spriteLeft = passenger.foot().x() - size / 2;
-            double spriteTop = passenger.foot().y() - size;
+        for (Passenger passenger : TrainPerspective.backToFront(passengers)) {
+            Rectangle2D bounds = TrainPerspective.passengerBounds(passenger);
             BufferedImage sprite = trainAssets.passengerIdle(passenger.appearance(), passenger.facingDirection());
-            drawAt(cell, sprite, spriteLeft, spriteTop, size);
+            drawAt(cell, sprite, bounds.getX(), bounds.getY(), bounds.getWidth());
         }
     }
 

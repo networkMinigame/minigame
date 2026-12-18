@@ -3,6 +3,11 @@ package networkgame.client.minigame.train.view;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import java.awt.geom.Rectangle2D;
+import java.util.List;
+import networkgame.game.train.Passenger;
+import networkgame.game.train.TrainCarriage;
+import networkgame.protocol.Direction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -55,5 +60,49 @@ class TrainPerspectiveTest {
 
         // then
         assertThat(size).isCloseTo(designedSize, within(1.0));
+    }
+
+    @Test
+    @DisplayName("발 y 순서와 달라도 깊이 y가 작은 승객부터 그린다")
+    void drawsBackToFrontByDepthNotFoot() {
+        // given
+        Passenger rackPassenger = passengerAt(0, 300, 140, 640);
+        Passenger aislePassenger = passengerAt(1, 300, 600, 600);
+
+        // when
+        List<Passenger> drawOrder = TrainPerspective.backToFront(List.of(rackPassenger, aislePassenger));
+
+        // then
+        assertThat(drawOrder).containsExactly(aislePassenger, rackPassenger);
+    }
+
+    @Test
+    @DisplayName("승객 그림 크기는 발 y가 아니라 깊이 y로 정한다")
+    void sizesPassengerByDepth() {
+        // given
+        Passenger rackPassenger = passengerAt(0, 300, 140, 640);
+
+        // when
+        Rectangle2D bounds = TrainPerspective.passengerBounds(rackPassenger);
+
+        // then
+        assertThat(bounds.getWidth()).isEqualTo(TrainPerspective.passengerSizeAt(640));
+    }
+
+    @Test
+    @DisplayName("승객 그림은 발밑 가운데가 발 좌표에 오도록 놓는다")
+    void placesPassengerSpriteOnFoot() {
+        // given
+        Passenger rackPassenger = passengerAt(0, 300, 140, 640);
+
+        // when
+        Rectangle2D bounds = TrainPerspective.passengerBounds(rackPassenger);
+
+        // then
+        assertThat(List.of(bounds.getCenterX(), bounds.getMaxY())).containsExactly(300.0, 140.0);
+    }
+
+    private static Passenger passengerAt(int id, double footX, double footY, double depthY) {
+        return new Passenger(id, 0, new TrainCarriage.FootPosition(footX, footY), depthY, Direction.RIGHT);
     }
 }
