@@ -24,8 +24,9 @@
 ## 지켜야 할 것
 
 - **소켓에 쓰는 건 Writer뿐이다.** 다른 스레드가 직접 쓰면 두 메시지가 한 줄에 섞인다. DispatcherLoop도 `SessionManager.send()`로 sendQueue에 넣기만 한다.
-- **게임 상태는 DispatcherLoop 스레드만 바꾼다.** PlayerManager의 입장자 목록, LobbyHostAndReady의 입장 순서·준비 목록, GameManager가 소유한 GameProgress의 진행 단계·로딩 회차와 현재 경기, `lastResponseMillisBySession`은 이 스레드에서만 읽고 쓴다. 그래서 이 객체들에는 락이 없다.
-- **현재 게임의 호출 계약:** GameManager.currentGame()은 MiniGame 인터페이스로 현재 경기를 제공한다. 방향 입력 설정은 MiniGame.setPressedDirections로, 경과 시간 갱신은 MiniGame.updateGame, 이동 상태 조회는 MiniGame.playerMoveStates로 호출하며, 이동 계산과 조회 목록 생성은 구현체인 DodgeMatch가 맡는다. DispatcherLoop는 PLAYING에서만 현재 게임을 갱신한다. 직전 입력으로 경과 시간을 먼저 진행한 뒤 큐의 새 방향 입력을 저장하며, 경기 시작 시각을 첫 갱신 기준으로 삼는다. 세션에 배정된 playerId로 입력을 전달하고 퇴장 시 저장된 방향을 비운다. 경기 중 로비 좌표 MOVE는 무시한다. 경기 위치·방향 전송과 클라이언트 반영은 아직 연결하지 않았다.
+- **게임 상태는 DispatcherLoop 스레드만 바꾼다.** PlayerManager의 입장자 목록, LobbyHostAndReady의 입장 순서·준비 목록, GameManager가 소유한 GameProgress의 진행 단계·로딩 회차와 현재 경기, `lastResponseMillisBySession`은 이 스레드에서만 읽고 쓴다. GameManager는 DispatcherLoop 내부에서 직접 생성하며 외부에서 주입받지 않는다. 그래서 이 객체들에는 락이 없다.
+- **현재 게임의 호출 계약:** GameManager.currentGame()은 MiniGame 인터페이스로 현재 경기를 제공한다. 방향 입력 설정은 MiniGame.setPressedDirections로, 경과 시간 갱신은 MiniGame.updateGame, 이동 상태 조회는 MiniGame.playerMoveStates로 호출하며, 이동 계산과 조회 목록 생성은 구현체인 DodgeMatch가 맡는다. DispatcherLoop는 PLAYING에서만 현재 게임을 갱신한다. 직전 입력으로 경과 시간을 먼저 진행한 뒤 큐의 새 방향 입력을 저장하며, 경기 시작 시각을 첫 갱신 기준으로 삼는다. 세션에 배정된 playerId로 입력을 전달하고 퇴장 시 저장된 방향을 비운다. 경기 중 로비 좌표 MOVE는 무시한다. 클라이언트의 경기 입력 전송과 서버 상태 화면 반영은 후속 작업이다.
+- **경기 이동 상태 전송:** PLAYING에 진입한 첫 주기를 기준으로 33ms마다 GameManager.playingGame()이 반환한 MiniGame의 이동 상태를 조회해 JOIN 참가자에게 보낸다. 퇴장·응답 시간 초과를 먼저 처리하고 상태 목록에서도 퇴장자를 제외한다. 긴 주기 지연에도 밀린 전송을 몰아서 보내지 않는다.
 - **스레드끼리 공유하는 데이터는 세 곳이다.** 종료 플래그(`Server.closing`, `Session.closed`)는 [서버 전체 종료](#서버-전체-종료)와 [연결 닫기](#연결-닫기)에서 다룬다.
 
   | 공유 대상 | 타입 | 넣는 쪽 | 꺼내거나 읽는 쪽 |
@@ -61,7 +62,8 @@ sequenceDiagram
         Note over D: ③ 메시지·퇴장 처리, 끝에 MOVED 전송
         Note over D: ④ 전원 로딩 완료이고 2초 지났으면 START
         Note over D: ⑤ 응답 10초 없는 연결 퇴장
-        Note over D: ⑥ 3초마다 PING
+        Note over D: ⑥ 33ms마다 경기 이동 상태 전송
+        Note over D: ⑦ 3초마다 PING
         D-->>SQ: 받을 세션의 sendQueue에 넣기
     end
     SQ-->>W: take()
@@ -80,7 +82,7 @@ sequenceDiagram
 | JOIN | WELCOME (본인), JOINED (다른 입장자), READY_STATE (전원) | 정원 초과·이름 중복·로비가 아니면 REJECT (본인). Writer가 REJECT를 쓴 뒤 연결을 닫는다 |
 | MOVE | MOVED (다른 입장자) | tick마다 마지막 위치만 보낸다. 지도 밖 좌표와 경기 중 MOVE는 무시한다 |
 | READY | READY_STATE (전원) | 방장의 요청이거나 상태가 그대로면 보내지 않는다 |
-| START_REQUEST | MOVED (직전에 승인한 이동) 다음 LOAD_GAME (전원) | 방장이 아니거나, 2명 미만이거나, 준비하지 않은 참가자가 있으면 무시하고 사유(`NOT_HOST` 등)를 INFO 로그로 남긴다. 이후는 [로딩](#로딩) |
+| START_REQUEST | MOVED (직전에 승인한 이동) 다음 LOAD_GAME (전원) | 방장이 아니거나, 현재 인원으로 시작할 수 있는 미니게임이 없거나, 준비하지 않은 참가자가 있으면 무시하고 사유(`NOT_HOST` 등)를 INFO 로그로 남긴다. 이후는 [로딩](#로딩) |
 | LOAD_COMPLETE | 없음 | 그 회차의 준비만 표시한다. START는 ④가 보낸다 |
 | GAME_MOVE_INPUT | 없음 | 현재 경기에 세션의 playerId로 방향을 넘긴다 |
 | PONG | 없음 | 마지막 응답 시각을 서버의 현재 시각으로 기록한다. PONG의 `t`는 쓰지 않는다 |
@@ -97,8 +99,8 @@ sequenceDiagram
     participant D as DispatcherLoop
     participant B as Client B
     Note over D: START_REQUEST 승인, LOADING (0초)
-    D->>A: LOAD_GAME loadingId
-    D->>B: LOAD_GAME loadingId
+    D->>A: LOAD_GAME loadingId, gameType
+    D->>B: LOAD_GAME loadingId, gameType
     A->>D: LOAD_COMPLETE loadingId
     B->>D: LOAD_COMPLETE loadingId
     alt 전원 완료이고 2초가 지난 tick
@@ -115,6 +117,7 @@ sequenceDiagram
     end
 ```
 
+- **종류**: 승인할 때 현재 인원으로 시작할 수 있는 미니게임 중 하나를 `GameManager`가 무작위로 골라 `gameType`에 싣는다. 무작위 생성기는 주입받아 테스트에서 고정한다.
 - **시간**: LOADING으로 바꾼 tick부터 센다. 클라이언트가 LOAD_GAME을 받았는지 서버는 알 수 없어서 보낸 시점이 기준이다. 시계는 응답 시간 초과와 같은 단조 증가 밀리초다.
 - **최소 2초**: `LoadingTiming.MIN_LOADING_MILLIS`. 로딩 화면이 깜빡이고 지나가지 않게 하려는 값이고, 클라이언트 진행 바도 받은 시점부터 같은 상수로 잰다.
 - **START 직전 확인**: 참가자가 모두 입장 중인지 다시 보고, 빠졌으면 START 없이 취소한다.

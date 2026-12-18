@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.SplittableRandom;
 import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PlayerInfo;
 import org.junit.jupiter.api.DisplayName;
@@ -50,6 +51,23 @@ class TrainMatchTest {
                 .containsExactly(
                         new GamePlayerState(3, start.x(), start.y(), Direction.RIGHT),
                         new GamePlayerState(8, start.x(), start.y(), Direction.RIGHT));
+    }
+
+    @Test
+    @DisplayName("시작 정보는 참가자의 이름·캐릭터와 시작 위치를 담는다")
+    void reportsStartAsStartingPlayers() {
+        // given
+        TrainMatch match = new TrainMatch(List.of(MOCHA, CLOUD), new SplittableRandom(1));
+
+        // when
+        List<GamePlayerInfo> startingPlayers = match.startingPlayers();
+
+        // then
+        TrainCarriage.FootPosition start = TrainCarriage.START;
+        assertThat(startingPlayers)
+                .containsExactly(
+                        new GamePlayerInfo(3, "모카", 0, start.x(), start.y()),
+                        new GamePlayerInfo(8, "구름", 2, start.x(), start.y()));
     }
 
     @Test
@@ -121,6 +139,21 @@ class TrainMatchTest {
 
         // then
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("참가자가 최대 인원인 4명이면 경기를 만든다")
+    void acceptsFourPlayers() {
+        // given
+        List<PlayerInfo> players = List.of(MOCHA, CLOUD, RIVER, PEACH);
+
+        // when
+        TrainMatch match = new TrainMatch(players, new SplittableRandom(1));
+
+        // then
+        assertThat(match.participants())
+                .extracting(TrainMatch.Participant::playerId)
+                .containsExactly(3, 8, 11, 12);
     }
 
     @Test

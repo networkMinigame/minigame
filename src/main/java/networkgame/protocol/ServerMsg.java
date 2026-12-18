@@ -61,9 +61,11 @@ public sealed interface ServerMsg {
         }
     }
 
-    /** 참가자에게 경기 화면 로딩을 지시한다. 로딩을 마치면 같은 loadingId로 LOAD_COMPLETE를 보낸다. */
+    /**
+     * 참가자에게 {@code gameType} 경기 화면 로딩을 지시한다. 로딩을 마치면 같은 loadingId로 LOAD_COMPLETE를 보낸다.
+     */
     @JsonTypeName("LOAD_GAME")
-    record LoadGame(long loadingId) implements ServerMsg {}
+    record LoadGame(long loadingId, MiniGameType gameType) implements ServerMsg {}
 
     /** 로딩 중 퇴장이나 시간 초과로 이번 경기를 취소한다. 받은 클라이언트는 로비로 돌아간다. */
     @JsonTypeName("LOADING_CANCELLED")

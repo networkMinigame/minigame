@@ -281,15 +281,46 @@ class MessageCodecTest {
         @DisplayName("LOAD_GAME는 정해 둔 JSON 한 줄로 바뀌고, 되돌리면 같은 값이다")
         void roundTripsLoadGame() {
             // given
-            ServerMsg loadGame = new ServerMsg.LoadGame(1L);
+            ServerMsg loadGame = new ServerMsg.LoadGame(1L, MiniGameType.DODGE);
 
             // when
             String line = MessageCodec.encode(loadGame);
             ServerMsg decoded = MessageCodec.decodeServer(line);
 
             // then
-            assertThat(line).isEqualTo(json("{'type':'LOAD_GAME','loadingId':1}"));
+            assertThat(line).isEqualTo(json("{'type':'LOAD_GAME','loadingId':1,'gameType':'DODGE'}"));
             assertThat(decoded).isEqualTo(loadGame);
+        }
+    }
+
+    @Nested
+    @DisplayName("LOAD_GAME의 게임 종류가")
+    class LoadGameTypes {
+
+        @Test
+        @DisplayName("빠졌으면 예외가 난다")
+        void rejectsMissingGameType() {
+            // given
+            String line = json("{'type':'LOAD_GAME','loadingId':1}");
+
+            // when
+            Throwable thrown = catchThrowable(() -> MessageCodec.decodeServer(line));
+
+            // then
+            assertThat(thrown).isInstanceOf(JacksonException.class);
+        }
+
+        @Test
+        @DisplayName("모르는 이름이면 예외가 난다")
+        void rejectsUnknownGameType() {
+            // given
+            String line = json("{'type':'LOAD_GAME','loadingId':1,'gameType':'NOPE'}");
+
+            // when
+            Throwable thrown = catchThrowable(() -> MessageCodec.decodeServer(line));
+
+            // then
+            assertThat(thrown).isInstanceOf(JacksonException.class);
         }
     }
 
