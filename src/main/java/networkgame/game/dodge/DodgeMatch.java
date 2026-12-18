@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import networkgame.game.MiniGame;
 import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PlayerInfo;
 import org.slf4j.Logger;
@@ -134,6 +135,18 @@ public final class DodgeMatch implements MiniGame {
                         participant.position().x(),
                         participant.position().y(),
                         participant.facingDirection()))
+                .toList();
+    }
+
+    @Override
+    public List<GamePlayerInfo> startingPlayers() {
+        return participants.stream()
+                .map(participant -> new GamePlayerInfo(
+                        participant.playerId(),
+                        participant.name(),
+                        participant.character(),
+                        participant.position().x(),
+                        participant.position().y()))
                 .toList();
     }
 

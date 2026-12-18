@@ -1,12 +1,14 @@
 package networkgame.server;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeArena;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
-import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
 import org.slf4j.Logger;
@@ -16,7 +18,18 @@ import org.slf4j.LoggerFactory;
 final class GameManager {
     private static final Logger log = LoggerFactory.getLogger(GameManager.class);
     private final GameProgress progress = new GameProgress();
-    private DodgeMatch currentMatch;
+    // DispatcherLoop 스레드에서만 뽑으므로 스레드 안전하지 않은 생성기여도 된다.
+    private final RandomGenerator random;
+    private MiniGame currentMatch;
+
+    GameManager() {
+        this(RandomGenerator.getDefault());
+    }
+
+    /** 테스트에서 고른 종류를 고정할 수 있게 무작위 생성기를 주입받는다. */
+    GameManager(RandomGenerator random) {
+        this.random = random;
+    }
 
     boolean acceptsClientMessage(ClientMsg clientMsg) {
         return progress.acceptsClientMessage(clientMsg);
@@ -28,19 +41,26 @@ final class GameManager {
 
     Optional<ServerMsg.LoadGame> tryStartGame(
             long requestedBy, List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
-        if (hasInvalidPlayerCount(players)) {
+        List<MiniGameType> candidates = startableTypes(players.size());
+        if (candidates.isEmpty()) {
             log.info("게임 시작 거절 sessionId={} reason=INVALID_PLAYER_COUNT playerCount={}", requestedBy, players.size());
             return Optional.empty();
         }
-        DodgeMatch matchToStart = new DodgeMatch(players);
+        MiniGameType gameType = candidates.get(random.nextInt(candidates.size()));
+        MiniGame matchToStart = createMatch(gameType, players);
         LoadingRound round = progress.startLoadingFromLobby(sessionIds, nowMillis);
         if (round == null) {
             log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", requestedBy, phase());
             return Optional.empty();
         }
         currentMatch = matchToStart;
-        log.info("게임 시작 sessionId={} participants={}", requestedBy, currentMatch.participants());
-        return Optional.of(new ServerMsg.LoadGame(round.getLoadingId()));
+        log.info(
+                "게임 시작 sessionId={} gameType={} candidates={} participants={}",
+                requestedBy,
+                gameType,
+                candidates,
+                currentMatch.startingPlayers());
+        return Optional.of(new ServerMsg.LoadGame(round.getLoadingId(), gameType));
     }
 
     void completeLoading(long sessionId, long loadingId) {
@@ -51,7 +71,7 @@ final class GameManager {
         if (!progress.startIfLoaded(nowMillis)) {
             return Optional.empty();
         }
-        return Optional.of(toStartMessage(currentMatch));
+        return Optional.of(new ServerMsg.Start(currentMatch.startingPlayers()));
     }
 
     Optional<ServerMsg.LoadingCancelled> cancelLoadingIfParticipantMissing(
@@ -76,20 +96,30 @@ final class GameManager {
         return Optional.of(new ServerMsg.LoadingCancelled(cancelledRound.getLoadingId()));
     }
 
-    private boolean hasInvalidPlayerCount(List<PlayerInfo> players) {
-        return !DodgeArena.canStartWith(players.size());
+    /** 이 인원으로 시작할 수 있는 종류를 선언 순서대로 반환한다. */
+    static List<MiniGameType> startableTypes(int playerCount) {
+        return Arrays.stream(MiniGameType.values())
+                .filter(type -> canStartWith(type, playerCount))
+                .toList();
     }
 
-    private ServerMsg.Start toStartMessage(DodgeMatch match) {
-        List<GamePlayerInfo> startingPlayers = match.participants().stream()
-                .map(player -> new GamePlayerInfo(
-                        player.playerId(),
-                        player.name(),
-                        player.character(),
-                        player.position().x(),
-                        player.position().y()))
-                .toList();
-        return new ServerMsg.Start(startingPlayers);
+    private static boolean canStartWith(MiniGameType type, int playerCount) {
+        return switch (type) {
+            case DODGE -> DodgeArena.canStartWith(playerCount);
+        };
+    }
+
+    private static MiniGame createMatch(MiniGameType type, List<PlayerInfo> players) {
+        return switch (type) {
+            case DODGE -> new DodgeMatch(players);
+        };
+    }
+
+    MiniGame playingGame() {
+        if (progress.phase() != GamePhase.PLAYING) {
+            return null;
+        }
+        return currentMatch;
     }
 
     MiniGame currentGame() {
