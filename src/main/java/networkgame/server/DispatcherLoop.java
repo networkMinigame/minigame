@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import networkgame.game.MiniGame;
 import networkgame.protocol.ClientMsg;
+import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
@@ -19,13 +20,15 @@ import org.slf4j.LoggerFactory;
 public final class DispatcherLoop implements Runnable {
     private static final Logger log = LoggerFactory.getLogger(DispatcherLoop.class);
     private static final long TICK_MILLIS = 33;
+    private static final long GAME_STATE_SEND_INTERVAL_MILLIS = 33;
     private static final long PING_INTERVAL_MILLIS = 3_000;
     private static final long RESPONSE_TIMEOUT_MILLIS = 10_000;
 
     private final PlayerManager playerManager = new PlayerManager();
     private final SessionManager sessionManager;
     private Long lastPingMillis;
-    private final GameManager gameManager;
+    private final GameManager gameManager = new GameManager();
+    private Long lastGameStateSentMillis;
     private Long lastGameUpdateMillis;
     private final LobbyHostAndReady hostAndReady = new LobbyHostAndReady();
     private final Set<Long> rejectedSessions = new HashSet<>();
@@ -34,12 +37,7 @@ public final class DispatcherLoop implements Runnable {
 
     /** 서버와 연결 목록을 공유하는 요청 처리 루프를 구성한다. */
     DispatcherLoop(SessionManager sessionManager) {
-        this(sessionManager, new GameManager());
-    }
-
-    DispatcherLoop(SessionManager sessionManager, GameManager gameManager) {
         this.sessionManager = sessionManager;
-        this.gameManager = gameManager;
     }
 
     /**
@@ -77,7 +75,50 @@ public final class DispatcherLoop implements Runnable {
         processPendingEvents(nowMillis);
         startLoadedGame(nowMillis);
         disconnectTimedOut(nowMillis);
+        sendGameMoveStateIfDue(nowMillis);
         sendPingIfDue(nowMillis);
+    }
+
+    /** 경기 시작 후 첫 주기를 기준으로 33ms마다 상태를 전송한다. 밀린 전송을 몰아서 보내지 않는다. */
+    private void sendGameMoveStateIfDue(long nowMillis) {
+        MiniGame game = gameManager.playingGame();
+        if (game == null) {
+            lastGameStateSentMillis = null;
+            return;
+        }
+        if (lastGameStateSentMillis == null) {
+            lastGameStateSentMillis = nowMillis;
+            return;
+        }
+        if (!hasGameStateIntervalElapsed(nowMillis)) {
+            return;
+        }
+
+        lastGameStateSentMillis = nowMillis;
+        broadcastGameMoveState(game);
+    }
+
+    private boolean hasGameStateIntervalElapsed(long nowMillis) {
+        return nowMillis - lastGameStateSentMillis >= GAME_STATE_SEND_INTERVAL_MILLIS;
+    }
+
+    private void broadcastGameMoveState(MiniGame game) {
+        List<GamePlayerState> playerMoveStates = joinedPlayerMoveStates(game);
+        if (playerMoveStates.isEmpty()) {
+            return;
+        }
+        sendToJoinedPlayers(new ServerMsg.GameMoveState(playerMoveStates));
+        log.trace("경기 이동 상태 전송 playerCount={}", playerMoveStates.size());
+    }
+
+    private List<GamePlayerState> joinedPlayerMoveStates(MiniGame game) {
+        Set<Integer> joinedPlayerIds = new HashSet<>();
+        for (PlayerInfo player : playerManager.players()) {
+            joinedPlayerIds.add(player.id());
+        }
+        return game.playerMoveStates().stream()
+                .filter(player -> joinedPlayerIds.contains(player.id()))
+                .toList();
     }
 
     /** 새 입력을 지난 시간에 소급 적용하지 않도록 큐 처리 전에 직전 입력으로 갱신한다. */
