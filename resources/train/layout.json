@@ -10,10 +10,7 @@
   },
   "player": {
     "spriteSize": 147,
-    "entryFootX": 91, "entryFootY": 676,
-    "bagSize": 88, "bagOffsetY": 51,
-    "bagOffsetXFacingRight": -7, "bagOffsetXFacingLeft": 64,
-    "bagsBySeat": ["train/pack-red.png", "train/pack-blue.png", "train/pack-green.png", "train/pack-purple.png"]
+    "entryFootX": 91, "entryFootY": 676
   },
   "counter": { "up": "train/counter-up.png", "down": "train/counter-down.png" },
   "passengers": [

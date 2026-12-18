@@ -26,10 +26,6 @@ public final class TrainView extends JPanel {
     private static final int GRID_HEIGHT = CELL_HEIGHT * GRID_ROWS;
     // 출처: resources/train/layout.json의 player. 객차 픽셀 기준이다.
     private static final int SPRITE_SIZE = 147;
-    private static final int BAG_SIZE = 88;
-    private static final int BAG_OFFSET_X_FACING_RIGHT = -7;
-    private static final int BAG_OFFSET_X_FACING_LEFT = 64;
-    private static final int BAG_OFFSET_Y = 51;
     // 로비와 같은 빠르기다. 로비는 16ms 프레임 3번마다 걷기 그림을 넘긴다.
     private static final long RUN_FRAME_NANOS = 48_000_000;
 
@@ -112,14 +108,10 @@ public final class TrainView extends JPanel {
     }
 
     // 위치는 발밑 가운데라 그림 왼쪽 위는 (발X - 반 폭, 발Y - 높이)다.
-    // 가방은 등 뒤에 오므로 먼저 그린다. 가방 오프셋은 발이 아니라 스프라이트 왼쪽 위 기준이다.
     private void drawPlayer(Graphics2D cell, TrainPlayer player) {
         double spriteLeft = player.x() - SPRITE_SIZE / 2.0;
         double spriteTop = player.y() - SPRITE_SIZE;
         boolean facingLeft = player.direction() == Direction.LEFT;
-
-        int bagOffsetX = facingLeft ? BAG_OFFSET_X_FACING_LEFT : BAG_OFFSET_X_FACING_RIGHT;
-        drawAt(cell, trainAssets.bag(), spriteLeft + bagOffsetX, spriteTop + BAG_OFFSET_Y, BAG_SIZE);
         BufferedImage sprite = player.walking() ? runFrame(facingLeft) : idleFrame(facingLeft);
         drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
     }
