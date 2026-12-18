@@ -18,12 +18,6 @@ public final class TrainCarriage {
     // 실제로 움직여 보며 정할 임시값이다.
     public static final double PLAYER_PIXELS_PER_SECOND = 400;
 
-    public static final double FLOOR_MIN_X = 200;
-    public static final double FLOOR_MAX_X = 1800;
-    public static final double FLOOR_MIN_Y = 570;
-    // 1P가 걷는 줄(START.y)보다 안쪽이라 승객이 1P 앞에 서지 않는다.
-    public static final double FLOOR_MAX_Y = 650;
-
     public static final int MIN_PASSENGERS = 15;
     public static final int MAX_PASSENGERS = 20;
 
@@ -33,9 +27,42 @@ public final class TrainCarriage {
 
     public static final int PASSENGER_APPEARANCE_COUNT = 4;
 
-    // 승객 자리마다 이 확률로 바닥을 고르고, 나머지는 빈 좌석을 고른다.
+    // 승객 자리마다 이 확률로 바닥을 고르고, 나머지는 바닥 밖 자리 종류를 고르게 고른다.
     public static final double FLOOR_PICK_RATIO = 0.5;
-    // 출처: resources/train/carriage.png. 발은 쿠션 위, 깊이는 좌석 다리가 바닥에 닿는 y, 방향은 등받이 반대쪽이다.
+
+    // 아래 자리 좌표의 출처는 resources/train/carriage.png다.
+    private static final List<Direction> ANY_FACING = List.of(Direction.values());
+    // 바닥은 1P가 걷는 줄(START.y)보다 안쪽이라 승객이 1P 앞에 서지 않는다. 바닥 승객의 깊이는 발 y다.
+    public static final PlaceArea FLOOR_AREA =
+            new PlaceArea(PassengerPlace.FLOOR, List.of(new XSpan(200, 1800)), 570, 650, footY -> footY, ANY_FACING);
+    // 창가와 짐칸은 벽에 붙어 있어 깊이가 벽 아래 y다.
+    public static final double WALL_DEPTH_Y = 545;
+    // 창가는 커튼 사이 창틀 위이고 창밖을 본다.
+    public static final PlaceArea WINDOW_AREA = new PlaceArea(
+            PassengerPlace.WINDOW,
+            List.of(new XSpan(320, 460), new XSpan(720, 880), new XSpan(1140, 1300), new XSpan(1560, 1730)),
+            378,
+            378,
+            footY -> WALL_DEPTH_Y,
+            List.of(Direction.UP));
+    // 짐칸은 선반 위이고, 1250~1400에는 가방이 있어 비운다.
+    public static final PlaceArea RACK_AREA = new PlaceArea(
+            PassengerPlace.RACK,
+            List.of(new XSpan(250, 1200), new XSpan(1450, 1800)),
+            140,
+            140,
+            footY -> WALL_DEPTH_Y,
+            ANY_FACING);
+    public static final double AIR_DEPTH_Y = 560;
+    // 공중은 창가와 겹치지 않게 창 사이 벽 기둥 앞에만 뜬다.
+    public static final PlaceArea AIR_AREA = new PlaceArea(
+            PassengerPlace.AIR,
+            List.of(new XSpan(570, 610), new XSpan(1000, 1040), new XSpan(1415, 1455)),
+            200,
+            330,
+            footY -> AIR_DEPTH_Y,
+            ANY_FACING);
+    // 좌석 발은 쿠션 위, 깊이는 좌석 다리가 바닥에 닿는 y, 방향은 등받이 반대쪽이다.
     private static final double SEAT_FOOT_Y = 495;
     private static final double SEAT_DEPTH_Y = 585;
     public static final List<PassengerSpot> SEATS = List.of(
@@ -48,17 +75,19 @@ public final class TrainCarriage {
 
     public record FootPosition(double x, double y) {}
 
+    public record XSpan(double minX, double maxX) {
+        public boolean contains(double x) {
+            return x >= minX && x <= maxX;
+        }
+    }
+
     private TrainCarriage() {}
 
     private static PassengerSpot seatAt(double footX, Direction facing) {
-        return new PassengerSpot(new FootPosition(footX, SEAT_FOOT_Y), SEAT_DEPTH_Y, facing);
+        return new PassengerSpot(PassengerPlace.SEAT, new FootPosition(footX, SEAT_FOOT_Y), SEAT_DEPTH_Y, facing);
     }
 
     public static boolean canStartWith(int playerCount) {
         return playerCount >= MIN_PLAYERS && playerCount <= MAX_PLAYERS;
-    }
-
-    public static boolean isOnFloor(FootPosition foot) {
-        return foot.x() >= FLOOR_MIN_X && foot.x() <= FLOOR_MAX_X && foot.y() >= FLOOR_MIN_Y && foot.y() <= FLOOR_MAX_Y;
     }
 }

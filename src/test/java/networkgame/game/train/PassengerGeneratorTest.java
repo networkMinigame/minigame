@@ -8,8 +8,11 @@ import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import networkgame.protocol.Direction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class PassengerGeneratorTest {
     private static final int SEED_COUNT = 300;
@@ -107,22 +110,20 @@ class PassengerGeneratorTest {
         assertThat(distinctAppearances).isEqualTo(allAppearances);
     }
 
-    @Test
-    @DisplayName("좌석에 앉지 않은 승객의 발 위치는 객차 바닥 영역 안에 있다")
-    void floorPassengersStandOnFloor() {
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(names = {"FLOOR", "WINDOW", "RACK", "AIR"})
+    @DisplayName("영역 자리 승객은 그 영역 안에 선다")
+    void areaPassengersStandInArea(PassengerPlace place) {
         // given
         List<List<Passenger>> generatedPassengers = generatedForManySeeds();
 
         // when
-        List<Passenger> floorPassengers = generatedPassengers.stream()
-                .flatMap(List::stream)
-                .filter(passenger -> !isSeated(passenger))
-                .toList();
+        List<Passenger> placePassengers = passengersAt(generatedPassengers, place);
 
         // then
-        assertThat(floorPassengers)
+        assertThat(placePassengers)
                 .allSatisfy(passenger ->
-                        assertThat(TrainCarriage.isOnFloor(passenger.foot())).isTrue());
+                        assertThat(areaOf(place).contains(passenger.foot())).isTrue());
     }
 
     @Test
@@ -147,10 +148,7 @@ class PassengerGeneratorTest {
         List<List<Passenger>> generatedPassengers = generatedForManySeeds();
 
         // when
-        List<Passenger> floorPassengers = generatedPassengers.stream()
-                .flatMap(List::stream)
-                .filter(passenger -> !isSeated(passenger))
-                .toList();
+        List<Passenger> floorPassengers = passengersAt(generatedPassengers, PassengerPlace.FLOOR);
 
         // then
         assertThat(floorPassengers)
@@ -165,9 +163,7 @@ class PassengerGeneratorTest {
         List<List<Passenger>> generatedPassengers = generatedForManySeeds();
 
         // when
-        List<PassengerSpot> seatedSpots = generatedPassengers.stream()
-                .flatMap(List::stream)
-                .filter(PassengerGeneratorTest::isSeated)
+        List<PassengerSpot> seatedSpots = passengersAt(generatedPassengers, PassengerPlace.SEAT).stream()
                 .map(PassengerGeneratorTest::spotOf)
                 .toList();
 
@@ -197,14 +193,71 @@ class PassengerGeneratorTest {
         List<List<Passenger>> generatedPassengers = generatedForManySeeds();
 
         // when
-        Set<TrainCarriage.FootPosition> usedSeatFeet = generatedPassengers.stream()
-                .flatMap(List::stream)
-                .filter(PassengerGeneratorTest::isSeated)
+        Set<TrainCarriage.FootPosition> usedSeatFeet = passengersAt(generatedPassengers, PassengerPlace.SEAT).stream()
                 .map(Passenger::foot)
                 .collect(Collectors.toSet());
 
         // then
         assertThat(usedSeatFeet).hasSize(TrainCarriage.SEATS.size());
+    }
+
+    @Test
+    @DisplayName("창가 승객은 창밖을 본다")
+    void windowPassengersLookOutside() {
+        // given
+        List<List<Passenger>> generatedPassengers = generatedForManySeeds();
+
+        // when
+        List<Passenger> windowPassengers = passengersAt(generatedPassengers, PassengerPlace.WINDOW);
+
+        // then
+        assertThat(windowPassengers).extracting(Passenger::facingDirection).containsOnly(Direction.UP);
+    }
+
+    @Test
+    @DisplayName("창가와 짐칸 승객의 깊이 y는 벽 아래 y다")
+    void wallPassengersUseWallDepth() {
+        // given
+        List<List<Passenger>> generatedPassengers = generatedForManySeeds();
+
+        // when
+        List<Passenger> wallPassengers = generatedPassengers.stream()
+                .flatMap(List::stream)
+                .filter(passenger ->
+                        passenger.place() == PassengerPlace.WINDOW || passenger.place() == PassengerPlace.RACK)
+                .toList();
+
+        // then
+        assertThat(wallPassengers).extracting(Passenger::depthY).containsOnly(TrainCarriage.WALL_DEPTH_Y);
+    }
+
+    @Test
+    @DisplayName("공중 승객의 깊이 y는 공중 깊이 y다")
+    void airPassengersUseAirDepth() {
+        // given
+        List<List<Passenger>> generatedPassengers = generatedForManySeeds();
+
+        // when
+        List<Passenger> airPassengers = passengersAt(generatedPassengers, PassengerPlace.AIR);
+
+        // then
+        assertThat(airPassengers).extracting(Passenger::depthY).containsOnly(TrainCarriage.AIR_DEPTH_Y);
+    }
+
+    @Test
+    @DisplayName("여러 시드로 만들면 다섯 자리 종류가 모두 나온다")
+    void producesEveryPlaceAcrossSeeds() {
+        // given
+        List<List<Passenger>> generatedPassengers = generatedForManySeeds();
+
+        // when
+        Set<PassengerPlace> places = generatedPassengers.stream()
+                .flatMap(List::stream)
+                .map(Passenger::place)
+                .collect(Collectors.toSet());
+
+        // then
+        assertThat(places).containsExactlyInAnyOrder(PassengerPlace.values());
     }
 
     @Test
@@ -291,17 +344,30 @@ class PassengerGeneratorTest {
         return bounds.getWidth() * bounds.getHeight();
     }
 
-    private static boolean isSeated(Passenger passenger) {
-        return TrainCarriage.SEATS.stream().anyMatch(seat -> seat.foot().equals(passenger.foot()));
+    private static List<Passenger> passengersAt(List<List<Passenger>> generatedPassengers, PassengerPlace place) {
+        return generatedPassengers.stream()
+                .flatMap(List::stream)
+                .filter(passenger -> passenger.place() == place)
+                .toList();
+    }
+
+    private static PlaceArea areaOf(PassengerPlace place) {
+        return switch (place) {
+            case FLOOR -> TrainCarriage.FLOOR_AREA;
+            case WINDOW -> TrainCarriage.WINDOW_AREA;
+            case RACK -> TrainCarriage.RACK_AREA;
+            case AIR -> TrainCarriage.AIR_AREA;
+            case SEAT -> throw new IllegalArgumentException("좌석은 영역이 아니라 정해진 6곳이다.");
+        };
     }
 
     private static PassengerSpot spotOf(Passenger passenger) {
-        return new PassengerSpot(passenger.foot(), passenger.depthY(), passenger.facingDirection());
+        return new PassengerSpot(passenger.place(), passenger.foot(), passenger.depthY(), passenger.facingDirection());
     }
 
     private static long duplicateSeatCount(List<Passenger> passengers) {
         List<TrainCarriage.FootPosition> seatedFeet = passengers.stream()
-                .filter(PassengerGeneratorTest::isSeated)
+                .filter(passenger -> passenger.place() == PassengerPlace.SEAT)
                 .map(Passenger::foot)
                 .toList();
         return seatedFeet.size() - seatedFeet.stream().distinct().count();

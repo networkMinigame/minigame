@@ -4,11 +4,9 @@ import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.random.RandomGenerator;
-import networkgame.protocol.Direction;
 
 final class PassengerGenerator {
     private static final int MAX_ATTEMPTS_PER_PASSENGER = 1_000;
-    private static final Direction[] FACING_DIRECTIONS = Direction.values();
 
     private PassengerGenerator() {}
 
@@ -17,45 +15,24 @@ final class PassengerGenerator {
     }
 
     static List<Passenger> generate(RandomGenerator randomGenerator, int passengerCount) {
+        SpotPicker spotPicker = new SpotPicker(randomGenerator);
         List<Passenger> passengers = new ArrayList<>(passengerCount);
-        List<PassengerSpot> freeSeats = new ArrayList<>(TrainCarriage.SEATS);
         for (int id = 0; id < passengerCount; id++) {
-            PassengerSpot spot = findFreeSpot(randomGenerator, passengers, freeSeats);
-            freeSeats.remove(spot);
-            passengers.add(
-                    new Passenger(id, randomAppearance(randomGenerator), spot.foot(), spot.depthY(), spot.facing()));
+            PassengerSpot spot = findFreeSpot(spotPicker, passengers);
+            spotPicker.take(spot);
+            passengers.add(spot.toPassenger(id, randomAppearance(randomGenerator)));
         }
         return List.copyOf(passengers);
     }
 
-    private static PassengerSpot findFreeSpot(
-            RandomGenerator randomGenerator, List<Passenger> placedPassengers, List<PassengerSpot> freeSeats) {
+    private static PassengerSpot findFreeSpot(SpotPicker spotPicker, List<Passenger> placedPassengers) {
         for (int attempt = 0; attempt < MAX_ATTEMPTS_PER_PASSENGER; attempt++) {
-            PassengerSpot candidate = randomSpot(randomGenerator, freeSeats);
+            PassengerSpot candidate = spotPicker.nextCandidate();
             if (staysMostlyVisible(candidate, placedPassengers)) {
                 return candidate;
             }
         }
         throw new IllegalStateException("승객 " + placedPassengers.size() + "마리 뒤로 빈자리를 찾지 못했습니다.");
-    }
-
-    private static PassengerSpot randomSpot(RandomGenerator randomGenerator, List<PassengerSpot> freeSeats) {
-        if (picksFloor(randomGenerator, freeSeats)) {
-            return randomFloorSpot(randomGenerator);
-        }
-        return freeSeats.get(randomGenerator.nextInt(freeSeats.size()));
-    }
-
-    private static boolean picksFloor(RandomGenerator randomGenerator, List<PassengerSpot> freeSeats) {
-        return freeSeats.isEmpty() || randomGenerator.nextDouble() < TrainCarriage.FLOOR_PICK_RATIO;
-    }
-
-    private static PassengerSpot randomFloorSpot(RandomGenerator randomGenerator) {
-        TrainCarriage.FootPosition foot = new TrainCarriage.FootPosition(
-                randomGenerator.nextDouble(TrainCarriage.FLOOR_MIN_X, TrainCarriage.FLOOR_MAX_X),
-                randomGenerator.nextDouble(TrainCarriage.FLOOR_MIN_Y, TrainCarriage.FLOOR_MAX_Y));
-        double floorDepthY = foot.y();
-        return new PassengerSpot(foot, floorDepthY, randomFacingDirection(randomGenerator));
     }
 
     private static boolean staysMostlyVisible(PassengerSpot candidate, List<Passenger> placedPassengers) {
@@ -68,9 +45,5 @@ final class PassengerGenerator {
 
     private static int randomAppearance(RandomGenerator randomGenerator) {
         return randomGenerator.nextInt(TrainCarriage.PASSENGER_APPEARANCE_COUNT);
-    }
-
-    private static Direction randomFacingDirection(RandomGenerator randomGenerator) {
-        return FACING_DIRECTIONS[randomGenerator.nextInt(FACING_DIRECTIONS.length)];
     }
 }

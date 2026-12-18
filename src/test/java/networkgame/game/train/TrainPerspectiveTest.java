@@ -64,8 +64,8 @@ class TrainPerspectiveTest {
     @DisplayName("발 y 순서와 달라도 깊이 y가 작은 승객부터 그린다")
     void drawsBackToFrontByDepthNotFoot() {
         // given
-        Passenger rackPassenger = passengerAt(0, 300, 140, 640);
-        Passenger floorPassenger = passengerAt(1, 300, 600, 600);
+        Passenger rackPassenger = passengerAt(0, PassengerPlace.RACK, 300, 140, 640);
+        Passenger floorPassenger = passengerAt(1, PassengerPlace.FLOOR, 300, 600, 600);
 
         // when
         List<Passenger> drawOrder = TrainPerspective.backToFront(List.of(rackPassenger, floorPassenger));
@@ -130,7 +130,8 @@ class TrainPerspectiveTest {
         assertThat(overlapRatio).isEqualTo(0.5);
     }
 
-    private static Passenger passengerAt(int id, double footX, double footY, double depthY) {
-        return new Passenger(id, 0, new TrainCarriage.FootPosition(footX, footY), depthY, Direction.RIGHT);
+    private static Passenger passengerAt(int id, PassengerPlace place, double footX, double footY, double depthY) {
+        TrainCarriage.FootPosition foot = new TrainCarriage.FootPosition(footX, footY);
+        return new Passenger(id, 0, place, foot, depthY, Direction.RIGHT);
     }
 }
