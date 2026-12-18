@@ -94,18 +94,28 @@ final class DogWaveRenderer {
         BufferedImage image = dogImage(sprites, dog);
         int size = dogSizePixels(viewport, dog);
         double offset = waitingOffsetPixels(viewport, dog, size);
-        int spriteLeft =
-                (int) Math.round(viewport.toScreenX(dog.x()) - dog.direction().dx() * offset - size / 2.0);
-        int spriteTop =
-                (int) Math.round(viewport.toScreenY(dog.y()) - dog.direction().dy() * offset - size / 2.0);
+        int spriteLeft = spriteLeftPixels(viewport, dog, offset, size);
+        int spriteTop = spriteTopPixels(viewport, dog, offset, size);
         canvas.drawImage(image, spriteLeft, spriteTop, size, size, null);
+    }
+
+    private static int spriteLeftPixels(DodgeViewport viewport, DogState dog, double offset, int size) {
+        double centerX = viewport.toScreenX(dog.x()) - dog.direction().dx() * offset;
+        return (int) Math.round(centerX - size / 2.0);
+    }
+
+    private static int spriteTopPixels(DodgeViewport viewport, DogState dog, double offset, int size) {
+        double centerY = viewport.toScreenY(dog.y()) - dog.direction().dy() * offset;
+        return (int) Math.round(centerY - size / 2.0);
     }
 
     private static double waitingOffsetPixels(DodgeViewport viewport, DogState dog, int size) {
         if (dog.phase() != DogState.Phase.WARNING) return 0;
         // 출발선에서 돌진 반대 방향으로 옮기되 위쪽 강아지의 발끝은 선에 걸친다.
         double gapCells = dog.direction() == Direction.DOWN ? -TOP_OVERLAP_CELLS : WAITING_GAP_CELLS;
-        return size / 2.0 + viewport.cellSize() * gapCells;
+        double halfSize = size / 2.0;
+        double gapPixels = viewport.cellSize() * gapCells;
+        return halfSize + gapPixels;
     }
 
     private static int dogSizePixels(DodgeViewport viewport, DogState dog) {
