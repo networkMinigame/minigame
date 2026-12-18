@@ -149,7 +149,8 @@ class PassengerGeneratorTest {
 
         // then
         assertThat(allPassengers)
-                .allSatisfy(passenger -> assertThat(passenger.depthY()).isEqualTo(passenger.foot().y()));
+                .allSatisfy(passenger -> assertThat(passenger.depthY())
+                        .isEqualTo(passenger.foot().y()));
     }
 
     @Test
