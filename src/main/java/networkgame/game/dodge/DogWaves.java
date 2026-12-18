@@ -71,25 +71,30 @@ final class DogWaves {
     }
 
     record Dog(long id, Direction direction, int lane, long warningStartMillis, double cellsPerSecond) {
+        long chargeStartMillis() {
+            return warningStartMillis + WARNING_MILLIS;
+        }
+
         /** 예고 중에는 출발선에 머물고 이후에는 돌진에 사용한 시간만 거리로 바꾼다. */
         double distanceAt(long nowMillis) {
-            long runningMillis = Math.max(0, nowMillis - warningStartMillis - WARNING_MILLIS);
+            long runningMillis = Math.max(0, nowMillis - chargeStartMillis());
             return runningMillis * cellsPerSecond / 1_000;
         }
 
         DogCharge stateAt(long nowMillis) {
-            DogCharge.Phase phase = nowMillis - warningStartMillis < WARNING_MILLIS
-                    ? DogCharge.Phase.WARNING
-                    : DogCharge.Phase.CHARGING;
-            double distance = distanceAt(nowMillis);
+            DogCharge.Phase phase =
+                    nowMillis < chargeStartMillis() ? DogCharge.Phase.WARNING : DogCharge.Phase.CHARGING;
+            return new DogCharge(id, direction, lane, phase, positionAtDistance(distanceAt(nowMillis)));
+        }
+
+        DodgeArena.Position positionAtDistance(double distance) {
             double center = lane + 0.5;
-            DodgeArena.Position position = switch (direction) {
+            return switch (direction) {
                 case RIGHT -> new DodgeArena.Position(distance, center);
                 case LEFT -> new DodgeArena.Position(DodgeArena.GRID_SIZE - distance, center);
                 case DOWN -> new DodgeArena.Position(center, distance);
                 case UP -> throw new IllegalStateException("지원하지 않는 돌진 방향: " + direction);
             };
-            return new DogCharge(id, direction, lane, phase, position);
         }
     }
 }
