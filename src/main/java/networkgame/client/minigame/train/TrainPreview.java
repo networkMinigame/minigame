@@ -65,8 +65,7 @@ public final class TrainPreview {
         });
         Supplier<TrainPlayer> currentFirstPlayer = () -> trainState.findByPlayerId(FIRST_PLAYER_ID);
         Supplier<List<Passenger>> firstPlayerPassengers = () -> match.passengersOf(FIRST_PLAYER_ID);
-        TrainView view = new TrainView(
-                trainAssets, quitDialogAssets.quit(), onQuitRequested, currentFirstPlayer, firstPlayerPassengers);
+        TrainView view = new TrainView(trainAssets, currentFirstPlayer, firstPlayerPassengers);
         window.setContentPane(view);
         FullScreenWindow.coverScreen(window);
         FullScreenWindow.bindEscape(window, onQuitRequested);

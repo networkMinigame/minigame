@@ -7,14 +7,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.*;
-import networkgame.client.assets.ButtonImages;
 import networkgame.client.minigame.train.model.TrainPlayer;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
-import networkgame.client.view.ImageButtons;
 import networkgame.game.train.Passenger;
 import networkgame.protocol.Direction;
 
-/** 열차 승객 세기 화면. 2×2로 나눠 왼쪽 위 칸에 1P 시점을 그리고, 나머지는 배경색으로 둔다. */
+/** 열차 승객 세기 화면. 2×2로 나눠 왼쪽 위 칸에 내 시점을 그리고, 나머지는 배경색으로 둔다. */
 public final class TrainView extends JPanel {
 
     // 출처: resources/train/layout.json의 camera. 한 칸에 보이는 객차 영역이다.
@@ -34,33 +32,33 @@ public final class TrainView extends JPanel {
     private static final long RUN_FRAME_NANOS = 48_000_000;
 
     private final TrainAssets trainAssets;
-    private final Supplier<TrainPlayer> firstPlayer;
-    private final Supplier<List<Passenger>> firstPlayerPassengers;
+    private final Supplier<TrainPlayer> localPlayer;
+    private final Supplier<List<Passenger>> localPlayerPassengers;
 
     public TrainView(
             TrainAssets trainAssets,
-            ButtonImages quitButtonImages,
-            Runnable onQuitClicked,
-            Supplier<TrainPlayer> firstPlayer,
-            Supplier<List<Passenger>> firstPlayerPassengers) {
+            Supplier<TrainPlayer> localPlayer,
+            Supplier<List<Passenger>> localPlayerPassengers) {
         this.trainAssets = trainAssets;
-        this.firstPlayer = firstPlayer;
-        this.firstPlayerPassengers = firstPlayerPassengers;
+        this.localPlayer = localPlayer;
+        this.localPlayerPassengers = localPlayerPassengers;
         // PR #86 로딩 화면과 같은 색이라 넘어올 때 남는 영역 색이 바뀌지 않는다.
         setBackground(Color.BLACK);
-        // 그림은 paintComponent가 그리고, 레이아웃은 버튼을 오른쪽 위에 얹는 데만 쓴다.
-        setLayout(new FlowLayout(FlowLayout.RIGHT));
-        add(ImageButtons.create(quitButtonImages, onQuitClicked));
     }
 
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
 
+        // START 전에는 그릴 플레이어가 없다.
+        TrainPlayer player = localPlayer.get();
+        if (player == null) {
+            return;
+        }
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
             fitGridToPanel(canvas);
-            drawFirstPlayerCell(canvas, firstPlayer.get(), firstPlayerPassengers.get());
+            drawLocalPlayerCell(canvas, player, localPlayerPassengers.get());
         } finally {
             canvas.dispose();
         }
@@ -83,7 +81,7 @@ public final class TrainView extends JPanel {
     }
 
     // 객차가 칸 밖으로 넘치지 않게 자른다.
-    private void drawFirstPlayerCell(Graphics2D canvas, TrainPlayer player, List<Passenger> passengers) {
+    private void drawLocalPlayerCell(Graphics2D canvas, TrainPlayer player, List<Passenger> passengers) {
         Graphics2D cell = (Graphics2D) canvas.create();
         try {
             cell.clipRect(0, 0, CELL_WIDTH, CELL_HEIGHT);
