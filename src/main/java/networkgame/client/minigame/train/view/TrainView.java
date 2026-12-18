@@ -11,9 +11,10 @@ import java.util.function.Supplier;
 import javax.swing.*;
 import networkgame.client.minigame.train.model.TrainPlayer;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
-import networkgame.game.train.Passenger;
+import networkgame.game.train.TrainCarriage;
 import networkgame.game.train.TrainPerspective;
 import networkgame.protocol.Direction;
+import networkgame.protocol.PassengerState;
 
 /** 열차 승객 세기 화면. 2×2 칸마다 참가자 한 명의 객차를 그 참가자를 따라가며 그린다. 빈 칸은 배경색으로 둔다. */
 public final class TrainView extends JPanel {
@@ -43,14 +44,14 @@ public final class TrainView extends JPanel {
     private final CatSpriteLookup catSprites;
     private final int localPlayerId;
     private final Supplier<List<TrainPlayer>> participants;
-    private final IntFunction<List<Passenger>> passengersOfPlayer;
+    private final IntFunction<List<PassengerState>> passengersOfPlayer;
 
     public TrainView(
             TrainAssets trainAssets,
             CatSpriteLookup catSprites,
             int localPlayerId,
             Supplier<List<TrainPlayer>> participants,
-            IntFunction<List<Passenger>> passengersOfPlayer) {
+            IntFunction<List<PassengerState>> passengersOfPlayer) {
         this.trainAssets = trainAssets;
         this.catSprites = catSprites;
         this.localPlayerId = localPlayerId;
@@ -126,12 +127,21 @@ public final class TrainView extends JPanel {
         drawPlayer(cell, player);
     }
 
-    private void drawPassengers(Graphics2D cell, List<Passenger> passengers) {
-        for (Passenger passenger : TrainPerspective.backToFront(passengers)) {
-            Rectangle2D bounds = TrainPerspective.passengerBounds(passenger.foot(), passenger.depthY());
-            BufferedImage sprite = trainAssets.passengerIdle(passenger.appearance(), passenger.facingDirection());
-            drawAt(cell, sprite, bounds.getX(), bounds.getY(), bounds.getWidth());
+    private void drawPassengers(Graphics2D cell, List<PassengerState> passengers) {
+        for (PassengerState passenger : PassengerDrawOrder.backToFront(passengers)) {
+            drawPassenger(cell, passenger);
         }
+    }
+
+    private void drawPassenger(Graphics2D cell, PassengerState passenger) {
+        Rectangle2D bounds = boundsOf(passenger);
+        BufferedImage sprite = trainAssets.passengerIdle(passenger.appearance(), passenger.facingDirection());
+        drawAt(cell, sprite, bounds.getX(), bounds.getY(), bounds.getWidth());
+    }
+
+    private static Rectangle2D boundsOf(PassengerState passenger) {
+        TrainCarriage.FootPosition foot = new TrainCarriage.FootPosition(passenger.footX(), passenger.footY());
+        return TrainPerspective.passengerBounds(foot, passenger.depthY());
     }
 
     // 위치는 발밑 가운데라 그림 왼쪽 위는 (발X - 반 폭, 발Y - 높이)다.
