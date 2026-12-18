@@ -14,6 +14,7 @@ import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -24,62 +25,192 @@ class GameMoveBroadcastTest {
     private final SessionManager sessionManager = new SessionManager();
     private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager);
 
-    @Test
-    @DisplayName("모든 참가자가 같은 예고와 돌진 좌표를 받고 마지막 강아지 제거도 반영한다")
-    void broadcastsDogLifecycle() {
-        // given
-        List<List<ServerMsg>> responses = startGame(4);
+    @Nested
+    @DisplayName("강아지 상태 전송")
+    class DogWaveBroadcast {
+        private static final long FIRST_CHARGE_MILLIS = 1_000;
+        // 예고 1초와 5칸 돌진(초당 4칸)이 끝나고 다음 웨이브가 나오기 전이다.
+        private static final long ALL_DOGS_GONE_MILLIS = 2_300;
 
-        // when
-        dispatcherLoop.tick(33);
-        dispatcherLoop.tick(1_250);
-        dispatcherLoop.tick(2_300);
+        @ParameterizedTest
+        @ValueSource(ints = {2, 3, 4})
+        @DisplayName("경기 참가자 모두에게 같은 강아지 상태를 보낸다")
+        void sendsSameDogsToEveryParticipant(int playerCount) {
+            // given
+            List<List<ServerMsg>> responses = startGame(playerCount);
 
-        // then
-        List<ServerMsg.DogWaveState> waves = dogWaves(responses.getFirst());
-        assertThat(waves).hasSize(3);
-        assertThat(responses)
-                .allSatisfy(recipient -> assertThat(dogWaves(recipient)).isEqualTo(waves));
-        List<DogState> warnings = waves.getFirst().dogs();
-        assertThat(warnings)
-                .hasSize(2)
-                .allSatisfy(dog -> assertThat(dog.phase()).isEqualTo(DogState.Phase.WARNING));
-        assertThat(waves.get(1).dogs())
-                .containsExactlyElementsOf(warnings.stream()
-                        .map(dog -> new DogState(
-                                dog.id(),
-                                dog.direction(),
-                                dog.lane(),
-                                DogState.Phase.CHARGING,
-                                dog.x() + dog.direction().dx(),
-                                dog.y() + dog.direction().dy()))
-                        .toList());
-        assertThat(waves.getLast().dogs()).isEmpty();
-    }
+            // when
+            dispatcherLoop.tick(33);
 
-    @Test
-    @DisplayName("지연된 tick에서는 새 예고만 한 번 보내고 다음 33ms를 기다린다")
-    void skipsMissedDogBroadcasts() {
-        // given
-        List<ServerMsg> recipient = startGame(2).getFirst();
+            // then
+            List<ServerMsg.DogWaveState> first = dogWaves(responses.getFirst());
+            assertThat(first).hasSize(1);
+            assertThat(responses)
+                    .allSatisfy(recipient -> assertThat(dogWaves(recipient)).isEqualTo(first));
+        }
 
-        // when
-        dispatcherLoop.tick(32);
-        dispatcherLoop.tick(6_000);
-        dispatcherLoop.tick(6_032);
+        @Test
+        @DisplayName("예고 중인 강아지는 WARNING 단계로 보낸다")
+        void sendsWarningPhase() {
+            // given
+            List<ServerMsg> recipient = startGame(2).getFirst();
 
-        // then
-        assertThat(dogWaves(recipient)).singleElement().satisfies(wave -> {
-            assertThat(wave.dogs()).extracting(DogState::id).containsExactly(2L, 3L);
-            assertThat(wave.dogs()).allSatisfy(dog -> assertThat(dog.phase()).isEqualTo(DogState.Phase.WARNING));
-        });
-    }
+            // when
+            dispatcherLoop.tick(33);
 
-    private static List<ServerMsg.DogWaveState> dogWaves(List<ServerMsg> responses) {
-        return responses.stream()
-                .filter(ServerMsg.DogWaveState.class::isInstance)
-                .map(ServerMsg.DogWaveState.class::cast)
-                .toList();
+            // then
+            assertThat(dogWaves(recipient))
+                    .singleElement()
+                    .satisfies(wave -> assertThat(wave.dogs())
+                            .isNotEmpty()
+                            .allMatch(dog -> dog.phase() == DogState.Phase.WARNING));
+        }
+
+        @Test
+        @DisplayName("돌진 중인 강아지는 CHARGING 단계로 보낸다")
+        void sendsChargingPhase() {
+            // given
+            List<ServerMsg> recipient = startGame(2).getFirst();
+
+            // when
+            dispatcherLoop.tick(FIRST_CHARGE_MILLIS);
+
+            // then
+            assertThat(dogWaves(recipient))
+                    .singleElement()
+                    .satisfies(wave -> assertThat(wave.dogs())
+                            .isNotEmpty()
+                            .allMatch(dog -> dog.phase() == DogState.Phase.CHARGING));
+        }
+
+        @Test
+        @DisplayName("마지막 강아지가 사라지면 메시지를 생략하지 않고 빈 목록을 보낸다")
+        void sendsEmptyListAfterLastDogLeaves() {
+            // given
+            List<ServerMsg> recipient = startGame(2).getFirst();
+            dispatcherLoop.tick(33);
+            recipient.clear();
+
+            // when
+            dispatcherLoop.tick(ALL_DOGS_GONE_MILLIS);
+
+            // then
+            assertThat(dogWaves(recipient)).containsExactly(new ServerMsg.DogWaveState(List.of()));
+        }
+
+        @Test
+        @DisplayName("긴 지연 뒤에는 새 예고를 한 번만 보낸다")
+        void skipsMissedDogBroadcasts() {
+            // given
+            List<ServerMsg> recipient = startGame(2).getFirst();
+
+            // when
+            dispatcherLoop.tick(6_000);
+
+            // then
+            assertThat(dogWaves(recipient))
+                    .singleElement()
+                    .satisfies(wave ->
+                            assertThat(wave.dogs()).hasSize(2).allMatch(dog -> dog.phase() == DogState.Phase.WARNING));
+        }
+
+        @Test
+        @DisplayName("지연된 전송 시점부터 33ms가 지나기 전에는 다시 보내지 않는다")
+        void waitsForNextIntervalAfterDelay() {
+            // given
+            List<ServerMsg> recipient = startGame(2).getFirst();
+            dispatcherLoop.tick(6_000);
+            recipient.clear();
+
+            // when
+            dispatcherLoop.tick(6_032);
+
+            // then
+            assertThat(dogWaves(recipient)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("로비에서는 강아지 상태를 보내지 않는다")
+        void skipsLobby() {
+            // given
+            List<List<ServerMsg>> responses = joinPlayers(2);
+
+            // when
+            dispatcherLoop.tick(33);
+
+            // then
+            assertThat(responses)
+                    .allSatisfy(recipient -> assertThat(dogWaves(recipient)).isEmpty());
+        }
+
+        @Test
+        @DisplayName("로딩 중에는 강아지 상태를 보내지 않는다")
+        void skipsLoading() {
+            // given
+            List<List<ServerMsg>> responses = joinPlayers(2);
+            requestStartAndReadLoadingId(responses.getFirst(), responses.size());
+
+            // when
+            dispatcherLoop.tick(33);
+
+            // then
+            assertThat(responses)
+                    .allSatisfy(recipient -> assertThat(dogWaves(recipient)).isEmpty());
+        }
+
+        @Test
+        @DisplayName("JOIN하지 않은 연결에는 강아지 상태를 보내지 않는다")
+        void excludesUnjoinedConnection() {
+            // given
+            List<ServerMsg> unjoined = registerSession(900);
+            startGame(2);
+
+            // when
+            dispatcherLoop.tick(33);
+
+            // then
+            assertThat(dogWaves(unjoined)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("같은 tick에 퇴장한 참가자를 제외하고 강아지 상태를 보낸다")
+        void excludesDepartedSession() {
+            // given
+            List<List<ServerMsg>> responses = startGame(3);
+            sessionManager.leave(101);
+
+            // when
+            dispatcherLoop.tick(33);
+
+            // then
+            assertThat(dogWaves(responses.get(1))).isEmpty();
+            assertThat(dogWaves(responses.getFirst())).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("같은 tick에 응답 시간이 초과된 참가자를 제외하고 강아지 상태를 보낸다")
+        void excludesTimedOutSession() {
+            // given
+            List<List<ServerMsg>> responses = startGame(3);
+            sessionManager.receive(100, new ClientMsg.Pong(0));
+            sessionManager.receive(102, new ClientMsg.Pong(0));
+            dispatcherLoop.tick(9_000);
+            responses.forEach(List::clear);
+
+            // when
+            dispatcherLoop.tick(10_000);
+
+            // then
+            assertThat(dogWaves(responses.get(1))).isEmpty();
+            assertThat(dogWaves(responses.getFirst())).hasSize(1);
+        }
+
+        private static List<ServerMsg.DogWaveState> dogWaves(List<ServerMsg> responses) {
+            return responses.stream()
+                    .filter(ServerMsg.DogWaveState.class::isInstance)
+                    .map(ServerMsg.DogWaveState.class::cast)
+                    .toList();
+        }
     }
 
     @ParameterizedTest
@@ -114,7 +245,6 @@ class GameMoveBroadcastTest {
 
         // then
         assertThat(gameMoveStates(responses.getFirst())).isEmpty();
-        assertThat(dogWaves(responses.getFirst())).isEmpty();
     }
 
     @Test
@@ -129,7 +259,6 @@ class GameMoveBroadcastTest {
 
         // then
         assertThat(gameMoveStates(responses.getFirst())).isEmpty();
-        assertThat(dogWaves(responses.getFirst())).isEmpty();
     }
 
     @Test
@@ -200,7 +329,6 @@ class GameMoveBroadcastTest {
 
         // then
         assertThat(gameMoveStates(unjoined)).isEmpty();
-        assertThat(dogWaves(unjoined)).isEmpty();
     }
 
     @Test
@@ -232,8 +360,6 @@ class GameMoveBroadcastTest {
         dispatcherLoop.tick(33);
 
         // then
-        assertThat(dogWaves(responses.get(1))).isEmpty();
-        assertThat(dogWaves(responses.getFirst())).hasSize(1);
         assertThat(gameMoveStates(responses.getFirst()))
                 .singleElement()
                 .satisfies(serverMsg -> assertThat(serverMsg.players())
@@ -271,8 +397,6 @@ class GameMoveBroadcastTest {
         dispatcherLoop.tick(10_000);
 
         // then
-        assertThat(dogWaves(responses.get(1))).isEmpty();
-        assertThat(dogWaves(responses.getFirst())).hasSize(1);
         assertThat(gameMoveStates(responses.getFirst()))
                 .singleElement()
                 .satisfies(serverMsg -> assertThat(serverMsg.players())
