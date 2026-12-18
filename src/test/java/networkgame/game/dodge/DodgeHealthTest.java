@@ -1,6 +1,7 @@
 package networkgame.game.dodge;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.List;
 import java.util.Random;
@@ -51,7 +52,7 @@ class DodgeHealthTest {
         // given
         DodgeMatch match = match();
         match.updateGame(999);
-        DodgeHealth waiting = match.healthOf(9);
+        DodgeHealth waiting = healthOf(match, 9);
 
         // when
         match.updateGame(701);
@@ -60,8 +61,8 @@ class DodgeHealthTest {
 
         // then
         assertThat(waiting.lives()).isEqualTo(3);
-        assertThat(match.healthOf(7)).isEqualTo(DodgeHealth.initial());
-        assertThat(match.healthOf(9)).isEqualTo(new DodgeHealth(2, 2700));
+        assertThat(healthOf(match, 7)).isEqualTo(DodgeHealth.initial());
+        assertThat(healthOf(match, 9)).isEqualTo(new DodgeHealth(2, 2700));
     }
 
     @Test
@@ -83,7 +84,7 @@ class DodgeHealthTest {
         // then
         assertThat(lanesInReach).isEqualTo(2);
         assertThat(match.dogCharges()).isEmpty();
-        assertThat(match.healthOf(9).lives()).isEqualTo(2);
+        assertThat(healthOf(match, 9).lives()).isEqualTo(2);
     }
 
     @Test
@@ -92,36 +93,75 @@ class DodgeHealthTest {
         // given
         DodgeMatch match = match();
         match.updateGame(1700);
-        DodgeHealth firstHit = match.healthOf(9);
+        DodgeHealth firstHit = healthOf(match, 9);
 
         // when
         match.updateGame(1100);
 
         // then
         assertThat(firstHit.lives()).isEqualTo(2);
-        assertThat(match.healthOf(9)).isEqualTo(firstHit);
-        assertThat(match.healthOf(9).canBeHitAt(2800)).isTrue();
+        assertThat(healthOf(match, 9)).isEqualTo(firstHit);
+        assertThat(healthOf(match, 9).canBeHitAt(2800)).isTrue();
     }
 
     @Test
-    @DisplayName("퇴장한 참가자는 이후 입력과 갱신에도 경기 명단과 전송 상태에 다시 나타나지 않는다")
-    void removesDepartedPlayerFromMatchAndBroadcast() {
+    @DisplayName("퇴장한 참가자는 경기 명단에서 제거된다")
+    void removesDepartedParticipant() {
         // given
         DodgeMatch match = match();
-        match.setPressedDirections(9, Set.of(Direction.LEFT));
 
         // when
         match.removeParticipant(9);
-        match.setPressedDirections(9, Set.of(Direction.RIGHT));
-        match.updateGame(1700);
 
         // then
         assertThat(match.participants())
                 .extracting(DodgeMatch.Participant::playerId)
                 .containsExactly(7);
-        assertThat(match.playerMoveStates()).extracting(player -> player.id()).containsExactly(7);
-        assertThat(match.healthOf(9)).isNull();
-        assertThat(match.healthOf(7)).isEqualTo(DodgeHealth.initial());
+    }
+
+    @Test
+    @DisplayName("퇴장한 참가자의 상태는 전송 목록에서 제외된다")
+    void excludesDepartedPlayerFromSnapshot() {
+        // given
+        DodgeMatch match = match();
+        match.removeParticipant(9);
+
+        // when
+        var states = match.playerMoveStates();
+
+        // then
+        assertThat(states).extracting(player -> player.id()).containsExactly(7);
+    }
+
+    @Test
+    @DisplayName("퇴장 후 도착한 입력은 남은 참가자의 상태에 영향을 주지 않는다")
+    void ignoresLateInputAfterDeparture() {
+        // given
+        DodgeMatch match = match();
+        match.setPressedDirections(9, Set.of(Direction.LEFT));
+        match.removeParticipant(9);
+        var remaining = match.participants();
+
+        // when
+        match.setPressedDirections(9, Set.of(Direction.RIGHT));
+        match.updateGame(1700);
+
+        // then
+        assertThat(match.participants()).isEqualTo(remaining);
+    }
+
+    @Test
+    @DisplayName("피격된 참가자가 퇴장해도 남은 참가자의 목숨과 무적 상태는 유지된다")
+    void preservesRemainingPlayerHealthOnDeparture() {
+        // given
+        DodgeMatch match = match();
+        match.updateGame(1700);
+
+        // when
+        match.removeParticipant(9);
+
+        // then
+        assertThat(healthOf(match, 7)).isEqualTo(DodgeHealth.initial());
     }
 
     @ParameterizedTest
@@ -156,23 +196,63 @@ class DodgeHealthTest {
         assertThat(collided).isTrue();
     }
 
-    // 시드 42의 첫 웨이브는 위에서 3, 0, 2번 열로 돌진한다.
     @Test
-    @DisplayName("피격된 참가자만 1초 동안 무적 상태로 전송한다")
-    void reportsInvulnerabilityUntilExpiry() {
+    @DisplayName("피격된 참가자의 이동 상태에는 남은 목숨 2개를 싣는다")
+    void reportsRemainingLivesAfterHit() {
         // given
         DodgeMatch match = match();
+
         // when
         match.updateGame(1700);
+
+        // then
+        assertThat(match.playerMoveStates())
+                .extracting(player -> player.id(), player -> player.lives())
+                .containsExactly(tuple(7, 3), tuple(9, 2));
+    }
+
+    @Test
+    @DisplayName("피격 직후에는 맞은 참가자만 무적으로 전송한다")
+    void reportsInvulnerabilityAfterHit() {
+        // given
+        DodgeMatch match = match();
+
+        // when
+        match.updateGame(1700);
+
         // then
         assertThat(match.playerMoveStates())
                 .filteredOn(player -> player.invulnerable())
                 .extracting(player -> player.id())
                 .containsExactly(9);
-        match.updateGame(1000);
-        assertThat(match.playerMoveStates()).noneMatch(player -> player.invulnerable());
     }
 
+    @Test
+    @DisplayName("피격 1초 뒤에는 무적이 해제된 상태를 전송한다")
+    void reportsExpiredInvulnerability() {
+        // given
+        DodgeMatch match = match();
+        match.updateGame(1700);
+
+        // when
+        match.updateGame(1000);
+
+        // then
+        assertThat(match.playerMoveStates())
+                .filteredOn(player -> player.id() == 9)
+                .extracting(player -> player.invulnerable())
+                .containsExactly(false);
+    }
+
+    private static DodgeHealth healthOf(DodgeMatch match, int id) {
+        return match.participants().stream()
+                .filter(player -> player.playerId() == id)
+                .findFirst()
+                .orElseThrow()
+                .health();
+    }
+
+    // 시드 42의 첫 웨이브는 위에서 3, 0, 2번 열로 돌진한다.
     private static DodgeMatch match() {
         return new DodgeMatch(
                 List.of(

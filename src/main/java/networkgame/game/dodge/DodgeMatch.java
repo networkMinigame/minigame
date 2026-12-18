@@ -19,10 +19,22 @@ public final class DodgeMatch implements MiniGame {
     private static final Logger log = LoggerFactory.getLogger(DodgeMatch.class);
 
     public record Participant(
-            int playerId, String name, int character, DodgeArena.Position position, Direction facingDirection) {}
+            int playerId,
+            String name,
+            int character,
+            DodgeArena.Position position,
+            Direction facingDirection,
+            DodgeHealth health) {
+        public Participant {
+            java.util.Objects.requireNonNull(health);
+        }
+
+        Participant(int playerId, String name, int character, DodgeArena.Position position, Direction facingDirection) {
+            this(playerId, name, character, position, facingDirection, DodgeHealth.initial());
+        }
+    }
 
     private final DogWaves dogWaves;
-    private final Map<Integer, DodgeHealth> healthByPlayerId = new HashMap<>();
     private List<Participant> participants;
     private final Map<Integer, Set<Direction>> pressedDirectionsByPlayerId = new HashMap<>();
 
@@ -38,7 +50,6 @@ public final class DodgeMatch implements MiniGame {
 
         for (int index = 0; index < playersAtStart.size(); index++) {
             PlayerInfo player = playersAtStart.get(index);
-            healthByPlayerId.put(player.id(), DodgeHealth.initial());
             participantsWithStartingPositions.add(new Participant(
                     player.id(), player.name(), player.character(), startingPositions.get(index), Direction.DOWN));
         }
@@ -89,24 +100,20 @@ public final class DodgeMatch implements MiniGame {
             int id = participant.playerId();
             PlayerMotion motion =
                     PlayerMotion.from(participant.position(), pressedDirectionsByPlayerId.getOrDefault(id, Set.of()));
-            applyHitIfNeeded(id, motion, elapsedMillis);
-            moved.add(moveParticipant(participant, motion, elapsedMillis));
+            moved.add(updateParticipant(participant, motion, elapsedMillis));
         }
         participants = List.copyOf(moved);
     }
 
     /** 한 tick에 여러 강아지가 닿아도 목숨은 한 번만 차감한다. */
-    private void applyHitIfNeeded(int id, PlayerMotion motion, long elapsedMillis) {
-        DodgeHealth health = healthOf(id);
+    private DodgeHealth healthAfterMovement(DodgeHealth health, PlayerMotion motion, long elapsedMillis) {
         long tickStart = dogWaves.gameMillis();
         long tickEnd = tickStart + elapsedMillis;
-        if (!health.canBeHitAt(tickEnd)) return;
+        if (!health.canBeHitAt(tickEnd)) return health;
 
         long vulnerableFrom = Math.max(tickStart, health.invulnerableUntilMillis());
         List<PlayerStep> vulnerableSteps = motion.stepsBetween(tickStart, vulnerableFrom, tickEnd);
-        if (dogWaves.collidesWith(vulnerableSteps)) {
-            healthByPlayerId.put(id, health.afterHit(tickEnd));
-        }
+        return dogWaves.collidesWith(vulnerableSteps) ? health.afterHit(tickEnd) : health;
     }
 
     /** 퇴장한 참가자를 경기 명단에서 제거하고 입력과 피격 상태를 함께 정리한다. */
@@ -115,33 +122,30 @@ public final class DodgeMatch implements MiniGame {
                 .filter(participant -> participant.playerId() != playerId)
                 .toList();
         pressedDirectionsByPlayerId.remove(playerId);
-        healthByPlayerId.remove(playerId);
-    }
-
-    DodgeHealth healthOf(int playerId) {
-        return healthByPlayerId.get(playerId);
     }
 
     private boolean hasParticipant(int playerId) {
         return participants.stream().anyMatch(participant -> participant.playerId() == playerId);
     }
 
-    private Participant moveParticipant(Participant participant, PlayerMotion motion, long elapsedMillis) {
-        if (motion.vx() == 0 && motion.vy() == 0) return participant;
+    /** 정지 중에도 피격될 수 있으므로 위치와 피격 상태를 함께 갱신한다. */
+    private Participant updateParticipant(Participant participant, PlayerMotion motion, long elapsedMillis) {
+        DodgeHealth health = healthAfterMovement(participant.health(), motion, elapsedMillis);
         DodgeArena.Position previous = participant.position();
         DodgeArena.Position next = motion.positionAfterMillis((double) elapsedMillis);
         Direction facingDirection = motion.facingDirection(participant.facingDirection());
-        if (isPositionAndDirectionUnchanged(participant, next, facingDirection)) {
+        if (isPositionAndDirectionUnchanged(participant, next, facingDirection)
+                && health.equals(participant.health())) {
             return participant;
         }
         log.trace(
-                "경기 위치·방향 변경 playerId={} from={} to={} direction={}",
+                "경기 상태 변경 playerId={} from={} to={} direction={}",
                 participant.playerId(),
                 previous,
                 next,
                 facingDirection);
         return new Participant(
-                participant.playerId(), participant.name(), participant.character(), next, facingDirection);
+                participant.playerId(), participant.name(), participant.character(), next, facingDirection, health);
     }
 
     private boolean isPositionAndDirectionUnchanged(
@@ -156,7 +160,7 @@ public final class DodgeMatch implements MiniGame {
 
     /** 위치와 목숨, 무적 여부를 같은 경기 시각의 상태로 묶는다. */
     private GamePlayerState toGamePlayerState(Participant participant) {
-        DodgeHealth health = healthOf(participant.playerId());
+        DodgeHealth health = participant.health();
         return new GamePlayerState(
                 participant.playerId(),
                 participant.position().x(),
