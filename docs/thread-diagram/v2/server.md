@@ -62,7 +62,7 @@ sequenceDiagram
         Note over D: ③ 메시지·퇴장 처리, 끝에 MOVED 전송
         Note over D: ④ 전원 로딩 완료이고 2초 지났으면 START
         Note over D: ⑤ 응답 10초 없는 연결 퇴장
-        Note over D: ⑥ 33ms마다 경기 이동 상태 전송
+        Note over D: ⑥ 33ms마다 경기 이동 상태 전송 후 돌진 피하기에서는 강아지 상태 전송
         Note over D: ⑦ 3초마다 PING
         D-->>SQ: 받을 세션의 sendQueue에 넣기
     end
@@ -90,6 +90,19 @@ sequenceDiagram
 
 - **PING**: 값 `t`는 서버 단조 증가 시계의 밀리초다. 클라이언트는 해석하지 않고 그대로 돌려준다. 주기는 `DispatcherLoop.PING_INTERVAL_MILLIS`다.
 - **응답 없음**: 마지막 응답 뒤 `RESPONSE_TIMEOUT_MILLIS`(10초)가 지나면 ⑤에서 연결을 닫고 퇴장 처리한다. 절전이나 네트워크 끊김처럼 연결 종료 신호가 오지 않을 때를 잡기 위한 것이다.
+
+## 돌진 피하기 강아지 상태
+
+⑥에서 DispatcherLoop는 같은 tick의 GAME_MOVE_STATE 다음에 DOG_WAVE_STATE를 별도 JSON 한 줄로 보낸다. 퇴장과 응답 시간 초과 처리를 마친 뒤 남은 참가자에게 같은 목록을 SessionManager → Session → sendQueue → Writer 경로로 전달한다. 지연된 tick에서도 최신 상태 한 번만 보낸다.
+
+```json
+{"type":"DOG_WAVE_STATE","dogs":[{"id":0,"direction":"RIGHT","lane":1,"phase":"WARNING","x":0.0,"y":1.5},{"id":1,"direction":"RIGHT","lane":3,"phase":"WARNING","x":0.0,"y":3.5}]}
+```
+
+- `id`는 경기 안에서 강아지 한 마리를 식별한다. `lane`은 0부터 시작하며 LEFT·RIGHT는 행, DOWN은 열이다.
+- `x`와 `y`는 경기장 왼쪽 위가 원점인 칸 단위 실수 좌표다. 오른쪽과 아래로 갈수록 커진다.
+- `WARNING`은 해당 줄의 돌진 예고다. 같은 ID가 `CHARGING`으로 바뀌면 예고를 끝내고 받은 위치에 강아지를 표시한다.
+- 매번 전체 목록을 교체한다. 누락된 ID는 제거하며 `{"type":"DOG_WAVE_STATE","dogs":[]}`를 받으면 예고와 강아지를 모두 지운다.
 
 ## 로딩
 

@@ -10,6 +10,14 @@ import java.util.List;
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 public sealed interface ServerMsg {
 
+    /** 현재 보이는 모든 강아지다. 이전 목록에만 있는 ID는 화면에서 제거한다. */
+    @JsonTypeName("DOG_WAVE_STATE")
+    record DogWaveState(List<DogState> dogs) implements ServerMsg {
+        public DogWaveState {
+            dogs = List.copyOf(dogs);
+        }
+    }
+
     /** JOIN한 본인에게만 보낸다. {@code id}는 받는 사람의 playerId, {@code players}는 본인을 포함한 현재 접속자. */
     @JsonTypeName("WELCOME")
     record Welcome(int id, List<PlayerInfo> players) implements ServerMsg {
