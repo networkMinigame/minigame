@@ -133,7 +133,8 @@ class DodgeHealthTest {
         PlayerMotion player = PlayerMotion.from(new Position(2.5, 2.5), Set.of());
 
         // when
-        boolean collided = player.collidesWith(dog, 1400, tickEnd, 1500);
+        List<PlayerStep> steps = player.stepsBetween(1400, 1500, tickEnd);
+        boolean collided = steps.stream().anyMatch(step -> DogCollision.collidesWithPlayer(dog, step));
 
         // then
         assertThat(collided).isEqualTo(expected);
@@ -147,9 +148,11 @@ class DodgeHealthTest {
         PlayerMotion player = PlayerMotion.from(new Position(2.5, 3.0), Set.of(Direction.DOWN));
 
         // when
-        boolean collided = player.collidesWith(dog, 1000, 2000, 0);
+        List<PlayerStep> steps = player.stepsBetween(1000, 1000, 2000);
+        boolean collided = steps.stream().anyMatch(step -> DogCollision.collidesWithPlayer(dog, step));
 
         // then
+        assertThat(steps).hasSize(2);
         assertThat(collided).isTrue();
     }
 
