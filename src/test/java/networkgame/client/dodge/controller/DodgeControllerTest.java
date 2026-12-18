@@ -112,18 +112,18 @@ class DodgeControllerTest {
     }
 
     @Test
-    @DisplayName("방향 입력은 프레임에서 보관하고 전송 주기에 보낸다")
-    void sendsMoveInputOnSendCycle() throws Exception {
+    @DisplayName("프레임 이후 누른 방향은 다음 프레임을 기다리지 않고 전송한다")
+    void sendsCurrentKeysBetweenFrames() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
             List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createInputController(sent);
+            DodgeController controller = createController(sent);
             controller.handleServerMessage(new ServerMsg.Start(List.of()));
-            controller.updateFrame(Set.of(Direction.RIGHT));
+            controller.updateFrame(Set.of());
             List<ClientMsg> beforeSendCycle = List.copyOf(sent);
 
             // when
-            controller.sendPendingInput();
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
 
             // then
             assertThat(beforeSendCycle).isEmpty();
@@ -137,12 +137,11 @@ class DodgeControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createInputController(sent);
+            DodgeController controller = createController(sent);
             controller.handleServerMessage(new ServerMsg.Start(List.of()));
-            controller.updateFrame(Set.of(Direction.RIGHT, Direction.UP));
 
             // when
-            controller.sendPendingInput();
+            controller.sendPendingInput(Set.of(Direction.RIGHT, Direction.UP));
 
             // then
             assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT, Direction.UP)));
@@ -155,15 +154,13 @@ class DodgeControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createInputController(sent);
+            DodgeController controller = createController(sent);
             controller.handleServerMessage(new ServerMsg.Start(List.of()));
-            controller.updateFrame(Set.of(Direction.RIGHT));
-            controller.sendPendingInput();
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
             sent.clear();
 
             // when
-            controller.updateFrame(Set.of(Direction.RIGHT));
-            controller.sendPendingInput();
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
 
             // then
             assertThat(sent).isEmpty();
@@ -176,16 +173,14 @@ class DodgeControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createInputController(sent);
+            DodgeController controller = createController(sent);
             controller.handleServerMessage(new ServerMsg.Start(List.of()));
-            controller.updateFrame(Set.of(Direction.RIGHT));
-            controller.sendPendingInput();
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
             sent.clear();
 
             // when
-            controller.updateFrame(Set.of());
-            controller.sendPendingInput();
-            controller.sendPendingInput();
+            controller.sendPendingInput(Set.of());
+            controller.sendPendingInput(Set.of());
 
             // then
             assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of()));
@@ -198,11 +193,10 @@ class DodgeControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createInputController(sent);
+            DodgeController controller = createController(sent);
 
             // when
-            controller.updateFrame(Set.of(Direction.RIGHT));
-            controller.sendPendingInput();
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
 
             // then
             assertThat(sent).isEmpty();
@@ -210,49 +204,52 @@ class DodgeControllerTest {
     }
 
     @Test
-    @DisplayName("키 수집 집합이 나중에 바뀌어도 보관한 프레임 입력은 변하지 않는다")
-    void copiesPressedDirectionsBeforeSending() throws Exception {
+    @DisplayName("키 수집 집합이 바뀌어도 직전 전송 값은 유지된다")
+    void snapshotsLastSentDirections() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
             List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createInputController(sent);
+            DodgeController controller = createController(sent);
             controller.handleServerMessage(new ServerMsg.Start(List.of()));
             Set<Direction> pressed = EnumSet.of(Direction.RIGHT);
-            controller.updateFrame(pressed);
-            pressed.clear();
+            controller.sendPendingInput(pressed);
 
             // when
-            controller.sendPendingInput();
+            pressed.clear();
+            controller.sendPendingInput(pressed);
 
             // then
-            assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+            assertThat(sent)
+                    .containsExactly(
+                            new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)),
+                            new ClientMsg.GameMoveInput(Set.of()));
         });
     }
 
     @Test
-    @DisplayName("화면을 비활성화하면 정지 입력을 보내고 이후 입력은 보내지 않는다")
-    void stopsMoveInputWhenDeactivated() throws Exception {
+    @DisplayName("이동 중 화면을 비활성화하면 한 번만 정지하고 이후 입력을 막는다")
+    void stopsOnceOnDeactivation() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            // given
-            List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createInputController(sent);
-            controller.handleServerMessage(new ServerMsg.Start(List.of()));
-            controller.updateFrame(Set.of(Direction.RIGHT));
-            controller.sendPendingInput();
-            sent.clear();
+            DodgeController controller = createController(sent);
 
             // when
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            controller.sendPendingInput(Set.of());
+            controller.sendPendingInput(Set.of(Direction.UP));
             controller.deactivate();
             controller.deactivate();
-            controller.updateFrame(Set.of(Direction.UP));
-            controller.sendPendingInput();
-
-            // then
-            assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of()));
+            controller.sendPendingInput(Set.of(Direction.DOWN));
         });
+
+        // then
+        assertThat(sent)
+                .containsExactly(
+                        new ClientMsg.GameMoveInput(Set.of(Direction.UP)), new ClientMsg.GameMoveInput(Set.of()));
     }
 
-    private static DodgeController createInputController(List<ClientMsg> sent) {
+    private static DodgeController createController(List<ClientMsg> sent) {
         BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
         return new DodgeController(assets(image), character -> image, sent::add);
     }

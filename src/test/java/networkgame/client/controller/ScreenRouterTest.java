@@ -81,7 +81,7 @@ class ScreenRouterTest {
 
             // when
             router.updateFrame(Set.of(Direction.LEFT));
-            router.sendPendingInput();
+            router.sendPendingInput(Set.of(Direction.LEFT));
 
             // then
             assertThat(loading.pressed).isEmpty();
@@ -101,10 +101,11 @@ class ScreenRouterTest {
 
             // when
             router.updateFrame(Set.of(Direction.RIGHT));
-            router.sendPendingInput();
+            router.sendPendingInput(Set.of(Direction.LEFT));
 
             // then
             assertThat(game.pressed).containsExactly(Direction.RIGHT);
+            assertThat(game.sentDirections).containsExactly(Direction.LEFT);
             assertThat(game.inputSends).isEqualTo(1);
         });
     }
@@ -122,7 +123,7 @@ class ScreenRouterTest {
 
             // when
             router.updateFrame(Set.of(Direction.UP));
-            router.sendPendingInput();
+            router.sendPendingInput(Set.of(Direction.LEFT));
 
             // then
             assertThat(router.currentScreen()).isSameAs(lobby);
@@ -237,6 +238,7 @@ class ScreenRouterTest {
         private final JPanel view = new JPanel();
         private final List<ServerMsg> messages = new ArrayList<>();
         private Set<Direction> pressed = Set.of();
+        private Set<Direction> sentDirections;
         private int inputSends;
         private int deactivations;
 
@@ -261,7 +263,8 @@ class ScreenRouterTest {
         }
 
         @Override
-        public void sendPendingInput() {
+        public void sendPendingInput(Set<Direction> pressed) {
+            sentDirections = Set.copyOf(pressed);
             inputSends++;
         }
 

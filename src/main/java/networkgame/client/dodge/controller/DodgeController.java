@@ -20,7 +20,6 @@ public final class DodgeController implements ScreenController {
     private final DodgeState state = new DodgeState();
     private final DodgeView view;
     private final Consumer<ClientMsg> send;
-    private Set<Direction> pressedDirections = Set.of();
     private Set<Direction> lastSentDirections = Set.of();
     private boolean moveInputActive;
 
@@ -64,30 +63,22 @@ public final class DodgeController implements ScreenController {
 
     @Override
     public void updateFrame(Set<Direction> pressed) {
-        if (moveInputActive) {
-            pressedDirections = Set.copyOf(pressed);
-        }
         view.repaint();
     }
 
     @Override
-    public void sendPendingInput() {
-        if (!hasUnsentMoveInput()) {
-            return;
-        }
-        send.accept(new ClientMsg.GameMoveInput(pressedDirections));
-        lastSentDirections = pressedDirections;
-        log.trace("경기 방향 입력 전송 directions={}", pressedDirections);
-    }
+    public void sendPendingInput(Set<Direction> pressed) {
+        if (!moveInputActive || lastSentDirections.equals(pressed)) return;
 
-    private boolean hasUnsentMoveInput() {
-        return moveInputActive && !pressedDirections.equals(lastSentDirections);
+        ClientMsg.GameMoveInput input = new ClientMsg.GameMoveInput(pressed);
+        send.accept(input);
+        lastSentDirections = input.pressedDirections();
+        log.trace("경기 방향 입력 전송 directions={}", lastSentDirections);
     }
 
     @Override
     public void deactivate() {
-        pressedDirections = Set.of();
-        sendPendingInput();
+        sendPendingInput(Set.of());
         moveInputActive = false;
     }
 }
