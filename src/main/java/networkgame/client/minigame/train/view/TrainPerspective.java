@@ -22,7 +22,9 @@ final class TrainPerspective {
 
     // 안쪽 승객을 먼저 그려야 앞 승객에게 가려진다.
     static List<Passenger> backToFront(List<Passenger> passengers) {
-        return passengers.stream().sorted(Comparator.comparingDouble(Passenger::depthY)).toList();
+        return passengers.stream()
+                .sorted(Comparator.comparingDouble(Passenger::depthY))
+                .toList();
     }
 
     // 크기는 깊이 y로 정하고, 위치는 발밑 가운데가 발 좌표에 오도록 둔다.
