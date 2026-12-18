@@ -11,20 +11,24 @@ final class PassengerGenerator {
 
     private PassengerGenerator() {}
 
-    static List<Passenger> generate(RandomGenerator random) {
-        int passengerCount = random.nextInt(TrainCarriage.MIN_PASSENGERS, TrainCarriage.MAX_PASSENGERS + 1);
+    static int randomCount(RandomGenerator randomGenerator) {
+        return randomGenerator.nextInt(TrainCarriage.MIN_PASSENGERS, TrainCarriage.MAX_PASSENGERS + 1);
+    }
+
+    static List<Passenger> generate(RandomGenerator randomGenerator, int passengerCount) {
         List<Passenger> passengers = new ArrayList<>(passengerCount);
         for (int id = 0; id < passengerCount; id++) {
-            TrainCarriage.FootPosition foot = findFreeFootPosition(random, passengers);
-            passengers.add(new Passenger(id, randomAppearance(random), foot, randomFacingDirection(random)));
+            TrainCarriage.FootPosition foot = findFreeFootPosition(randomGenerator, passengers);
+            passengers.add(
+                    new Passenger(id, randomAppearance(randomGenerator), foot, randomFacingDirection(randomGenerator)));
         }
         return List.copyOf(passengers);
     }
 
     private static TrainCarriage.FootPosition findFreeFootPosition(
-            RandomGenerator random, List<Passenger> placedPassengers) {
+            RandomGenerator randomGenerator, List<Passenger> placedPassengers) {
         for (int attempt = 0; attempt < MAX_ATTEMPTS_PER_PASSENGER; attempt++) {
-            TrainCarriage.FootPosition candidate = randomFootOnFloor(random);
+            TrainCarriage.FootPosition candidate = randomFootOnFloor(randomGenerator);
             if (keepsMinGapFromAll(candidate, placedPassengers)) {
                 return candidate;
             }
@@ -32,10 +36,10 @@ final class PassengerGenerator {
         throw new IllegalStateException("승객 " + placedPassengers.size() + "마리 뒤로 빈자리를 찾지 못했습니다.");
     }
 
-    private static TrainCarriage.FootPosition randomFootOnFloor(RandomGenerator random) {
+    private static TrainCarriage.FootPosition randomFootOnFloor(RandomGenerator randomGenerator) {
         return new TrainCarriage.FootPosition(
-                random.nextDouble(TrainCarriage.FLOOR_MIN_X, TrainCarriage.FLOOR_MAX_X),
-                random.nextDouble(TrainCarriage.FLOOR_MIN_Y, TrainCarriage.FLOOR_MAX_Y));
+                randomGenerator.nextDouble(TrainCarriage.FLOOR_MIN_X, TrainCarriage.FLOOR_MAX_X),
+                randomGenerator.nextDouble(TrainCarriage.FLOOR_MIN_Y, TrainCarriage.FLOOR_MAX_Y));
     }
 
     private static boolean keepsMinGapFromAll(TrainCarriage.FootPosition candidate, List<Passenger> placedPassengers) {
@@ -47,11 +51,11 @@ final class PassengerGenerator {
         return Math.hypot(first.x() - second.x(), first.y() - second.y());
     }
 
-    private static int randomAppearance(RandomGenerator random) {
-        return random.nextInt(TrainCarriage.PASSENGER_APPEARANCE_COUNT);
+    private static int randomAppearance(RandomGenerator randomGenerator) {
+        return randomGenerator.nextInt(TrainCarriage.PASSENGER_APPEARANCE_COUNT);
     }
 
-    private static Direction randomFacingDirection(RandomGenerator random) {
-        return FACING_DIRECTIONS[random.nextInt(FACING_DIRECTIONS.length)];
+    private static Direction randomFacingDirection(RandomGenerator randomGenerator) {
+        return FACING_DIRECTIONS[randomGenerator.nextInt(FACING_DIRECTIONS.length)];
     }
 }

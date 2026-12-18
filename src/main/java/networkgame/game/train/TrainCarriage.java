@@ -12,7 +12,7 @@ public final class TrainCarriage {
     public static final double FLOOR_MIN_Y = 570;
     public static final double FLOOR_MAX_Y = 685;
 
-    public static final int MIN_PASSENGERS = 10;
+    public static final int MIN_PASSENGERS = 15;
     public static final int MAX_PASSENGERS = 20;
 
     public static final double PASSENGER_MIN_GAP = 90;
