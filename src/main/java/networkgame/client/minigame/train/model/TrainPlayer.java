@@ -1,0 +1,19 @@
+package networkgame.client.minigame.train.model;
+
+import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerState;
+
+/** walking은 프로토콜에 없는 값이라 클라이언트가 직전 좌표와 비교해 정한다. */
+public record TrainPlayer(int playerId, double x, double y, Direction direction, boolean walking) {
+
+    static TrainPlayer from(GamePlayerState gamePlayerState) {
+        return new TrainPlayer(
+                gamePlayerState.id(), gamePlayerState.x(), gamePlayerState.y(), gamePlayerState.direction(), false);
+    }
+
+    TrainPlayer moveTo(GamePlayerState gamePlayerState) {
+        boolean walking = gamePlayerState.x() != x || gamePlayerState.y() != y;
+        return new TrainPlayer(
+                playerId, gamePlayerState.x(), gamePlayerState.y(), gamePlayerState.direction(), walking);
+    }
+}

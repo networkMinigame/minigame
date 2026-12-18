@@ -4,19 +4,31 @@ import com.formdev.flatlaf.FlatLightLaf;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
+import java.util.List;
+import java.util.SplittableRandom;
+import java.util.function.Supplier;
 import javax.swing.*;
 import networkgame.client.assets.QuitDialogAssets;
+import networkgame.client.input.ArrowKeys;
+import networkgame.client.minigame.train.model.TrainPlayer;
+import networkgame.client.minigame.train.model.TrainState;
 import networkgame.client.minigame.train.view.TrainView;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.view.FullScreenWindow;
 import networkgame.client.view.QuitDialog;
+import networkgame.game.train.Passenger;
+import networkgame.game.train.TrainMatch;
+import networkgame.protocol.Direction;
+import networkgame.protocol.PlayerInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** 서버 없이 열차 승객 세기 첫 화면만 띄워 보는 실행 진입점. */
+/** 서버 없이 열차 경기 모델을 EDT 타이머로 돌려, 방향키로 1P를 걸어 보는 실행 진입점. */
 public final class TrainPreview {
 
     private static final Logger log = LoggerFactory.getLogger(TrainPreview.class);
+    private static final int FRAME_MILLIS = 16;
+    private static final int FIRST_PLAYER_ID = 0;
 
     private TrainPreview() {}
 
@@ -38,7 +50,11 @@ public final class TrainPreview {
     private static void showFullScreenWindow(TrainAssets trainAssets, QuitDialogAssets quitDialogAssets) {
         FlatLightLaf.setup();
         JFrame window = new JFrame("열차 승객 세기");
-        Runnable onQuitRequested = () -> quitIfConfirmed(window, quitDialogAssets);
+        TrainMatch match = createPreviewMatch();
+        TrainState trainState = new TrainState(match.playerMoveStates());
+        ArrowKeys keys = new ArrowKeys(window);
+        Timer frameTimer = new Timer(FRAME_MILLIS, null);
+        Runnable onQuitRequested = () -> quitIfConfirmed(window, quitDialogAssets, frameTimer);
         window.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         window.addWindowListener(new WindowAdapter() {
             @Override
@@ -46,14 +62,43 @@ public final class TrainPreview {
                 onQuitRequested.run();
             }
         });
-        window.setContentPane(new TrainView(trainAssets, quitDialogAssets.quit(), onQuitRequested));
+        Supplier<TrainPlayer> currentFirstPlayer = () -> trainState.findByPlayerId(FIRST_PLAYER_ID);
+        Supplier<List<Passenger>> firstPlayerPassengers = () -> match.passengersOf(FIRST_PLAYER_ID);
+        TrainView view = new TrainView(
+                trainAssets, quitDialogAssets.quit(), onQuitRequested, currentFirstPlayer, firstPlayerPassengers);
+        window.setContentPane(view);
         FullScreenWindow.coverScreen(window);
         FullScreenWindow.bindEscape(window, onQuitRequested);
         window.setVisible(true);
+        advanceEachFrame(frameTimer, match, trainState, keys, view);
     }
 
-    private static void quitIfConfirmed(JFrame window, QuitDialogAssets quitDialogAssets) {
+    // 경기는 2명부터라 화면에 그리지 않는 2P를 함께 넣는다.
+    private static TrainMatch createPreviewMatch() {
+        List<PlayerInfo> players = List.of(
+                new PlayerInfo(FIRST_PLAYER_ID, "1P", 0, 0, 0, Direction.DOWN),
+                new PlayerInfo(FIRST_PLAYER_ID + 1, "2P", 1, 0, 0, Direction.DOWN));
+        return new TrainMatch(players, new SplittableRandom());
+    }
+
+    // Timer는 EDT에서 돌아서 경기 모델과 화면 상태를 한 스레드만 다룬다. 밀리초 미만 나머지는 다음 프레임으로 넘긴다.
+    private static void advanceEachFrame(
+            Timer frameTimer, TrainMatch match, TrainState trainState, ArrowKeys keys, TrainView view) {
+        long[] lastFrameNanos = {System.nanoTime()};
+        frameTimer.addActionListener(event -> {
+            long elapsedMillis = (System.nanoTime() - lastFrameNanos[0]) / 1_000_000;
+            lastFrameNanos[0] += elapsedMillis * 1_000_000;
+            match.setPressedDirections(FIRST_PLAYER_ID, keys.pressed());
+            match.updateGame(elapsedMillis);
+            trainState.moveAll(match.playerMoveStates());
+            view.repaint();
+        });
+        frameTimer.start();
+    }
+
+    private static void quitIfConfirmed(JFrame window, QuitDialogAssets quitDialogAssets, Timer frameTimer) {
         if (playerChoseQuit(window, quitDialogAssets)) {
+            frameTimer.stop();
             window.dispose();
         }
     }
