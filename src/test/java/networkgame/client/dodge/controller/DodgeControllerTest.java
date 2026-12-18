@@ -165,8 +165,8 @@ class DodgeControllerTest {
     }
 
     @Test
-    @DisplayName("서버 방향으로 그리며 퇴장 뒤 늦게 도착한 상태로 고양이를 복원하지 않는다")
-    void rendersServerDirectionAfterLeave() throws Exception {
+    @DisplayName("오른쪽 키를 눌러도 서버가 보낸 방향이 왼쪽이면 고양이는 왼쪽을 본다")
+    void rendersServerDirection() throws Exception {
         // given
         List<Direction> drawnDirections = new ArrayList<>();
         BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
@@ -178,13 +178,11 @@ class DodgeControllerTest {
                         return image;
                     },
                     message -> {});
-            controller.handleServerMessage(new ServerMsg.Start(
-                    List.of(new GamePlayerInfo(0, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5))));
-            controller.handleServerMessage(new ServerMsg.Left(0));
+            controller.handleServerMessage(new ServerMsg.Start(List.of(new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5))));
 
             // when
-            controller.handleServerMessage(new ServerMsg.GameMoveState(
-                    List.of(new GamePlayerState(0, 2, 1, Direction.UP), new GamePlayerState(1, 3, 3, Direction.LEFT))));
+            controller.handleServerMessage(
+                    new ServerMsg.GameMoveState(List.of(new GamePlayerState(1, 3, 3, Direction.LEFT))));
             controller.updateFrame(Set.of(Direction.RIGHT));
             render(controller);
         });

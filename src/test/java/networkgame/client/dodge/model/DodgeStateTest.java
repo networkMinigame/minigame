@@ -87,12 +87,12 @@ class DodgeStateTest {
         // given
         DodgeState state = new DodgeState();
         state.start(List.of(new GamePlayerInfo(3, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5)));
-        List<GamePlayerState> movements = List.of(
+        List<GamePlayerState> gamePlayerStates = List.of(
                 new GamePlayerState(1, 2.5, 3.5, Direction.LEFT), new GamePlayerState(3, 1.5, 1.0, Direction.UP));
 
         // when
-        state.applyMovement(movements);
-        state.applyMovement(movements);
+        state.applyMovement(gamePlayerStates);
+        state.applyMovement(gamePlayerStates);
 
         // then
         assertThat(state.findAll())
@@ -102,8 +102,8 @@ class DodgeStateTest {
     }
 
     @Test
-    @DisplayName("퇴장한 참가자와 모르는 ID의 이동 상태는 무시한다")
-    void ignoresAbsentPlayers() {
+    @DisplayName("목록에 없는 ID의 이동 상태는 무시한다")
+    void ignoresMovementOfUnknownIds() {
         // given
         DodgeState state = new DodgeState();
         GamePlayerInfo remaining = new GamePlayerInfo(3, "Dong9", 2, 1.5, 1.5);
