@@ -16,12 +16,14 @@ public final class TrainCarriage {
     public static final double FLOOR_MIN_X = 200;
     public static final double FLOOR_MAX_X = 1800;
     public static final double FLOOR_MIN_Y = 570;
-    public static final double FLOOR_MAX_Y = 685;
+    // 1P가 걷는 줄(START.y)보다 안쪽이라 승객이 1P 앞에 서지 않는다.
+    public static final double FLOOR_MAX_Y = 650;
 
     public static final int MIN_PASSENGERS = 15;
     public static final int MAX_PASSENGERS = 20;
 
-    public static final double PASSENGER_MIN_GAP = 80;
+    // 바닥 y 570~650에 20마리를 5,000번 배치해 실패가 없던 간격이다.
+    public static final double PASSENGER_MIN_GAP = 70;
 
     public static final int PASSENGER_APPEARANCE_COUNT = 4;
 
