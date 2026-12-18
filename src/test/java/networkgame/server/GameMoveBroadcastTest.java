@@ -355,8 +355,8 @@ class GameMoveBroadcastTest {
     }
 
     @Test
-    @DisplayName("같은 주기에 퇴장한 참가자는 전송할 상태 목록에서 제외한다")
-    void excludesDepartedPlayerFromState() {
+    @DisplayName("경기 중 퇴장한 참가자의 탈락을 기록하고 상태 목록에서 제외한다")
+    void recordsDepartureAndExcludesPlayerFromState() {
         // given
         List<List<ServerMsg>> responses = startGame(3);
         sessionManager.leave(101);
@@ -370,6 +370,7 @@ class GameMoveBroadcastTest {
                 .satisfies(serverMsg -> assertThat(serverMsg.players())
                         .extracting(GamePlayerState::id)
                         .containsExactly(0, 2));
+        assertThat(dispatcherLoop.dodgeEliminationTimes()).containsOnlyKeys(1).containsEntry(1, 33L);
     }
 
     @Test
@@ -389,8 +390,8 @@ class GameMoveBroadcastTest {
     }
 
     @Test
-    @DisplayName("같은 주기에 타임아웃된 참가자는 상태 목록과 수신 대상에서 제외한다")
-    void excludesTimedOutPlayerBeforeBroadcast() {
+    @DisplayName("타임아웃된 참가자의 탈락을 기록하고 상태 목록과 수신 대상에서 제외한다")
+    void recordsTimeoutAndExcludesPlayerBeforeBroadcast() {
         // given
         List<List<ServerMsg>> responses = startGame(3);
         sessionManager.receive(100, new ClientMsg.Pong(0));
@@ -408,6 +409,7 @@ class GameMoveBroadcastTest {
                         .extracting(GamePlayerState::id)
                         .containsExactly(0, 2));
         assertThat(gameMoveStates(responses.get(1))).isEmpty();
+        assertThat(dispatcherLoop.dodgeEliminationTimes()).containsOnlyKeys(1).containsEntry(1, 10_000L);
     }
 
     @Test

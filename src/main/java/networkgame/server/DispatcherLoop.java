@@ -354,10 +354,22 @@ public final class DispatcherLoop implements Runnable {
                 gameMoveInput.pressedDirections());
     }
 
+    /** 현재 돌진 피하기 경기의 탈락 기록을 읽기 전용으로 반환한다. */
+    Map<Integer, Long> dodgeEliminationTimes() {
+        if (gameManager.playingGame() instanceof DodgeMatch dodgeMatch) {
+            return dodgeMatch.eliminationTimes();
+        }
+        return Map.of();
+    }
+
     private void handleGameDeparture(int playerId) {
         MiniGame currentGame = gameManager.currentGame();
         if (currentGame instanceof DodgeMatch dodgeMatch) {
-            dodgeMatch.removeParticipant(playerId);
+            if (gameManager.playingGame() == dodgeMatch) {
+                dodgeMatch.eliminateDepartingParticipant(playerId);
+            } else {
+                dodgeMatch.removeParticipant(playerId);
+            }
         } else if (currentGame != null) {
             currentGame.setPressedDirections(playerId, Set.of());
         }
