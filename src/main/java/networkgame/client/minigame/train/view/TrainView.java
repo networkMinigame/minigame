@@ -2,6 +2,7 @@ package networkgame.client.minigame.train.view;
 
 import java.awt.*;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 import java.util.Comparator;
 import java.util.List;
@@ -24,6 +25,15 @@ public final class TrainView extends JPanel {
     private static final int GRID_HEIGHT = CELL_HEIGHT * GRID_ROWS;
     // 출처: resources/train/layout.json의 player. 객차 픽셀 기준이다.
     private static final int SPRITE_SIZE = 147;
+    // 출처: layout.json의 player.footCircle. 서 있는 그림의 발은 가운데보다 보는 방향 쪽으로 치우쳐 있고
+    // 발바닥이 그림 바닥보다 위에 있어서, 원 중심을 그만큼 옮겨 발이 원 안에 오게 한다.
+    private static final double FOOT_CIRCLE_WIDTH = 90;
+    private static final double FOOT_CIRCLE_HEIGHT = 26;
+    private static final double FOOT_CIRCLE_CENTER_OFFSET_X = 16.5;
+    private static final double FOOT_CIRCLE_CENTER_RISE = 14;
+    private static final Color FOOT_CIRCLE_LINE = new Color(0xD6, 0x34, 0x34);
+    private static final Color FOOT_CIRCLE_FILL = new Color(0xD6, 0x34, 0x34, 90);
+    private static final BasicStroke FOOT_CIRCLE_STROKE = new BasicStroke(4);
     // 로비와 같은 빠르기다. 로비는 16ms 프레임 3번마다 걷기 그림을 넘긴다.
     private static final long RUN_FRAME_NANOS = 48_000_000;
 
@@ -72,8 +82,9 @@ public final class TrainView extends JPanel {
         // 이동량에 배율이 곱해지지 않게 늘리기 전에 옮긴다.
         canvas.translate(marginX, marginY);
         canvas.scale(gridToPanelScale, gridToPanelScale);
-        // 줄이거나 늘린 그림이 계단처럼 보이지 않게 한다.
+        // 줄이거나 늘린 그림과 발밑 원 테두리가 계단처럼 보이지 않게 한다.
         canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     }
 
     // 객차가 칸 밖으로 넘치지 않게 자른다.
@@ -110,8 +121,26 @@ public final class TrainView extends JPanel {
         double spriteLeft = player.x() - SPRITE_SIZE / 2.0;
         double spriteTop = player.y() - SPRITE_SIZE;
         boolean facingLeft = player.direction() == Direction.LEFT;
+        drawFootCircle(cell, player, facingLeft);
         BufferedImage sprite = player.walking() ? runFrame(facingLeft) : idleFrame(facingLeft);
         drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
+    }
+
+    private static void drawFootCircle(Graphics2D cell, TrainPlayer player, boolean facingLeft) {
+        Ellipse2D footCircle = footCircleUnder(player, facingLeft);
+        cell.setColor(FOOT_CIRCLE_FILL);
+        cell.fill(footCircle);
+        cell.setColor(FOOT_CIRCLE_LINE);
+        cell.setStroke(FOOT_CIRCLE_STROKE);
+        cell.draw(footCircle);
+    }
+
+    // 걷는 그림은 발이 뛰어올라도 원은 바닥에 둔다.
+    private static Ellipse2D footCircleUnder(TrainPlayer player, boolean facingLeft) {
+        double centerOffsetX = facingLeft ? -FOOT_CIRCLE_CENTER_OFFSET_X : FOOT_CIRCLE_CENTER_OFFSET_X;
+        double circleLeft = player.x() + centerOffsetX - FOOT_CIRCLE_WIDTH / 2;
+        double circleTop = player.y() - FOOT_CIRCLE_CENTER_RISE - FOOT_CIRCLE_HEIGHT / 2;
+        return new Ellipse2D.Double(circleLeft, circleTop, FOOT_CIRCLE_WIDTH, FOOT_CIRCLE_HEIGHT);
     }
 
     private BufferedImage idleFrame(boolean facingLeft) {

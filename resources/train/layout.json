@@ -10,7 +10,11 @@
   },
   "player": {
     "spriteSize": 147,
-    "entryFootX": 91, "entryFootY": 676
+    "entryFootX": 91, "entryFootY": 676,
+    "footCircle": {
+      "width": 90, "height": 26, "centerOffsetXFacing": 16.5, "centerRiseY": 14,
+      "color": "#D63434", "fillAlpha": 90, "strokeWidth": 4
+    }
   },
   "counter": { "up": "train/counter-up.png", "down": "train/counter-down.png" },
   "passengers": [
