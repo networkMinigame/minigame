@@ -103,13 +103,13 @@ public final class TrainView extends JPanel {
         }
     }
 
-    // 발 y가 작을수록 안쪽이라 먼저 그려야 앞 승객에게 가려진다.
+    // 깊이 y가 작을수록 안쪽이라 먼저 그려야 앞 승객에게 가려진다.
     private void drawPassengers(Graphics2D cell, List<Passenger> passengers) {
         List<Passenger> passengersByDepth = passengers.stream()
-                .sorted(Comparator.comparingDouble(passenger -> passenger.foot().y()))
+                .sorted(Comparator.comparingDouble(Passenger::depthY))
                 .toList();
         for (Passenger passenger : passengersByDepth) {
-            double size = TrainPerspective.passengerSizeAt(passenger.foot().y());
+            double size = TrainPerspective.passengerSizeAt(passenger.depthY());
             double spriteLeft = passenger.foot().x() - size / 2;
             double spriteTop = passenger.foot().y() - size;
             BufferedImage sprite = trainAssets.passengerIdle(passenger.appearance(), passenger.facingDirection());
