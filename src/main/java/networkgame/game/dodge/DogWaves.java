@@ -55,7 +55,7 @@ final class DogWaves {
         return dogs.stream().map(dog -> dog.stateAt(gameMillis)).toList();
     }
 
-    private record Dog(long id, Direction direction, int lane, long warningStartMillis) {
+    record Dog(long id, Direction direction, int lane, long warningStartMillis) {
         /** 예고 중에는 출발선에 머물고 이후에는 돌진에 사용한 시간만 거리로 바꾼다. */
         double distanceAt(long nowMillis) {
             long runningMillis = Math.max(0, nowMillis - warningStartMillis - WARNING_MILLIS);

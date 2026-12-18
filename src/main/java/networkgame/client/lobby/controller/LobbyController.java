@@ -93,7 +93,7 @@ public final class LobbyController implements ScreenController {
     }
 
     @Override
-    public void sendPendingInput() {
+    public void sendPendingInput(Set<Direction> pressed) {
         Player localPlayer = state.findLocalPlayer();
         if (localPlayer != null && inputEnabled) {
             moveSender.sendIfChanged(localPlayer);

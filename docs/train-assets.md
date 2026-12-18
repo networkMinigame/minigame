@@ -1,6 +1,6 @@
 # 열차 승객 세기 에셋 사용
 
-[피그마 제작 보드](https://www.figma.com/design/LAU5Tj6zViumSCpRjGhBik/?node-id=200-1767)에서 입장부터 판정까지의 배치를 볼 수 있다. Swing에서 사용할 크기와 좌표는 [layout.json](../resources/train/layout.json)을 기준으로 한다. 이 파일의 승객 목록은 시안에 등장하는 14마리의 예시 배치다.
+[피그마 제작 보드](https://www.figma.com/design/LAU5Tj6zViumSCpRjGhBik/?node-id=200-1767)에서 입장부터 판정까지의 배치를 볼 수 있다. Swing에서 사용할 크기와 좌표는 [layout.json](../resources/train/layout.json)을 기준으로 한다. 이 파일의 승객 목록은 시안에 등장하는 승객 중 잘라 낸 객차 안에 남은 9마리의 예시 배치다.
 
 - 이미지 경로는 클래스패스 루트를 기준으로 한다. 예를 들어 `ImageIO.read(MyPanel.class.getResource("/train/carriage.png"))`로 객차를 읽는다. 같은 이미지는 로딩할 때 한 번 읽어 여러 플레이어의 시점에서 재사용한다.
 - 승객의 위치는 **양발 사이의 바닥점**이다. 스프라이트를 그릴 왼쪽 위 좌표는 `(footX - size / 2, footY - size)`다. 카메라 좌표를 뺀 다음 각 분할 칸 안에서만 그린다. 깊이 순서는 발의 Y 좌표가 작은 캐릭터부터다.

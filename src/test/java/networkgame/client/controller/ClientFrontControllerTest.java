@@ -354,7 +354,7 @@ class ClientFrontControllerTest {
         }
 
         @Override
-        public void sendPendingInput() {
+        public void sendPendingInput(Set<Direction> pressed) {
             inputSends++;
             inputReceived.countDown();
         }

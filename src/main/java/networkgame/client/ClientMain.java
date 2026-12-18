@@ -27,7 +27,6 @@ import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.client.network.Client;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
-import networkgame.protocol.Direction;
 import networkgame.protocol.MiniGameType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -102,7 +101,9 @@ public class ClientMain {
         gameScreenFactories.put(
                 MiniGameType.DODGE,
                 () -> new DodgeController(
-                        assets.dodge(), character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
+                        assets.dodge(),
+                        (character, direction) -> assets.lobby().sprite(character, direction, false, 0),
+                        client::send));
         ScreenRouter screenRouter = new ScreenRouter(screenFactories, gameScreenFactories, client::send);
         new ClientFrontController(
                         window,

@@ -5,12 +5,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import javax.swing.SwingUtilities;
 import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.dodge.view.assets.DodgeAssets;
 import networkgame.client.dodge.view.assets.DogSprites;
+import networkgame.protocol.ClientMsg;
+import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -38,10 +43,13 @@ class DodgeControllerTest {
                 List.of(new GamePlayerInfo(0, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5)));
         List<Integer> drawnCharacters = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = new DodgeController(assets(background), character -> {
-                drawnCharacters.add(character);
-                return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
-            });
+            DodgeController controller = new DodgeController(
+                    assets(background),
+                    (character, direction) -> {
+                        drawnCharacters.add(character);
+                        return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
+                    },
+                    serverMsg -> {});
             controller.handleServerMessage(start);
 
             // when
@@ -62,10 +70,13 @@ class DodgeControllerTest {
                 List.of(new GamePlayerInfo(0, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5)));
         List<Integer> drawnCharacters = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = new DodgeController(assets(background), character -> {
-                drawnCharacters.add(character);
-                return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
-            });
+            DodgeController controller = new DodgeController(
+                    assets(background),
+                    (character, direction) -> {
+                        drawnCharacters.add(character);
+                        return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
+                    },
+                    serverMsg -> {});
             controller.handleServerMessage(start);
             controller.handleServerMessage(new ServerMsg.Left(0));
 
@@ -85,10 +96,13 @@ class DodgeControllerTest {
         BufferedImage background = new BufferedImage(1000, 600, BufferedImage.TYPE_INT_ARGB);
         List<Integer> drawnCharacters = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = new DodgeController(assets(background), character -> {
-                drawnCharacters.add(character);
-                return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
-            });
+            DodgeController controller = new DodgeController(
+                    assets(background),
+                    (character, direction) -> {
+                        drawnCharacters.add(character);
+                        return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
+                    },
+                    serverMsg -> {});
 
             // when
             render(controller);
@@ -96,6 +110,176 @@ class DodgeControllerTest {
 
         // then
         assertThat(drawnCharacters).isEmpty();
+    }
+
+    @Test
+    @DisplayName("프레임 이후 누른 방향은 다음 프레임을 기다리지 않고 전송한다")
+    void sendsCurrentKeysBetweenFrames() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<ClientMsg> sent = new ArrayList<>();
+            DodgeController controller = createController(sent);
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            controller.updateFrame(Set.of());
+            List<ClientMsg> beforeSendCycle = List.copyOf(sent);
+
+            // when
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
+
+            // then
+            assertThat(beforeSendCycle).isEmpty();
+            assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+        });
+    }
+
+    @Test
+    @DisplayName("대각선 입력은 두 방향을 함께 보낸다")
+    void sendsBothDirectionsForDiagonalInput() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<ClientMsg> sent = new ArrayList<>();
+            DodgeController controller = createController(sent);
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+
+            // when
+            controller.sendPendingInput(Set.of(Direction.RIGHT, Direction.UP));
+
+            // then
+            assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT, Direction.UP)));
+        });
+    }
+
+    @Test
+    @DisplayName("같은 방향을 유지하면 전송 주기가 다시 와도 중복해서 보내지 않는다")
+    void skipsUnchangedMoveInput() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<ClientMsg> sent = new ArrayList<>();
+            DodgeController controller = createController(sent);
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
+            sent.clear();
+
+            // when
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
+
+            // then
+            assertThat(sent).isEmpty();
+        });
+    }
+
+    @Test
+    @DisplayName("누른 키가 없어지면 빈 방향을 한 번 보낸다")
+    void sendsEmptyInputWhenKeysAreReleased() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<ClientMsg> sent = new ArrayList<>();
+            DodgeController controller = createController(sent);
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
+            sent.clear();
+
+            // when
+            controller.sendPendingInput(Set.of());
+            controller.sendPendingInput(Set.of());
+
+            // then
+            assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of()));
+        });
+    }
+
+    @Test
+    @DisplayName("경기 시작 전에는 방향 입력을 보내지 않는다")
+    void doesNotSendMoveInputBeforeStart() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<ClientMsg> sent = new ArrayList<>();
+            DodgeController controller = createController(sent);
+
+            // when
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
+
+            // then
+            assertThat(sent).isEmpty();
+        });
+    }
+
+    @Test
+    @DisplayName("키 수집 집합이 바뀌어도 직전 전송 값은 유지된다")
+    void snapshotsLastSentDirections() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<ClientMsg> sent = new ArrayList<>();
+            DodgeController controller = createController(sent);
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            Set<Direction> pressed = EnumSet.of(Direction.RIGHT);
+            controller.sendPendingInput(pressed);
+
+            // when
+            pressed.clear();
+            controller.sendPendingInput(pressed);
+
+            // then
+            assertThat(sent)
+                    .containsExactly(
+                            new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)),
+                            new ClientMsg.GameMoveInput(Set.of()));
+        });
+    }
+
+    @Test
+    @DisplayName("이동 중 화면을 비활성화하면 한 번만 정지하고 이후 입력을 막는다")
+    void stopsOnceOnDeactivation() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            DodgeController controller = createController(sent);
+
+            // when
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            controller.sendPendingInput(Set.of());
+            controller.sendPendingInput(Set.of(Direction.UP));
+            controller.deactivate();
+            controller.deactivate();
+            controller.sendPendingInput(Set.of(Direction.DOWN));
+        });
+
+        // then
+        assertThat(sent)
+                .containsExactly(
+                        new ClientMsg.GameMoveInput(Set.of(Direction.UP)), new ClientMsg.GameMoveInput(Set.of()));
+    }
+
+    @Test
+    @DisplayName("오른쪽 키를 눌러도 서버가 보낸 방향이 왼쪽이면 고양이는 왼쪽을 본다")
+    void rendersServerDirection() throws Exception {
+        // given
+        List<Direction> drawnDirections = new ArrayList<>();
+        BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
+        SwingUtilities.invokeAndWait(() -> {
+            DodgeController controller = new DodgeController(
+                    assets(image),
+                    (character, direction) -> {
+                        drawnDirections.add(direction);
+                        return image;
+                    },
+                    message -> {});
+            controller.handleServerMessage(new ServerMsg.Start(List.of(new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5))));
+
+            // when
+            controller.handleServerMessage(
+                    new ServerMsg.GameMoveState(List.of(new GamePlayerState(1, 3, 3, Direction.LEFT))));
+            controller.updateFrame(Set.of(Direction.RIGHT));
+            render(controller);
+        });
+
+        // then
+        assertThat(drawnDirections).containsExactly(Direction.LEFT);
+    }
+
+    private static DodgeController createController(List<ClientMsg> sent) {
+        BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        return new DodgeController(assets(image), (character, direction) -> image, sent::add);
     }
 
     private static void render(DodgeController controller) {
