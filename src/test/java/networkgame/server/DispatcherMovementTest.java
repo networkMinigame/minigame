@@ -27,8 +27,7 @@ class DispatcherMovementTest {
     private static final long LOADING_START_MILLIS = -LoadingTiming.MIN_LOADING_MILLIS;
 
     private final SessionManager sessionManager = new SessionManager();
-    private final DispatcherLoop dispatcherLoop =
-            new DispatcherLoop(sessionManager, FixedIndexRandom.firstCandidateGameManager());
+    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.firstCandidate());
     private final Map<Long, List<ServerMsg>> outgoing = new LinkedHashMap<>();
     private final List<Socket> sockets = new ArrayList<>();
     private final List<Long> participantSessions = new ArrayList<>();

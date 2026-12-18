@@ -19,7 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class GameManagerTest {
-    private final GameManager manager = FixedIndexRandom.firstCandidateGameManager();
+    private final GameManager manager = new GameManager(FixedIndexRandom.firstCandidate());
     private final List<PlayerInfo> players = List.of(
             new PlayerInfo(3, "Dong9", 2, 836, 470, Direction.DOWN),
             new PlayerInfo(1, "박지호", 0, 956, 470, Direction.LEFT));
