@@ -14,20 +14,24 @@ import javax.swing.JPanel;
 import networkgame.client.dodge.model.DodgePlayer;
 import networkgame.client.dodge.view.assets.DodgeAssets;
 import networkgame.protocol.Direction;
+import networkgame.protocol.DogState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class DodgeView extends JPanel {
     private static final Logger log = LoggerFactory.getLogger(DodgeView.class);
     private final Supplier<List<DodgePlayer>> players;
+    private final Supplier<List<DogState>> dogs;
     private final DodgeAssets assets;
     private final BiFunction<Integer, Direction, BufferedImage> catSprite;
 
     public DodgeView(
             Supplier<List<DodgePlayer>> players,
+            Supplier<List<DogState>> dogs,
             DodgeAssets assets,
             BiFunction<Integer, Direction, BufferedImage> catSprite) {
         this.players = players;
+        this.dogs = dogs;
         this.assets = assets;
         this.catSprite = catSprite;
         setBackground(new Color(36, 59, 50));
@@ -59,6 +63,7 @@ public final class DodgeView extends JPanel {
                     (int) Math.round(viewport.backgroundWidth()),
                     (int) Math.round(viewport.backgroundHeight()),
                     null);
+            DogWaveRenderer.draw(canvas, viewport, assets.dogs(), dogs.get());
             List<DodgePlayer> sortedPlayers = players.get().stream()
                     .sorted(Comparator.comparingDouble(DodgePlayer::y))
                     .toList();

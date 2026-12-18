@@ -22,11 +22,12 @@ public final class DodgeController implements ScreenController {
     private final Consumer<ClientMsg> send;
     private Set<Direction> lastSentDirections = Set.of();
     private boolean moveInputActive;
+    private boolean warnedAboutUp;
 
     public DodgeController(
             DodgeAssets assets, BiFunction<Integer, Direction, BufferedImage> catSprite, Consumer<ClientMsg> send) {
         this.send = send;
-        view = new DodgeView(state::findAll, assets, catSprite);
+        view = new DodgeView(state::players, state::dogs, assets, catSprite);
         log.info("경기 화면 준비 완료");
     }
 
@@ -43,18 +44,25 @@ public final class DodgeController implements ScreenController {
     @Override
     public void handleServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
+            case ServerMsg.DogWaveState wave -> {
+                if (!warnedAboutUp && wave.dogs().stream().anyMatch(dog -> dog.direction() == Direction.UP)) {
+                    log.warn("지원하지 않는 강아지 방향 수신 direction=UP");
+                    warnedAboutUp = true;
+                }
+                state.replaceDogs(wave.dogs());
+            }
             case ServerMsg.GameMoveState movement -> state.applyMovement(movement.players());
             case ServerMsg.Left left -> {
                 state.removeByPlayerId(left.id());
                 log.info(
                         "경기 참가자 퇴장 playerId={} remaining={}",
                         left.id(),
-                        state.findAll().size());
+                        state.players().size());
             }
             case ServerMsg.Start start -> {
                 if (state.start(start.players())) {
                     moveInputActive = true;
-                    log.info("경기 시작 상태 반영 participants={}", state.findAll());
+                    log.info("경기 시작 상태 반영 participants={}", state.players());
                 } else {
                     log.debug("중복 START 무시");
                 }

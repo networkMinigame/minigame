@@ -44,8 +44,8 @@ class DodgeViewTest {
 
         // when
         SwingUtilities.invokeAndWait(() -> {
-            DodgeView view =
-                    new DodgeView(() -> players, assets(image(1000, 600, Color.BLACK)), (character, direction) -> {
+            DodgeView view = new DodgeView(
+                    () -> players, List::of, assets(image(1000, 600, Color.BLACK)), (character, direction) -> {
                         drawnCharacters.add(character);
                         return image(10, 10, character == 2 ? Color.RED : Color.BLUE);
                     });
@@ -71,6 +71,7 @@ class DodgeViewTest {
         SwingUtilities.invokeAndWait(() -> {
             DodgeView view = new DodgeView(
                     () -> List.of(player),
+                    List::of,
                     assets(image(1000, 600, Color.BLACK)),
                     (character, direction) -> image(10, 10, Color.RED));
             paint(view, output);
@@ -94,12 +95,14 @@ class DodgeViewTest {
             paint(
                     new DodgeView(
                             () -> List.of(new DodgePlayer(0, "Dong9", 0, 1.5, 1.5, Direction.DOWN)),
+                            List::of,
                             assets(image(1000, 600, Color.BLACK)),
                             (character, direction) -> image(10, 10, Color.RED)),
                     first);
             paint(
                     new DodgeView(
                             () -> List.of(new DodgePlayer(0, "박지호", 0, 1.5, 1.5, Direction.DOWN)),
+                            List::of,
                             assets(image(1000, 600, Color.BLACK)),
                             (character, direction) -> image(10, 10, Color.RED)),
                     second);
@@ -122,6 +125,7 @@ class DodgeViewTest {
         SwingUtilities.invokeAndWait(() -> {
             DodgeView view = new DodgeView(
                     () -> List.copyOf(players),
+                    List::of,
                     assets(image(1000, 600, Color.BLACK)),
                     (character, direction) -> image(10, 10, Color.RED));
             paint(view, before);

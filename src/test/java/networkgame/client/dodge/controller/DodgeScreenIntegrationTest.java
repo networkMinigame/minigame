@@ -257,6 +257,7 @@ class DodgeScreenIntegrationTest {
         return render(
                 () -> new DodgeView(
                         () -> players,
+                        List::of,
                         assets.dodge(),
                         (character, direction) -> assets.lobby().sprite(character, direction, false, 0)),
                 1000,

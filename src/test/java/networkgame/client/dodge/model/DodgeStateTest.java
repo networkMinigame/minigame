@@ -4,12 +4,77 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import networkgame.protocol.Direction;
+import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class DodgeStateTest {
+    private static final DogState WARNING = new DogState(2, Direction.DOWN, 1, DogState.Phase.WARNING, 1.5, 0);
+    private static final DogState CHARGE = new DogState(1, Direction.RIGHT, 3, DogState.Phase.CHARGING, 2, 3.5);
+
+    @Test
+    @DisplayName("여러 웨이브를 반복해서 받아도 예고와 돌진이 중복되지 않는다")
+    void replacesRepeatedWaves() {
+        // given
+        DodgeState state = new DodgeState();
+        state.start(List.of());
+        List<DogState> waves = List.of(CHARGE, WARNING);
+        state.replaceDogs(waves);
+
+        // when
+        state.replaceDogs(waves);
+
+        // then
+        assertThat(state.dogs()).containsExactly(CHARGE, WARNING);
+    }
+
+    @Test
+    @DisplayName("목록에서 사라진 강아지를 지우고 같은 ID의 예고를 돌진으로 교체한다")
+    void replacesWarningAndRemovesDepartedDog() {
+        // given
+        DodgeState state = new DodgeState();
+        state.start(List.of());
+        state.replaceDogs(List.of(CHARGE, WARNING));
+        DogState next = new DogState(2, Direction.DOWN, 1, DogState.Phase.CHARGING, 1.5, 1);
+
+        // when
+        state.replaceDogs(List.of(next));
+
+        // then
+        assertThat(state.dogs()).containsExactly(next);
+    }
+
+    @Test
+    @DisplayName("빈 목록은 모든 예고와 돌진을 지운다")
+    void clearsAllDogs() {
+        // given
+        DodgeState state = new DodgeState();
+        state.start(List.of());
+        state.replaceDogs(List.of(CHARGE, WARNING));
+
+        // when
+        state.replaceDogs(List.of());
+
+        // then
+        assertThat(state.dogs()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("START 전에 받은 예고는 경기에 남지 않는다")
+    void ignoresWavesBeforeStart() {
+        // given
+        DodgeState state = new DodgeState();
+        state.replaceDogs(List.of(WARNING));
+
+        // when
+        state.start(List.of());
+
+        // then
+        assertThat(state.dogs()).isEmpty();
+    }
+
     @Test
     @DisplayName("START의 실제 닉네임 색상 ID와 시작 좌표를 그대로 저장한다")
     void storesServerAssignedPlayers() {
@@ -23,7 +88,7 @@ class DodgeStateTest {
 
         // then
         assertThat(started).isTrue();
-        assertThat(state.findAll())
+        assertThat(state.players())
                 .containsExactly(
                         new DodgePlayer(3, "Dong9", 2, 1.5, 1.5, Direction.DOWN),
                         new DodgePlayer(1, "박지호", 0, 3.5, 3.5, Direction.DOWN));
@@ -44,7 +109,7 @@ class DodgeStateTest {
 
         // then
         assertThat(restarted).isFalse();
-        assertThat(state.findAll())
+        assertThat(state.players())
                 .containsExactlyElementsOf(
                         originalPlayers.stream().map(DodgePlayer::atStart).toList());
     }
@@ -61,7 +126,7 @@ class DodgeStateTest {
         state.removeByPlayerId(1);
 
         // then
-        assertThat(state.findAll()).containsExactly(DodgePlayer.atStart(remaining));
+        assertThat(state.players()).containsExactly(DodgePlayer.atStart(remaining));
     }
 
     @Test
@@ -78,7 +143,7 @@ class DodgeStateTest {
         state.start(players);
 
         // then
-        assertThat(state.findAll()).containsExactly(DodgePlayer.atStart(remaining));
+        assertThat(state.players()).containsExactly(DodgePlayer.atStart(remaining));
     }
 
     @Test
@@ -95,7 +160,7 @@ class DodgeStateTest {
         state.applyMovement(gamePlayerStates);
 
         // then
-        assertThat(state.findAll())
+        assertThat(state.players())
                 .containsExactly(
                         new DodgePlayer(3, "Dong9", 2, 1.5, 1.0, Direction.UP),
                         new DodgePlayer(1, "박지호", 0, 2.5, 3.5, Direction.LEFT));
@@ -115,6 +180,6 @@ class DodgeStateTest {
                 List.of(new GamePlayerState(1, 2, 3, Direction.UP), new GamePlayerState(9, 1, 2, Direction.LEFT)));
 
         // then
-        assertThat(state.findAll()).containsExactly(DodgePlayer.atStart(remaining));
+        assertThat(state.players()).containsExactly(DodgePlayer.atStart(remaining));
     }
 }
