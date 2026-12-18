@@ -34,10 +34,10 @@ public final class DodgeState {
         return true;
     }
 
-    public void applyMovement(List<GamePlayerState> gamePlayerStates) {
+    public void applyPlayerStates(List<GamePlayerState> gamePlayerStates) {
         for (GamePlayerState gamePlayerState : gamePlayerStates) {
             dodgePlayers.computeIfPresent(
-                    gamePlayerState.id(), (playerId, dodgePlayer) -> dodgePlayer.withMovement(gamePlayerState));
+                    gamePlayerState.id(), (playerId, dodgePlayer) -> dodgePlayer.withGameState(gamePlayerState));
         }
     }
 

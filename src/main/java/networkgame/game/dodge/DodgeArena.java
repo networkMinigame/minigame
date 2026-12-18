@@ -4,6 +4,7 @@ import java.util.List;
 
 public final class DodgeArena {
     public static final int GRID_SIZE = 5;
+    public static final int INITIAL_LIVES = 3;
     public static final int MIN_PLAYERS = 2;
     public static final double PLAYER_RADIUS = 0.3;
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,11 +39,11 @@ class DodgeViewTest {
             DodgeView view = new DodgeView(
                     state::players, List::of, sprites, (character, direction) -> image(10, 10, Color.GREEN));
             // when
-            state.applyMovement(List.of(new GamePlayerState(3, 1.5, 1.5, Direction.DOWN, 2, true)));
+            state.applyPlayerStates(List.of(new GamePlayerState(3, 1.5, 1.5, Direction.DOWN, 2, true)));
             paint(view, output);
             // then
             assertThat(output.getRGB(404, 204)).isEqualTo(Color.RED.getRGB());
-            state.applyMovement(List.of(new GamePlayerState(3, 1.5, 1.5, Direction.DOWN, 2, false)));
+            state.applyPlayerStates(List.of(new GamePlayerState(3, 1.5, 1.5, Direction.DOWN, 2, false)));
             paint(view, output);
             assertThat(output.getRGB(404, 204)).isEqualTo(Color.GREEN.getRGB());
         });
@@ -199,6 +200,127 @@ class DodgeViewTest {
         assertThat(before.getRGB(596, 396)).isEqualTo(Color.RED.getRGB());
         assertThat(after.getRGB(596, 396)).isEqualTo(Color.BLACK.getRGB());
         assertThat(after.getRGB(404, 204)).isEqualTo(Color.RED.getRGB());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"800,480", "480,800", "800,800"})
+    @DisplayName("창 비율이나 참가자 순서와 관계없이 캐릭터 번호로 모서리를 정한다")
+    void keepsEachPlayerInTheirCorner(int width, int height) {
+        // given
+        List<DodgePlayer> players =
+                List.of(playerWithLives(2, 1), playerWithLives(0, 3), playerWithLives(3, 0), playerWithLives(1, 2));
+
+        // when
+        List<DodgeLivesPanel> panels = DodgeLivesPanel.layout(players, width, height);
+
+        // then
+        assertThat(panels).hasSize(4);
+        for (DodgeLivesPanel panel : panels) {
+            Rectangle bounds = panel.bounds();
+            int character = panel.player().character();
+            assertThat(new Rectangle(width, height).contains(bounds)).isTrue();
+            assertThat(bounds.getCenterX() > width / 2.0).isEqualTo(character == 1 || character == 3);
+            assertThat(bounds.getCenterY() > height / 2.0).isEqualTo(character >= 2);
+            assertThat(panels)
+                    .filteredOn(other -> !other.equals(panel))
+                    .noneMatch(other -> other.bounds().intersects(bounds));
+        }
+    }
+
+    @Test
+    @DisplayName("남은 목숨은 흰 원으로, 잃은 목숨은 검은 원으로 그린다")
+    void drawsLifeCirclesForAllPlayers() throws Exception {
+        // given
+        List<DodgePlayer> players =
+                List.of(playerWithLives(2, 1), playerWithLives(0, 3), playerWithLives(3, 0), playerWithLives(1, 2));
+        BufferedImage frame = image(800, 480, Color.GRAY);
+
+        // when
+        SwingUtilities.invokeAndWait(() -> paint(
+                new DodgeView(
+                        () -> players, List::of, assets(image(800, 480, Color.GRAY)), (character, direction) -> null),
+                frame));
+
+        // then
+        for (DodgePlayer player : players) {
+            assertLives(frame, player, player.lives());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, true", "1, false"})
+    @DisplayName("왼쪽 위 캐릭터의 이름표는 해당 모서리에 목숨 패널이 있을 때만 아래로 이동한다")
+    void movesLabelOnlyWhenPanelOverlaps(int character, boolean expectBelow) throws Exception {
+        // given
+        BufferedImage frame = image(800, 800, Color.GRAY);
+        DodgePlayer player = new DodgePlayer(7, "Cloud", character, 0.5, 0.3, Direction.DOWN);
+
+        // when
+        SwingUtilities.invokeAndWait(() -> paint(
+                new DodgeView(
+                        () -> List.of(player),
+                        List::of,
+                        assets(image(800, 800, Color.GRAY)),
+                        (color, direction) -> null),
+                frame));
+
+        // then
+        DodgeViewport viewport = DodgeViewport.fitToWindow(800, 800, 800, 800);
+        int centerX = (int) Math.round(viewport.toScreenX(player.x()));
+        int centerY = (int) Math.round(viewport.toScreenY(player.y()));
+        int radius = (int) Math.round(viewport.cellSize() * 0.3);
+        BufferedImage below = frame.getSubimage(centerX - radius, centerY + radius, 2 * radius, radius);
+        boolean hasWhiteTextBelow =
+                java.util.Arrays.stream(pixels(below)).anyMatch(pixel -> pixel == Color.WHITE.getRGB());
+        assertThat(hasWhiteTextBelow).isEqualTo(expectBelow);
+    }
+
+    private static DodgePlayer playerWithLives(int character, int lives) {
+        return new DodgePlayer(10 + character, "참가자" + character, character, 2, 2, Direction.DOWN, lives, false);
+    }
+
+    @Test
+    @DisplayName("퇴장하면 목숨 표시가 사라지고 같은 ID로 새 경기를 시작하면 흰 원 세 개로 돌아온다")
+    void clearsLivesOnDepartureAndRestoresThemInNewMatch() throws Exception {
+        // given
+        DodgeAssets background = assets(image(800, 480, Color.GRAY));
+        BufferedImage frame = image(800, 480, Color.GRAY);
+        GamePlayerInfo player = new GamePlayerInfo(7, "구름", 0, 1.5, 1.5);
+        SwingUtilities.invokeAndWait(() -> {
+            DodgeState state = new DodgeState();
+            state.start(List.of(player));
+            DodgeView view = new DodgeView(state::players, List::of, background, (character, direction) -> null);
+            state.applyPlayerStates(List.of(new GamePlayerState(7, 1.5, 1.5, Direction.DOWN, 1, false)));
+            paint(view, frame);
+            DodgePlayer activePlayer = state.players().getFirst();
+            assertLives(frame, activePlayer, 1);
+            Rectangle panel = DodgeLivesPanel.layout(state.players(), frame.getWidth(), frame.getHeight())
+                    .getFirst()
+                    .bounds();
+
+            // when
+            state.removeByPlayerId(7);
+            paint(view, frame);
+
+            // then
+            assertThat(pixels(frame.getSubimage(panel.x, panel.y, panel.width, panel.height)))
+                    .containsOnly(Color.GRAY.getRGB());
+            DodgeState nextMatch = new DodgeState();
+            nextMatch.start(List.of(player));
+            paint(new DodgeView(nextMatch::players, List::of, background, (character, direction) -> null), frame);
+            assertLives(frame, nextMatch.players().getFirst(), 3);
+        });
+    }
+
+    private static void assertLives(BufferedImage frame, DodgePlayer player, int lives) {
+        DodgeLivesPanel panel = DodgeLivesPanel.layout(List.of(player), frame.getWidth(), frame.getHeight())
+                .getFirst();
+        int centerY = (int) panel.bounds().getCenterY();
+        for (int i = 0; i < 3; i++) {
+            int centerX = panel.circleX(i) + panel.diameter() / 2;
+            Color expected = i < lives ? Color.WHITE : Color.BLACK;
+            assertThat(frame.getRGB(centerX, centerY)).isEqualTo(expected.getRGB());
+        }
     }
 
     private static void paint(DodgeView view, BufferedImage output) {
