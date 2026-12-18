@@ -61,9 +61,6 @@ public final class ScreenRouter {
         switch (serverMsg) {
             case ServerMsg.LoadGame load -> startLoading(load);
             case ServerMsg.Start start -> handleStart(start);
-            case ServerMsg.DogWaveState wave -> {
-                if (routePhase == RoutePhase.GAME) currentScreen.handleServerMessage(wave);
-            }
             case ServerMsg.LoadingCancelled cancelled -> handleLoadingCancelled(cancelled);
             case ServerMsg.Left left -> {
                 if (routePhase == RoutePhase.LOADING) departuresDuringLoading.add(left);

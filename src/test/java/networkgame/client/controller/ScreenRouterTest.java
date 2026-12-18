@@ -22,27 +22,21 @@ import org.junit.jupiter.api.Test;
 
 class ScreenRouterTest {
     @Test
-    @DisplayName("강아지 상태는 로비와 로딩을 건너뛰고 START를 받은 경기 화면에만 전달한다")
-    void routesDogWavesOnlyDuringGame() throws Exception {
+    @DisplayName("START 이후 강아지 상태를 현재 경기 화면에 전달한다")
+    void forwardsDogWaveToCurrentGameScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            TestScreen lobby = new TestScreen();
-            TestScreen loading = new TestScreen();
             TestScreen game = new TestScreen();
-            ScreenRouter router = createRouter(lobby, loading, () -> game, message -> {});
+            ScreenRouter router = createRouter(new TestScreen(), new TestScreen(), () -> game, message -> {});
             ServerMsg.DogWaveState wave = new ServerMsg.DogWaveState(List.of());
             ServerMsg.Start start = new ServerMsg.Start(List.of());
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+            router.routeServerMessage(start);
 
             // when
             router.routeServerMessage(wave);
-            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
-            router.routeServerMessage(wave);
-            router.routeServerMessage(start);
-            router.routeServerMessage(wave);
 
             // then
-            assertThat(lobby.messages).doesNotContain(wave);
-            assertThat(loading.messages).doesNotContain(wave);
             assertThat(game.messages).containsExactly(start, wave);
         });
     }

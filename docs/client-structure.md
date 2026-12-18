@@ -47,7 +47,7 @@ ClientMain은 이름 입력 뒤 LobbyAssetLoader와 DodgeAssetLoader, 로딩 배
 - 화면 생성 실패는 걸린 시간과 함께 ERROR로 기록하며 LOAD_COMPLETE를 보내지 않는다. 로딩 화면에 머물다 서버의 로딩 시간 초과 취소로 로비에 돌아간다. 중복·이전 LOAD_GAME, 준비 화면 없는 START, 다른 loadingId의 취소는 무시한다.
 - RoutePhase는 LOAD_GAME에서 LOBBY → LOADING, START에서 LOADING → GAME, 로딩 취소에서 LOADING → LOBBY로 바뀐다. GAME → LOBBY는 경기 종료 메시지를 정의하는 후속 이슈에서 연결한다.
 - DodgeViewport는 배경 비율을 유지하고 중앙 정사각형에 5×5 경기 좌표를 변환한다. View는 파일·소켓을 다루지 않는다.
-- Router는 경기 중에만 [DOG_WAVE_STATE](thread-diagram/v2/server.md#돌진-피하기-강아지-상태)를 전달한다. DodgeController는 EDT에서 현재 경기의 강아지 목록을 통째로 교체한다. DogWaveRenderer는 예고 줄과 대기 그림 또는 서버 좌표의 돌진 그림을 고양이보다 먼저 그린다. 새 경기 화면은 빈 목록으로 시작한다.
+- ScreenRouter는 [DOG_WAVE_STATE](thread-diagram/v2/server.md#돌진-피하기-강아지-상태)를 공통 경로로 현재 화면에 전달한다. 로비와 로딩 화면은 이 메시지를 무시한다. DodgeController는 EDT에서 현재 경기의 강아지 목록을 통째로 교체한다. DogWaveRenderer는 예고 줄과 대기 그림 또는 서버 좌표의 돌진 그림을 고양이보다 먼저 그린다. 새 경기 화면은 빈 목록으로 시작한다.
 
 ## 화면별 코드 구성
 
