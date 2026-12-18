@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 class TrainMatchTest {
     private static final PlayerInfo MOCHA = new PlayerInfo(3, "모카", 0, 836, 470, Direction.DOWN);
     private static final PlayerInfo CLOUD = new PlayerInfo(8, "구름", 2, 956, 470, Direction.LEFT);
+    private static final PlayerInfo RIVER = new PlayerInfo(11, "강물", 3, 700, 470, Direction.UP);
+    private static final PlayerInfo PEACH = new PlayerInfo(12, "복숭아", 4, 600, 470, Direction.RIGHT);
 
     @Test
     @DisplayName("참가자는 입력 순서대로 객차 입구에서 오른쪽을 보고 시작한다")
@@ -75,6 +77,21 @@ class TrainMatchTest {
 
         // then
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("참가자가 최대 인원인 4명이면 경기를 만든다")
+    void acceptsFourPlayers() {
+        // given
+        List<PlayerInfo> players = List.of(MOCHA, CLOUD, RIVER, PEACH);
+
+        // when
+        TrainMatch match = new TrainMatch(players, new SplittableRandom(1));
+
+        // then
+        assertThat(match.participants())
+                .extracting(TrainMatch.Participant::playerId)
+                .containsExactly(3, 8, 11, 12);
     }
 
     @Test
