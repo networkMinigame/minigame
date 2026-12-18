@@ -51,7 +51,8 @@ public final class TrainPreview {
         FlatLightLaf.setup();
         JFrame window = new JFrame("열차 승객 세기");
         TrainMatch match = createPreviewMatch();
-        TrainState trainState = new TrainState(match.playerMoveStates());
+        TrainState trainState = new TrainState();
+        trainState.start(match.startingPlayers());
         ArrowKeys keys = new ArrowKeys(window);
         Timer frameTimer = new Timer(FRAME_MILLIS, null);
         Runnable onQuitRequested = () -> quitIfConfirmed(window, quitDialogAssets, frameTimer);

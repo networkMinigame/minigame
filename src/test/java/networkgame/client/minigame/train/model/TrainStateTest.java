@@ -4,35 +4,54 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import networkgame.protocol.Direction;
+import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class TrainStateTest {
-    private static final GamePlayerState FIRST_AT_START = new GamePlayerState(0, 640, 676, Direction.RIGHT);
-    private static final GamePlayerState SECOND_AT_START = new GamePlayerState(1, 640, 676, Direction.RIGHT);
+    private static final GamePlayerInfo FIRST_AT_START = new GamePlayerInfo(0, "모카", 0, 640, 676);
+    private static final GamePlayerInfo SECOND_AT_START = new GamePlayerInfo(1, "구름", 1, 640, 676);
+    private static final GamePlayerState SECOND_STANDING = new GamePlayerState(1, 640, 676, Direction.RIGHT);
 
     @Test
-    @DisplayName("시작할 때 모든 플레이어는 받은 순서대로 멈춰 있다")
+    @DisplayName("시작할 때 모든 플레이어는 받은 순서대로 오른쪽을 보고 멈춰 있다")
     void allPlayersStartIdle() {
         // given
-        TrainState state = new TrainState(List.of(FIRST_AT_START, SECOND_AT_START));
+        TrainState state = new TrainState();
 
         // when
-        List<TrainPlayer> players = state.findAll();
+        state.start(List.of(FIRST_AT_START, SECOND_AT_START));
 
         // then
-        assertThat(players)
+        assertThat(state.findAll())
                 .containsExactly(
                         new TrainPlayer(0, 640, 676, Direction.RIGHT, false),
                         new TrainPlayer(1, 640, 676, Direction.RIGHT, false));
     }
 
     @Test
+    @DisplayName("이미 시작한 뒤의 START는 명단을 바꾸지 않는다")
+    void ignoresDuplicateStart() {
+        // given
+        TrainState state = new TrainState();
+        state.start(List.of(FIRST_AT_START, SECOND_AT_START));
+        state.removeByPlayerId(1);
+
+        // when
+        boolean started = state.start(List.of(FIRST_AT_START, SECOND_AT_START));
+
+        // then
+        assertThat(started).isFalse();
+        assertThat(state.findAll()).extracting(TrainPlayer::playerId).containsExactly(0);
+    }
+
+    @Test
     @DisplayName("x가 바뀐 상태를 받으면 걷는 중이 된다")
     void walksWhenXChanges() {
         // given
-        TrainState state = new TrainState(List.of(FIRST_AT_START));
+        TrainState state = new TrainState();
+        state.start(List.of(FIRST_AT_START));
 
         // when
         state.moveAll(List.of(new GamePlayerState(0, 630, 676, Direction.LEFT)));
@@ -45,7 +64,8 @@ class TrainStateTest {
     @DisplayName("위치가 그대로인 상태를 받으면 멈춘다")
     void stopsWhenPositionStaysSame() {
         // given
-        TrainState state = new TrainState(List.of(FIRST_AT_START));
+        TrainState state = new TrainState();
+        state.start(List.of(FIRST_AT_START));
         state.moveAll(List.of(new GamePlayerState(0, 650, 676, Direction.RIGHT)));
 
         // when
@@ -59,12 +79,42 @@ class TrainStateTest {
     @DisplayName("걷는 중인지는 플레이어마다 따로 정한다")
     void decidesWalkingPerPlayer() {
         // given
-        TrainState state = new TrainState(List.of(FIRST_AT_START, SECOND_AT_START));
+        TrainState state = new TrainState();
+        state.start(List.of(FIRST_AT_START, SECOND_AT_START));
 
         // when
-        state.moveAll(List.of(new GamePlayerState(0, 650, 676, Direction.RIGHT), SECOND_AT_START));
+        state.moveAll(List.of(new GamePlayerState(0, 650, 676, Direction.RIGHT), SECOND_STANDING));
 
         // then
         assertThat(state.findAll()).extracting(TrainPlayer::walking).containsExactly(true, false);
+    }
+
+    @Test
+    @DisplayName("퇴장한 플레이어는 명단에서 빠진다")
+    void removesDepartedPlayer() {
+        // given
+        TrainState state = new TrainState();
+        state.start(List.of(FIRST_AT_START, SECOND_AT_START));
+
+        // when
+        state.removeByPlayerId(0);
+
+        // then
+        assertThat(state.findAll()).extracting(TrainPlayer::playerId).containsExactly(1);
+    }
+
+    @Test
+    @DisplayName("퇴장한 플레이어의 이동 상태는 반영하지 않는다")
+    void ignoresMovementOfDepartedPlayer() {
+        // given
+        TrainState state = new TrainState();
+        state.start(List.of(FIRST_AT_START, SECOND_AT_START));
+        state.removeByPlayerId(0);
+
+        // when
+        state.moveAll(List.of(new GamePlayerState(0, 650, 676, Direction.RIGHT), SECOND_STANDING));
+
+        // then
+        assertThat(state.findByPlayerId(0)).isNull();
     }
 }

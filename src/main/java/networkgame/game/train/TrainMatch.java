@@ -54,7 +54,7 @@ public final class TrainMatch implements MiniGame {
         List<Participant> placed = new ArrayList<>();
         for (PlayerInfo player : players) {
             placed.add(new Participant(
-                    player.id(), player.name(), player.character(), TrainCarriage.START, Direction.RIGHT));
+                    player.id(), player.name(), player.character(), TrainCarriage.START, TrainCarriage.START_FACING));
         }
         return List.copyOf(placed);
     }

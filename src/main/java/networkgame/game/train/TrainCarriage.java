@@ -1,5 +1,7 @@
 package networkgame.game.train;
 
+import networkgame.protocol.Direction;
+
 /** 좌표는 resources/train/layout.json의 객차 픽셀이고, 위치는 양발 사이의 바닥점이다. */
 public final class TrainCarriage {
     public static final int MIN_PLAYERS = 2;
@@ -8,6 +10,8 @@ public final class TrainCarriage {
     public static final FootPosition ENTRY = new FootPosition(91, 676);
     // 첫 화면(카메라 폭 1280)의 가운데다.
     public static final FootPosition START = new FootPosition(640, ENTRY.y());
+    // START 메시지에는 방향이 없어서 클라이언트도 이 방향으로 시작한다.
+    public static final Direction START_FACING = Direction.RIGHT;
     public static final double PLAYER_MIN_X = ENTRY.x();
     public static final double PLAYER_MAX_X = 1800;
     // 실제로 움직여 보며 정할 임시값이다.
