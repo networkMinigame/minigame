@@ -43,23 +43,27 @@ public final class TrainController implements ScreenController {
     public void handleServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
             case ServerMsg.GameMoveState movement -> state.moveAll(movement.players());
-            case ServerMsg.Left left -> {
-                state.removeByPlayerId(left.id());
-                log.info(
-                        "열차 경기 참가자 퇴장 playerId={} remaining={}",
-                        left.id(),
-                        state.findAll().size());
-            }
-            case ServerMsg.Start start -> {
-                if (state.start(start.players())) {
-                    moveInputActive = true;
-                    log.info("열차 경기 시작 상태 반영 participants={}", state.findAll());
-                } else {
-                    log.debug("중복 START 무시");
-                }
-            }
+            case ServerMsg.Left left -> removeLeftPlayer(left);
+            case ServerMsg.Start start -> startMatch(start);
             default -> {}
         }
+    }
+
+    private void removeLeftPlayer(ServerMsg.Left left) {
+        state.removeByPlayerId(left.id());
+        log.info(
+                "열차 경기 참가자 퇴장 playerId={} remaining={}",
+                left.id(),
+                state.findAll().size());
+    }
+
+    private void startMatch(ServerMsg.Start start) {
+        if (!state.start(start.players())) {
+            log.debug("중복 START 무시");
+            return;
+        }
+        moveInputActive = true;
+        log.info("열차 경기 시작 상태 반영 participants={}", state.findAll());
     }
 
     @Override
