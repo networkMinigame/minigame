@@ -104,10 +104,11 @@ public final class TrainView extends JPanel {
                 .sorted(Comparator.comparingDouble(passenger -> passenger.foot().y()))
                 .toList();
         for (Passenger passenger : passengersByDepth) {
-            double spriteLeft = passenger.foot().x() - SPRITE_SIZE / 2.0;
-            double spriteTop = passenger.foot().y() - SPRITE_SIZE;
+            double size = TrainPerspective.passengerSizeAt(passenger.foot().y());
+            double spriteLeft = passenger.foot().x() - size / 2;
+            double spriteTop = passenger.foot().y() - size;
             BufferedImage sprite = trainAssets.passengerIdle(passenger.appearance(), passenger.facingDirection());
-            drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
+            drawAt(cell, sprite, spriteLeft, spriteTop, size);
         }
     }
 
