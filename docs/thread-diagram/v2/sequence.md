@@ -57,6 +57,13 @@ sequenceDiagram
     S->>R: START players
     R-->>E: invokeLater(handleServerMessageIfOpen(START))
     Note over E: 경기 화면에 START 반영 후 창에 표시
+    loop PLAYING 진입 후 33ms마다
+        S->>R: GAME_MOVE_STATE players
+        opt 돌진 피하기
+            S->>R: DOG_WAVE_STATE dogs
+            R-->>E: invokeLater(handleServerMessageIfOpen(DOG_WAVE_STATE))
+        end
+    end
 ```
 
 - **EDT에서 파일을 읽지 않는다**: 로딩 배경과 경기 에셋은 앱 시작 때 main 스레드가 미리 읽어 둔다. EDT는 이미 읽은 그림으로 화면 객체만 만든다

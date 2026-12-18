@@ -20,6 +20,7 @@ public final class MessageLog {
         return switch (message) {
             case ServerMsg.Moved moved -> Level.TRACE;
             case ServerMsg.GameMoveState gameMoveState -> Level.TRACE;
+            case ServerMsg.DogWaveState dogWaveState -> Level.TRACE;
             default -> Level.DEBUG;
         };
     }

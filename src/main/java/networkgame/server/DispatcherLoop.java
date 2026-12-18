@@ -7,7 +7,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import networkgame.game.MiniGame;
+import networkgame.game.dodge.DodgeMatch;
+import networkgame.game.dodge.DogCharge;
 import networkgame.protocol.ClientMsg;
+import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
@@ -75,12 +78,12 @@ public final class DispatcherLoop implements Runnable {
         processPendingEvents(nowMillis);
         startLoadedGame(nowMillis);
         disconnectTimedOut(nowMillis);
-        sendGameMoveStateIfDue(nowMillis);
+        sendGameStatesIfDue(nowMillis);
         sendPingIfDue(nowMillis);
     }
 
     /** 경기 시작 후 첫 주기를 기준으로 33ms마다 상태를 전송한다. 밀린 전송을 몰아서 보내지 않는다. */
-    private void sendGameMoveStateIfDue(long nowMillis) {
+    private void sendGameStatesIfDue(long nowMillis) {
         MiniGame game = gameManager.playingGame();
         if (game == null) {
             lastGameStateSentMillis = null;
@@ -96,6 +99,30 @@ public final class DispatcherLoop implements Runnable {
 
         lastGameStateSentMillis = nowMillis;
         broadcastGameMoveState(game);
+        if (game instanceof DodgeMatch dodgeMatch) {
+            broadcastDogWaveState(dodgeMatch);
+        }
+    }
+
+    private void broadcastDogWaveState(DodgeMatch match) {
+        List<DogState> dogs =
+                match.dogCharges().stream().map(DispatcherLoop::dogStateOf).toList();
+        sendToJoinedPlayers(new ServerMsg.DogWaveState(dogs));
+        log.trace("강아지 웨이브 상태 전송 dogCount={}", dogs.size());
+    }
+
+    private static DogState dogStateOf(DogCharge dog) {
+        DogState.Phase phase = switch (dog.phase()) {
+            case WARNING -> DogState.Phase.WARNING;
+            case CHARGING -> DogState.Phase.CHARGING;
+        };
+        return new DogState(
+                dog.id(),
+                dog.direction(),
+                dog.lane(),
+                phase,
+                dog.position().x(),
+                dog.position().y());
     }
 
     private boolean hasGameStateIntervalElapsed(long nowMillis) {
