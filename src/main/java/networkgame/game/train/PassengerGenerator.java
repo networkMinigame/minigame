@@ -40,11 +40,14 @@ final class PassengerGenerator {
     }
 
     private static PassengerSpot randomSpot(RandomGenerator randomGenerator, List<PassengerSpot> freeSeats) {
-        boolean picksAisle = freeSeats.isEmpty() || randomGenerator.nextDouble() < TrainCarriage.AISLE_PICK_RATIO;
-        if (picksAisle) {
+        if (picksAisle(randomGenerator, freeSeats)) {
             return randomAisleSpot(randomGenerator);
         }
         return freeSeats.get(randomGenerator.nextInt(freeSeats.size()));
+    }
+
+    private static boolean picksAisle(RandomGenerator randomGenerator, List<PassengerSpot> freeSeats) {
+        return freeSeats.isEmpty() || randomGenerator.nextDouble() < TrainCarriage.AISLE_PICK_RATIO;
     }
 
     private static PassengerSpot randomAisleSpot(RandomGenerator randomGenerator) {
