@@ -12,15 +12,21 @@ import networkgame.game.train.TrainCarriage;
 import networkgame.protocol.Direction;
 
 /** 열차 화면 그림. 한 번 읽어서 여러 플레이어 칸에서 같이 쓴다. */
-public record TrainAssets(BufferedImage carriage, List<Map<Direction, BufferedImage>> passengerIdleByAppearance) {
+public record TrainAssets(
+        BufferedImage carriage,
+        BufferedImage counterUp,
+        BufferedImage counterDown,
+        List<Map<Direction, BufferedImage>> passengerIdleByAppearance) {
 
     // 참가자 고양이 그림은 공용 CatAssets의 것을 쓴다. 승객도 로비에서 고를 수 있는 player1부터 쓰며, 참가자가 고른 고양이와 같은 그림일 수 있다.
     private static final int FIRST_PASSENGER_CAT = 1;
 
     public static TrainAssets load() throws IOException {
         BufferedImage carriage = ResourceImages.read("train/carriage.png");
+        BufferedImage counterUp = ResourceImages.read("train/counter-up.png");
+        BufferedImage counterDown = ResourceImages.read("train/counter-down.png");
         List<Map<Direction, BufferedImage>> passengerIdleByAppearance = loadPassengerIdles();
-        return new TrainAssets(carriage, passengerIdleByAppearance);
+        return new TrainAssets(carriage, counterUp, counterDown, passengerIdleByAppearance);
     }
 
     public BufferedImage passengerIdle(int appearance, Direction facingDirection) {

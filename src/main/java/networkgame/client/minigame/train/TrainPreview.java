@@ -66,8 +66,13 @@ public final class TrainPreview {
                 onQuitRequested.run();
             }
         });
-        TrainView view =
-                new TrainView(trainAssets, catSprites, FIRST_PLAYER_ID, trainState::findAll, trainState::passengersOf);
+        TrainView view = new TrainView(
+                trainAssets,
+                catSprites,
+                FIRST_PLAYER_ID,
+                trainState::findAll,
+                trainState::passengersOf,
+                trainState::localCount);
         window.setContentPane(view);
         FullScreenWindow.coverScreen(window);
         FullScreenWindow.bindEscape(window, onQuitRequested);
