@@ -10,6 +10,7 @@ import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.game.dodge.DogCharge;
+import networkgame.game.train.TrainMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerState;
@@ -434,9 +435,26 @@ public final class DispatcherLoop implements Runnable {
         cancelLoadingIfParticipantMissing(nowMillis);
         gameManager.startLoadedGame(nowMillis).ifPresent(start -> {
             lastGameUpdateMillis = nowMillis;
-            log.info("로딩 완료 START 전송");
-            sendToJoinedPlayers(start);
+            sendStartMessages(start);
         });
+    }
+
+    private void sendStartMessages(ServerMsg.Start start) {
+        log.info("로딩 완료 START 전송");
+        sendToJoinedPlayers(start);
+        // 로딩 중에는 로딩 화면이 메시지를 받으므로 경기 화면에 줄 승객 배치는 START 뒤에 보낸다.
+        if (gameManager.playingGame() instanceof TrainMatch trainMatch) {
+            sendTrainPassengers(trainMatch);
+        }
+    }
+
+    private void sendTrainPassengers(TrainMatch match) {
+        ServerMsg.TrainPassengers trainPassengers = new ServerMsg.TrainPassengers(match.playerPassengers());
+        sendToJoinedPlayers(trainPassengers);
+        log.info(
+                "열차 승객 배치 전송 participants={} passengerCount={}",
+                trainPassengers.players().size(),
+                match.passengerCount());
     }
 
     private void cancelLoadingIfParticipantMissing(long nowMillis) {
