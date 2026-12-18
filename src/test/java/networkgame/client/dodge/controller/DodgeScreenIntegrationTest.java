@@ -12,6 +12,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -37,6 +38,7 @@ import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.MessageCodec;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import networkgame.util.Utf8LineReader;
 import org.junit.jupiter.api.AfterEach;
@@ -78,12 +80,14 @@ class DodgeScreenIntegrationTest {
                 Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
                         ScreenType.LOBBY,
                                 () -> new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send),
-                        ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground()),
-                        ScreenType.DODGE,
-                                () -> new DodgeController(
-                                        assets.dodge(),
-                                        character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
-                ScreenRouter router = new ScreenRouter(factories, ScreenType.DODGE, client::send);
+                        ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
+                EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
+                gameFactories.put(
+                        MiniGameType.DODGE,
+                        () -> new DodgeController(
+                                assets.dodge(),
+                                character -> assets.lobby().sprite(character, Direction.DOWN, false, 0)));
+                ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
                 new ClientFrontController(
                                 window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
                         .start();
@@ -164,7 +168,8 @@ class DodgeScreenIntegrationTest {
 
     private void prepareBothScreens() throws Exception {
         for (Peer peer : peers) {
-            assertThat(deliver(peer, new ServerMsg.LoadGame(1))).containsExactly(new ClientMsg.LoadComplete(1));
+            assertThat(deliver(peer, new ServerMsg.LoadGame(1, MiniGameType.DODGE)))
+                    .containsExactly(new ClientMsg.LoadComplete(1));
             SwingUtilities.invokeAndWait(
                     () -> assertThat(peer.window().getContentPane()).isInstanceOf(LoadingView.class));
         }

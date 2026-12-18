@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +15,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,7 +35,7 @@ class ScreenRouterTest {
             router.setScreenChangeListener(shown::add);
 
             // when
-            router.routeServerMessage(new ServerMsg.LoadGame(1));
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
 
             // then
             assertThat(shown).containsExactly(loading);
@@ -54,7 +56,7 @@ class ScreenRouterTest {
             List<ScreenController> shown = new ArrayList<>();
             ScreenRouter router = createRouter(new TestScreen(), loading, () -> game, message -> {});
             router.setScreenChangeListener(shown::add);
-            router.routeServerMessage(new ServerMsg.LoadGame(1));
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
             ServerMsg.Start start = new ServerMsg.Start(List.of());
 
             // when
@@ -75,7 +77,7 @@ class ScreenRouterTest {
             // given
             TestScreen loading = new TestScreen();
             ScreenRouter router = createRouter(new TestScreen(), loading, TestScreen::new, message -> {});
-            router.routeServerMessage(new ServerMsg.LoadGame(1));
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
 
             // when
             router.updateFrame(Set.of(Direction.LEFT));
@@ -94,7 +96,7 @@ class ScreenRouterTest {
             // given
             TestScreen game = new TestScreen();
             ScreenRouter router = createRouter(new TestScreen(), new TestScreen(), () -> game, message -> {});
-            router.routeServerMessage(new ServerMsg.LoadGame(1));
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
             router.routeServerMessage(new ServerMsg.Start(List.of()));
 
             // when
@@ -115,7 +117,7 @@ class ScreenRouterTest {
             TestScreen lobby = new TestScreen();
             TestScreen loading = new TestScreen();
             ScreenRouter router = createRouter(lobby, loading, TestScreen::new, message -> {});
-            router.routeServerMessage(new ServerMsg.LoadGame(1));
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
             router.routeServerMessage(new ServerMsg.LoadingCancelled(1));
 
             // when
@@ -146,8 +148,8 @@ class ScreenRouterTest {
                         return game;
                     },
                     sent::add);
-            router.routeServerMessage(new ServerMsg.LoadGame(1));
-            router.routeServerMessage(new ServerMsg.LoadGame(2));
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+            router.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.DODGE));
 
             // when
             router.routeServerMessage(new ServerMsg.Start(List.of()));
@@ -165,9 +167,10 @@ class ScreenRouterTest {
             // given
             Map<ScreenType, Supplier<ScreenController>> factories =
                     Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, TestScreen::new);
+            EnumMap<MiniGameType, Supplier<ScreenController>> noGameScreens = new EnumMap<>(MiniGameType.class);
 
             // when / then
-            assertThatThrownBy(() -> new ScreenRouter(factories, ScreenType.DODGE, message -> {}))
+            assertThatThrownBy(() -> new ScreenRouter(factories, noGameScreens, message -> {}))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("DODGE");
         });
@@ -178,11 +181,10 @@ class ScreenRouterTest {
     void rejectsUnregisteredLoadingScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            Map<ScreenType, Supplier<ScreenController>> factories =
-                    Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.DODGE, TestScreen::new);
+            Map<ScreenType, Supplier<ScreenController>> factories = Map.of(ScreenType.LOBBY, TestScreen::new);
 
             // when / then
-            assertThatThrownBy(() -> new ScreenRouter(factories, ScreenType.DODGE, message -> {}))
+            assertThatThrownBy(() -> new ScreenRouter(factories, gameScreens(TestScreen::new), message -> {}))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("LOADING");
         });
@@ -200,11 +202,11 @@ class ScreenRouterTest {
                 return game;
             };
             ScreenRouter router = createRouter(new TestScreen(), new TestScreen(), gameFactory, message -> {});
-            router.routeServerMessage(new ServerMsg.LoadGame(1));
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
             router.routeServerMessage(new ServerMsg.LoadingCancelled(1));
 
             // when
-            router.routeServerMessage(new ServerMsg.LoadGame(2));
+            router.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.DODGE));
             router.routeServerMessage(new ServerMsg.Start(List.of()));
 
             // then
@@ -219,9 +221,16 @@ class ScreenRouterTest {
             Supplier<ScreenController> gameFactory,
             Consumer<ClientMsg> send) {
         return new ScreenRouter(
-                Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading, ScreenType.DODGE, gameFactory),
-                ScreenType.DODGE,
+                Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading),
+                gameScreens(gameFactory),
                 send);
+    }
+
+    private static EnumMap<MiniGameType, Supplier<ScreenController>> gameScreens(
+            Supplier<ScreenController> dodgeFactory) {
+        EnumMap<MiniGameType, Supplier<ScreenController>> factories = new EnumMap<>(MiniGameType.class);
+        factories.put(MiniGameType.DODGE, dodgeFactory);
+        return factories;
     }
 
     private static final class TestScreen implements ScreenController {
