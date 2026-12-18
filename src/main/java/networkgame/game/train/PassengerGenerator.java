@@ -62,21 +62,8 @@ final class PassengerGenerator {
         Rectangle2D candidateBounds = TrainPerspective.passengerBounds(candidate.foot(), candidate.depthY());
         return placedPassengers.stream()
                 .map(placed -> TrainPerspective.passengerBounds(placed.foot(), placed.depthY()))
-                .allMatch(placedBounds -> overlapsAtMostAllowed(candidateBounds, placedBounds));
-    }
-
-    private static boolean overlapsAtMostAllowed(Rectangle2D first, Rectangle2D second) {
-        double smallerArea = Math.min(area(first), area(second));
-        return overlapArea(first, second) <= TrainCarriage.PASSENGER_MAX_OVERLAP_RATIO * smallerArea;
-    }
-
-    private static double overlapArea(Rectangle2D first, Rectangle2D second) {
-        Rectangle2D overlap = first.createIntersection(second);
-        return overlap.isEmpty() ? 0 : area(overlap);
-    }
-
-    private static double area(Rectangle2D bounds) {
-        return bounds.getWidth() * bounds.getHeight();
+                .allMatch(placedBounds -> TrainPerspective.overlapRatio(candidateBounds, placedBounds)
+                        <= TrainCarriage.PASSENGER_MAX_OVERLAP_RATIO);
     }
 
     private static int randomAppearance(RandomGenerator randomGenerator) {
