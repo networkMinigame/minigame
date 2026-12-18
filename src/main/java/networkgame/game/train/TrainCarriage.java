@@ -33,8 +33,8 @@ public final class TrainCarriage {
 
     public static final int PASSENGER_APPEARANCE_COUNT = 4;
 
-    // 승객 자리마다 이 확률로 복도를 고르고, 나머지는 빈 좌석을 고른다.
-    public static final double AISLE_PICK_RATIO = 0.5;
+    // 승객 자리마다 이 확률로 바닥을 고르고, 나머지는 빈 좌석을 고른다.
+    public static final double FLOOR_PICK_RATIO = 0.5;
     // 출처: resources/train/carriage.png. 발은 쿠션 위, 깊이는 좌석 다리가 바닥에 닿는 y, 방향은 등받이 반대쪽이다.
     private static final double SEAT_FOOT_Y = 495;
     private static final double SEAT_DEPTH_Y = 585;

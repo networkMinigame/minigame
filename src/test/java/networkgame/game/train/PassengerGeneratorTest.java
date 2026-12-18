@@ -109,18 +109,18 @@ class PassengerGeneratorTest {
 
     @Test
     @DisplayName("좌석에 앉지 않은 승객의 발 위치는 객차 바닥 영역 안에 있다")
-    void aisleFeetOnFloor() {
+    void floorPassengersStandOnFloor() {
         // given
         List<List<Passenger>> generatedPassengers = generatedForManySeeds();
 
         // when
-        List<Passenger> aislePassengers = generatedPassengers.stream()
+        List<Passenger> floorPassengers = generatedPassengers.stream()
                 .flatMap(List::stream)
                 .filter(passenger -> !isSeated(passenger))
                 .toList();
 
         // then
-        assertThat(aislePassengers)
+        assertThat(floorPassengers)
                 .allSatisfy(passenger ->
                         assertThat(TrainCarriage.isOnFloor(passenger.foot())).isTrue());
     }
@@ -141,19 +141,19 @@ class PassengerGeneratorTest {
     }
 
     @Test
-    @DisplayName("복도 승객의 깊이 y는 발 y와 같다")
-    void aisleDepthEqualsFootY() {
+    @DisplayName("바닥 승객의 깊이 y는 발 y와 같다")
+    void floorDepthEqualsFootY() {
         // given
         List<List<Passenger>> generatedPassengers = generatedForManySeeds();
 
         // when
-        List<Passenger> aislePassengers = generatedPassengers.stream()
+        List<Passenger> floorPassengers = generatedPassengers.stream()
                 .flatMap(List::stream)
                 .filter(passenger -> !isSeated(passenger))
                 .toList();
 
         // then
-        assertThat(aislePassengers)
+        assertThat(floorPassengers)
                 .allSatisfy(passenger -> assertThat(passenger.depthY())
                         .isEqualTo(passenger.foot().y()));
     }

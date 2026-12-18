@@ -40,22 +40,22 @@ final class PassengerGenerator {
     }
 
     private static PassengerSpot randomSpot(RandomGenerator randomGenerator, List<PassengerSpot> freeSeats) {
-        if (picksAisle(randomGenerator, freeSeats)) {
-            return randomAisleSpot(randomGenerator);
+        if (picksFloor(randomGenerator, freeSeats)) {
+            return randomFloorSpot(randomGenerator);
         }
         return freeSeats.get(randomGenerator.nextInt(freeSeats.size()));
     }
 
-    private static boolean picksAisle(RandomGenerator randomGenerator, List<PassengerSpot> freeSeats) {
-        return freeSeats.isEmpty() || randomGenerator.nextDouble() < TrainCarriage.AISLE_PICK_RATIO;
+    private static boolean picksFloor(RandomGenerator randomGenerator, List<PassengerSpot> freeSeats) {
+        return freeSeats.isEmpty() || randomGenerator.nextDouble() < TrainCarriage.FLOOR_PICK_RATIO;
     }
 
-    private static PassengerSpot randomAisleSpot(RandomGenerator randomGenerator) {
+    private static PassengerSpot randomFloorSpot(RandomGenerator randomGenerator) {
         TrainCarriage.FootPosition foot = new TrainCarriage.FootPosition(
                 randomGenerator.nextDouble(TrainCarriage.FLOOR_MIN_X, TrainCarriage.FLOOR_MAX_X),
                 randomGenerator.nextDouble(TrainCarriage.FLOOR_MIN_Y, TrainCarriage.FLOOR_MAX_Y));
-        double aisleDepthY = foot.y();
-        return new PassengerSpot(foot, aisleDepthY, randomFacingDirection(randomGenerator));
+        double floorDepthY = foot.y();
+        return new PassengerSpot(foot, floorDepthY, randomFacingDirection(randomGenerator));
     }
 
     private static boolean staysMostlyVisible(PassengerSpot candidate, List<Passenger> placedPassengers) {
