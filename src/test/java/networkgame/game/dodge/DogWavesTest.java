@@ -257,6 +257,7 @@ class DogWavesTest {
         DodgeMatch match = match(13);
         match.updateGame(40_000);
         match.updateGame(1_000);
+        List<Long> earlierIds = match.dogCharges().stream().map(DogCharge::id).toList();
 
         // when
         match.updateGame(1_000);
@@ -266,7 +267,14 @@ class DogWavesTest {
         assertThat(overlapping).hasSize(6).extracting(DogCharge::id).doesNotHaveDuplicates();
         assertThat(overlapping)
                 .filteredOn(dog -> dog.phase() == DogCharge.Phase.CHARGING)
-                .hasSize(4);
+                .hasSize(4)
+                .extracting(DogCharge::id)
+                .containsExactlyInAnyOrderElementsOf(earlierIds);
+        assertThat(overlapping)
+                .filteredOn(dog -> dog.phase() == DogCharge.Phase.WARNING)
+                .hasSize(2)
+                .extracting(DogCharge::id)
+                .doesNotContainAnyElementsOf(earlierIds);
     }
 
     @Test
@@ -280,15 +288,15 @@ class DogWavesTest {
         match.updateGame(1_000);
         match.updateGame(1_000);
         match.updateGame(ARRIVAL_MILLIS - 2_000); // 가장 먼저 출발한 두 마리가 반대편 경계에 도달한다.
-        List<Long> laterIds = match.dogCharges().stream()
-                .map(DogCharge::id)
-                .filter(id -> !oldestIds.contains(id))
-                .toList();
+        List<Long> idsAtEdge = match.dogCharges().stream().map(DogCharge::id).toList();
+        List<Long> laterIds =
+                idsAtEdge.stream().filter(id -> !oldestIds.contains(id)).toList();
 
         // when
         match.updateGame(1);
 
         // then
+        assertThat(idsAtEdge).containsAll(oldestIds);
         assertThat(match.dogCharges())
                 .hasSize(4)
                 .extracting(DogCharge::id)
