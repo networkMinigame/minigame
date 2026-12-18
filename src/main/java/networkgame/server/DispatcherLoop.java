@@ -27,7 +27,7 @@ public final class DispatcherLoop implements Runnable {
     private final PlayerManager playerManager = new PlayerManager();
     private final SessionManager sessionManager;
     private Long lastPingMillis;
-    private final GameManager gameManager = new GameManager();
+    private final GameManager gameManager;
     private Long lastGameStateSentMillis;
     private Long lastGameUpdateMillis;
     private final LobbyHostAndReady hostAndReady = new LobbyHostAndReady();
@@ -37,7 +37,13 @@ public final class DispatcherLoop implements Runnable {
 
     /** 서버와 연결 목록을 공유하는 요청 처리 루프를 구성한다. */
     DispatcherLoop(SessionManager sessionManager) {
+        this(sessionManager, new GameManager());
+    }
+
+    /** 테스트에서 고를 경기 종류를 고정할 수 있게 경기 관리자를 주입받는다. */
+    DispatcherLoop(SessionManager sessionManager, GameManager gameManager) {
         this.sessionManager = sessionManager;
+        this.gameManager = gameManager;
     }
 
     /**

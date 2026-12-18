@@ -3,10 +3,8 @@ package networkgame.server;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.Direction;
@@ -20,7 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class GameManagerTest {
-    private final GameManager manager = new GameManager();
+    private final GameManager manager = FixedIndexRandom.firstCandidateGameManager();
     private final List<PlayerInfo> players = List.of(
             new PlayerInfo(3, "Dong9", 2, 836, 470, Direction.DOWN),
             new PlayerInfo(1, "박지호", 0, 956, 470, Direction.LEFT));
@@ -255,26 +253,5 @@ class GameManagerTest {
         assertThat(result).isEmpty();
         assertThat(manager.currentGame()).isSameAs(original);
         assertThat(manager.phase()).isEqualTo(GamePhase.PLAYING);
-    }
-
-    /** 요청받은 범위를 기록하고 늘 같은 순번을 돌려준다. */
-    private static final class FixedIndexRandom implements RandomGenerator {
-        private final int index;
-        private final List<Integer> requestedBounds = new ArrayList<>();
-
-        private FixedIndexRandom(int index) {
-            this.index = index;
-        }
-
-        @Override
-        public int nextInt(int bound) {
-            requestedBounds.add(bound);
-            return index;
-        }
-
-        @Override
-        public long nextLong() {
-            throw new UnsupportedOperationException("순번 선택만 사용한다.");
-        }
     }
 }
