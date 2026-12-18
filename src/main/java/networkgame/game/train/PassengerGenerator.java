@@ -1,5 +1,6 @@
 package networkgame.game.train;
 
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.random.RandomGenerator;
@@ -17,38 +18,65 @@ final class PassengerGenerator {
 
     static List<Passenger> generate(RandomGenerator randomGenerator, int passengerCount) {
         List<Passenger> passengers = new ArrayList<>(passengerCount);
+        List<PassengerSpot> freeSeats = new ArrayList<>(TrainCarriage.SEATS);
         for (int id = 0; id < passengerCount; id++) {
-            TrainCarriage.FootPosition foot = findFreeFootPosition(randomGenerator, passengers);
+            PassengerSpot spot = findFreeSpot(randomGenerator, passengers, freeSeats);
+            freeSeats.remove(spot);
             passengers.add(
-                    new Passenger(id, randomAppearance(randomGenerator), foot, randomFacingDirection(randomGenerator)));
+                    new Passenger(id, randomAppearance(randomGenerator), spot.foot(), spot.depthY(), spot.facing()));
         }
         return List.copyOf(passengers);
     }
 
-    private static TrainCarriage.FootPosition findFreeFootPosition(
-            RandomGenerator randomGenerator, List<Passenger> placedPassengers) {
+    private static PassengerSpot findFreeSpot(
+            RandomGenerator randomGenerator, List<Passenger> placedPassengers, List<PassengerSpot> freeSeats) {
         for (int attempt = 0; attempt < MAX_ATTEMPTS_PER_PASSENGER; attempt++) {
-            TrainCarriage.FootPosition candidate = randomFootOnFloor(randomGenerator);
-            if (keepsMinGapFromAll(candidate, placedPassengers)) {
+            PassengerSpot candidate = randomSpot(randomGenerator, freeSeats);
+            if (staysMostlyVisible(candidate, placedPassengers)) {
                 return candidate;
             }
         }
         throw new IllegalStateException("승객 " + placedPassengers.size() + "마리 뒤로 빈자리를 찾지 못했습니다.");
     }
 
-    private static TrainCarriage.FootPosition randomFootOnFloor(RandomGenerator randomGenerator) {
-        return new TrainCarriage.FootPosition(
+    private static PassengerSpot randomSpot(RandomGenerator randomGenerator, List<PassengerSpot> freeSeats) {
+        if (picksFloor(randomGenerator, freeSeats)) {
+            return randomFloorSpot(randomGenerator);
+        }
+        return freeSeats.get(randomGenerator.nextInt(freeSeats.size()));
+    }
+
+    private static boolean picksFloor(RandomGenerator randomGenerator, List<PassengerSpot> freeSeats) {
+        return freeSeats.isEmpty() || randomGenerator.nextDouble() < TrainCarriage.FLOOR_PICK_RATIO;
+    }
+
+    private static PassengerSpot randomFloorSpot(RandomGenerator randomGenerator) {
+        TrainCarriage.FootPosition foot = new TrainCarriage.FootPosition(
                 randomGenerator.nextDouble(TrainCarriage.FLOOR_MIN_X, TrainCarriage.FLOOR_MAX_X),
                 randomGenerator.nextDouble(TrainCarriage.FLOOR_MIN_Y, TrainCarriage.FLOOR_MAX_Y));
+        double floorDepthY = foot.y();
+        return new PassengerSpot(foot, floorDepthY, randomFacingDirection(randomGenerator));
     }
 
-    private static boolean keepsMinGapFromAll(TrainCarriage.FootPosition candidate, List<Passenger> placedPassengers) {
+    private static boolean staysMostlyVisible(PassengerSpot candidate, List<Passenger> placedPassengers) {
+        Rectangle2D candidateBounds = TrainPerspective.passengerBounds(candidate.foot(), candidate.depthY());
         return placedPassengers.stream()
-                .allMatch(placed -> distance(candidate, placed.foot()) >= TrainCarriage.PASSENGER_MIN_GAP);
+                .map(placed -> TrainPerspective.passengerBounds(placed.foot(), placed.depthY()))
+                .allMatch(placedBounds -> overlapsAtMostAllowed(candidateBounds, placedBounds));
     }
 
-    private static double distance(TrainCarriage.FootPosition first, TrainCarriage.FootPosition second) {
-        return Math.hypot(first.x() - second.x(), first.y() - second.y());
+    private static boolean overlapsAtMostAllowed(Rectangle2D first, Rectangle2D second) {
+        double smallerArea = Math.min(area(first), area(second));
+        return overlapArea(first, second) <= TrainCarriage.PASSENGER_MAX_OVERLAP_RATIO * smallerArea;
+    }
+
+    private static double overlapArea(Rectangle2D first, Rectangle2D second) {
+        Rectangle2D overlap = first.createIntersection(second);
+        return overlap.isEmpty() ? 0 : area(overlap);
+    }
+
+    private static double area(Rectangle2D bounds) {
+        return bounds.getWidth() * bounds.getHeight();
     }
 
     private static int randomAppearance(RandomGenerator randomGenerator) {

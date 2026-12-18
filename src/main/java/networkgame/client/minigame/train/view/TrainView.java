@@ -3,14 +3,15 @@ package networkgame.client.minigame.train.view;
 import java.awt.*;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
-import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.*;
 import networkgame.client.minigame.train.model.TrainPlayer;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.game.train.Passenger;
+import networkgame.game.train.TrainPerspective;
 import networkgame.protocol.Direction;
 
 /** 열차 승객 세기 화면. 2×2로 나눠 왼쪽 위 칸에 내 시점을 그리고, 나머지는 배경색으로 둔다. */
@@ -103,17 +104,11 @@ public final class TrainView extends JPanel {
         }
     }
 
-    // 발 y가 작을수록 안쪽이라 먼저 그려야 앞 승객에게 가려진다.
     private void drawPassengers(Graphics2D cell, List<Passenger> passengers) {
-        List<Passenger> passengersByDepth = passengers.stream()
-                .sorted(Comparator.comparingDouble(passenger -> passenger.foot().y()))
-                .toList();
-        for (Passenger passenger : passengersByDepth) {
-            double size = TrainPerspective.passengerSizeAt(passenger.foot().y());
-            double spriteLeft = passenger.foot().x() - size / 2;
-            double spriteTop = passenger.foot().y() - size;
+        for (Passenger passenger : TrainPerspective.backToFront(passengers)) {
+            Rectangle2D bounds = TrainPerspective.passengerBounds(passenger.foot(), passenger.depthY());
             BufferedImage sprite = trainAssets.passengerIdle(passenger.appearance(), passenger.facingDirection());
-            drawAt(cell, sprite, spriteLeft, spriteTop, size);
+            drawAt(cell, sprite, bounds.getX(), bounds.getY(), bounds.getWidth());
         }
     }
 
