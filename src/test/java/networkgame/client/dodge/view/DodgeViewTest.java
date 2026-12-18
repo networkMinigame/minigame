@@ -32,6 +32,40 @@ class DodgeViewTest {
         return new DodgeAssets(background, dogs);
     }
 
+    @ParameterizedTest
+    @CsvSource({"1000, 600, 260, 60", "600, 1000, 60, 260"})
+    @DisplayName("가로·세로 창에서 경기장 안에만 5×5 격자를 그린다")
+    void drawsGridInsideArena(int width, int height, int left, int top) throws Exception {
+        // given
+        BufferedImage output = image(width, height, Color.BLACK);
+        DodgeAssets background = assets(image(600, 600, Color.BLACK));
+
+        // when
+        SwingUtilities.invokeAndWait(
+                () -> paint(new DodgeView(List::of, List::of, background, (character, direction) -> null), output));
+
+        // then
+        // 600px 배경의 중앙 480px을 5칸으로 나누면 한 칸은 96px이다.
+        int black = Color.BLACK.getRGB();
+        for (int i = 0; i < 5; i++) {
+            int x = left + i * 96;
+            int y = top + i * 96;
+            for (int j = 0; j < 5; j++) {
+                int centerX = left + j * 96 + 48;
+                int centerY = top + j * 96 + 48;
+                assertThat(output.getRGB(x, centerY)).isNotEqualTo(black);
+                assertThat(output.getRGB(centerX, y)).isNotEqualTo(black);
+                assertThat(output.getRGB(x + 48, centerY)).isEqualTo(black);
+            }
+            assertThat(output.getRGB(left + 479, y + 48)).isNotEqualTo(black);
+            assertThat(output.getRGB(x + 48, top + 479)).isNotEqualTo(black);
+            assertThat(output.getRGB(left - 1, y + 48)).isEqualTo(black);
+            assertThat(output.getRGB(left + 480, y + 48)).isEqualTo(black);
+            assertThat(output.getRGB(x + 48, top - 1)).isEqualTo(black);
+            assertThat(output.getRGB(x + 48, top + 480)).isEqualTo(black);
+        }
+    }
+
     @Test
     @DisplayName("실제 참가자의 색상 번호와 시작 좌표로 고양이를 그린다")
     void drawsServerAssignedPlayers() throws Exception {

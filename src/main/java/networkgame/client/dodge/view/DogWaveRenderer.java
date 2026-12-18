@@ -17,6 +17,8 @@ final class DogWaveRenderer {
     private static final Color DANGER = new Color(220, 42, 32, 95);
     private static final Color CHEVRON = new Color(255, 245, 180, 220);
     private static final double DOG_SIZE_CELLS = 0.82;
+    private static final double WAITING_GAP_CELLS = 0.05;
+    private static final double TOP_OVERLAP_CELLS = 0.06;
     private static final int FRAMES_PER_CELL = 3;
 
     private static final double ARROW_BACK = 0.45;
@@ -90,14 +92,41 @@ final class DogWaveRenderer {
 
     private static void drawDog(Graphics2D canvas, DodgeViewport viewport, DogSprites sprites, DogState dog) {
         BufferedImage image = dogImage(sprites, dog);
-        int size = dogSizePixels(viewport);
-        int spriteLeft = (int) Math.round(viewport.toScreenX(dog.x()) - size / 2.0);
-        int spriteTop = (int) Math.round(viewport.toScreenY(dog.y()) - size / 2.0);
+        int size = dogSizePixels(viewport, dog);
+        double offset = waitingOffsetPixels(viewport, dog, size);
+        int spriteLeft = spriteLeftPixels(viewport, dog, offset, size);
+        int spriteTop = spriteTopPixels(viewport, dog, offset, size);
         canvas.drawImage(image, spriteLeft, spriteTop, size, size, null);
     }
 
-    private static int dogSizePixels(DodgeViewport viewport) {
-        return Math.max(1, (int) Math.round(viewport.cellSize() * DOG_SIZE_CELLS));
+    private static int spriteLeftPixels(DodgeViewport viewport, DogState dog, double offset, int size) {
+        double centerX = viewport.toScreenX(dog.x()) - dog.direction().dx() * offset;
+        return (int) Math.round(centerX - size / 2.0);
+    }
+
+    private static int spriteTopPixels(DodgeViewport viewport, DogState dog, double offset, int size) {
+        double centerY = viewport.toScreenY(dog.y()) - dog.direction().dy() * offset;
+        return (int) Math.round(centerY - size / 2.0);
+    }
+
+    private static double waitingOffsetPixels(DodgeViewport viewport, DogState dog, int size) {
+        if (dog.phase() != DogState.Phase.WARNING) return 0;
+        // 출발선에서 돌진 반대 방향으로 옮기되 위쪽 강아지의 발끝은 선에 걸친다.
+        double gapCells = dog.direction() == Direction.DOWN ? -TOP_OVERLAP_CELLS : WAITING_GAP_CELLS;
+        double halfSize = size / 2.0;
+        double gapPixels = viewport.cellSize() * gapCells;
+        return halfSize + gapPixels;
+    }
+
+    private static int dogSizePixels(DodgeViewport viewport, DogState dog) {
+        int size = (int) Math.round(viewport.cellSize() * DOG_SIZE_CELLS);
+        if (dog.phase() == DogState.Phase.WARNING) {
+            // 경기장이 화면 중앙에 있으므로 양쪽 여백의 폭은 같다.
+            double margin = dog.direction().dx() == 0 ? viewport.arenaY() : viewport.arenaX();
+            int available = (int) Math.floor(margin - viewport.cellSize() * WAITING_GAP_CELLS);
+            size = Math.min(size, available);
+        }
+        return Math.max(1, size);
     }
 
     private static BufferedImage dogImage(DogSprites sprites, DogState dog) {
