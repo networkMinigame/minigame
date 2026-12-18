@@ -74,12 +74,16 @@ public final class TrainController implements ScreenController {
 
     @Override
     public void sendPendingInput(Set<Direction> pressed) {
-        if (!moveInputActive || lastSentDirections.equals(pressed)) return;
+        if (!shouldSendInput(pressed)) return;
 
         ClientMsg.GameMoveInput input = new ClientMsg.GameMoveInput(pressed);
         send.accept(input);
         lastSentDirections = input.pressedDirections();
         log.trace("열차 경기 방향 입력 전송 directions={}", lastSentDirections);
+    }
+
+    private boolean shouldSendInput(Set<Direction> pressed) {
+        return moveInputActive && !lastSentDirections.equals(pressed);
     }
 
     @Override
