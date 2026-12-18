@@ -134,8 +134,7 @@ class PassengerGeneratorTest {
 
         // then
         assertThat(allPassengers)
-                .allSatisfy(passenger ->
-                        assertThat(passenger.foot().y()).isLessThan(TrainCarriage.START.y()));
+                .allSatisfy(passenger -> assertThat(passenger.foot().y()).isLessThan(TrainCarriage.START.y()));
     }
 
     @Test
