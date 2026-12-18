@@ -122,6 +122,83 @@ class TrainControllerTest {
     }
 
     @Test
+    @DisplayName("경기 중 위 키를 누르고 있으면 한 번만 센다")
+    void countsHeldUpKeyOnce() throws Exception {
+        // given
+        int[] count = new int[1];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+
+            // when
+            controller.updateFrame(Set.of(Direction.UP));
+            controller.updateFrame(Set.of(Direction.UP));
+            controller.updateFrame(Set.of(Direction.UP));
+            count[0] = controller.localCount();
+        });
+
+        // then
+        assertThat(count[0]).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("위 키를 뗐다가 다시 누르면 또 센다")
+    void countsUpKeyAgainAfterRelease() throws Exception {
+        // given
+        int[] count = new int[1];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            controller.updateFrame(Set.of(Direction.UP));
+            controller.updateFrame(Set.of());
+
+            // when
+            controller.updateFrame(Set.of(Direction.UP));
+            count[0] = controller.localCount();
+        });
+
+        // then
+        assertThat(count[0]).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("아래 키를 누르면 센 수를 하나 줄인다")
+    void countsDownWithDownKey() throws Exception {
+        // given
+        int[] count = new int[1];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            controller.updateFrame(Set.of(Direction.UP));
+            controller.updateFrame(Set.of());
+
+            // when
+            controller.updateFrame(Set.of(Direction.DOWN));
+            count[0] = controller.localCount();
+        });
+
+        // then
+        assertThat(count[0]).isZero();
+    }
+
+    @Test
+    @DisplayName("경기 시작 전에는 위 키를 세지 않는다")
+    void doesNotCountBeforeStart() throws Exception {
+        // given
+        int[] count = new int[1];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+
+            // when
+            controller.updateFrame(Set.of(Direction.UP));
+            count[0] = controller.localCount();
+        });
+
+        // then
+        assertThat(count[0]).isZero();
+    }
+
+    @Test
     @DisplayName("경기 시작 전에는 왼쪽 위 칸에 객차를 그리지 않는다")
     void drawsNothingBeforeStart() throws Exception {
         // given

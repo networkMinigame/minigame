@@ -20,6 +20,7 @@ public final class TrainController implements ScreenController {
     private final TrainView view;
     private final Consumer<ClientMsg> send;
     private Set<Direction> lastSentDirections = Set.of();
+    private Set<Direction> lastFramePressed = Set.of();
     private boolean moveInputActive;
 
     public TrainController(
@@ -74,7 +75,26 @@ public final class TrainController implements ScreenController {
 
     @Override
     public void updateFrame(Set<Direction> pressed) {
+        countNewlyPressed(pressed);
         view.repaint();
+    }
+
+    // ArrowKeys는 누르고 있는 동안 같은 키를 계속 알려 주므로 직전 프레임에 없던 키만 센다.
+    private void countNewlyPressed(Set<Direction> pressed) {
+        Set<Direction> previousPressed = lastFramePressed;
+        lastFramePressed = Set.copyOf(pressed);
+        if (!moveInputActive) return;
+
+        if (isNewlyPressed(Direction.UP, pressed, previousPressed)) state.countUp();
+        if (isNewlyPressed(Direction.DOWN, pressed, previousPressed)) state.countDown();
+    }
+
+    private static boolean isNewlyPressed(Direction key, Set<Direction> pressed, Set<Direction> previousPressed) {
+        return pressed.contains(key) && !previousPressed.contains(key);
+    }
+
+    int localCount() {
+        return state.localCount();
     }
 
     @Override
