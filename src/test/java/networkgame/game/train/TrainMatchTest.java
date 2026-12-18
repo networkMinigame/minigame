@@ -217,19 +217,17 @@ class TrainMatchTest {
     }
 
     @Test
-    @DisplayName("이동을 구현하기 전에는 방향 입력과 시간 경과로 위치가 바뀌지 않는다")
-    void staysStillBeforeMovementIsImplemented() {
+    @DisplayName("참가자가 움직여도 승객 배치는 그대로다")
+    void passengersStayWhileParticipantMoves() {
         // given
         TrainMatch match = new TrainMatch(List.of(MOCHA, CLOUD), new SplittableRandom(1));
-        List<GamePlayerState> before = match.playerMoveStates();
         List<Passenger> passengersBefore = match.passengersOf(3);
+        match.setPressedDirections(3, Set.of(Direction.RIGHT));
 
         // when
-        match.setPressedDirections(3, Set.of(Direction.RIGHT));
         match.updateGame(1_000);
 
         // then
-        assertThat(match.playerMoveStates()).isEqualTo(before);
         assertThat(match.passengersOf(3)).isEqualTo(passengersBefore);
     }
 

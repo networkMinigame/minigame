@@ -21,7 +21,8 @@ public final class TrainMatch implements MiniGame {
     public record Participant(
             int playerId, String name, int character, TrainCarriage.FootPosition foot, Direction facingDirection) {}
 
-    private final List<Participant> participants;
+    private List<Participant> participants;
+    private final Map<Integer, Set<Direction>> pressedDirectionsByPlayerId = new HashMap<>();
     private final int passengerCount;
     private final Map<Integer, List<Passenger>> passengersByPlayerId;
 
@@ -68,10 +69,17 @@ public final class TrainMatch implements MiniGame {
         return Map.copyOf(generatedPassengers);
     }
 
-    // 이동은 후속 이슈에서 구현한다.
     @Override
     public void setPressedDirections(int playerId, Set<Direction> pressedDirections) {
-        log.trace("열차 경기 이동 입력 무시 playerId={} reason=MOVEMENT_NOT_IMPLEMENTED", playerId);
+        if (!hasParticipant(playerId)) {
+            log.debug("열차 경기 이동 입력 무시 playerId={} reason=NOT_PARTICIPANT", playerId);
+            return;
+        }
+        pressedDirectionsByPlayerId.put(playerId, Set.copyOf(pressedDirections));
+    }
+
+    private boolean hasParticipant(int playerId) {
+        return participants.stream().anyMatch(participant -> participant.playerId() == playerId);
     }
 
     @Override
@@ -79,6 +87,46 @@ public final class TrainMatch implements MiniGame {
         if (elapsedMillis < 0) {
             throw new IllegalArgumentException("경과 시간은 음수일 수 없습니다.");
         }
+        participants = participants.stream()
+                .map(participant -> moveHorizontally(participant, elapsedMillis))
+                .toList();
+    }
+
+    private Participant moveHorizontally(Participant participant, long elapsedMillis) {
+        int horizontal = horizontalInput(participant.playerId());
+        if (horizontal == 0) {
+            return participant;
+        }
+        double nextX = limitToWalkableRange(participant.foot().x() + horizontal * walkDistance(elapsedMillis));
+        return movedTo(participant, nextX, facingOf(horizontal));
+    }
+
+    private static double walkDistance(long elapsedMillis) {
+        return TrainCarriage.PLAYER_PIXELS_PER_SECOND * elapsedMillis / 1000.0;
+    }
+
+    private static Direction facingOf(int horizontal) {
+        return horizontal < 0 ? Direction.LEFT : Direction.RIGHT;
+    }
+
+    private static Participant movedTo(Participant participant, double nextX, Direction facingDirection) {
+        TrainCarriage.FootPosition nextFoot =
+                new TrainCarriage.FootPosition(nextX, participant.foot().y());
+        return new Participant(
+                participant.playerId(), participant.name(), participant.character(), nextFoot, facingDirection);
+    }
+
+    private int horizontalInput(int playerId) {
+        Set<Direction> pressedDirections = pressedDirectionsByPlayerId.getOrDefault(playerId, Set.of());
+        int horizontal = 0;
+        for (Direction pressedDirection : pressedDirections) {
+            horizontal += pressedDirection.dx();
+        }
+        return horizontal;
+    }
+
+    private static double limitToWalkableRange(double x) {
+        return Math.clamp(x, TrainCarriage.PLAYER_MIN_X, TrainCarriage.PLAYER_MAX_X);
     }
 
     @Override
