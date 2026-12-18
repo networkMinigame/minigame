@@ -48,8 +48,8 @@ class DogWaveRenderingTest {
     @ParameterizedTest
     @CsvSource({"RIGHT, 1000, 600, 0, 1.5, 2, 1.5", "LEFT, 600, 900, 5, 1.5, 3, 1.5", "DOWN, 1500, 500, 1.5, 0, 1.5, 2"
     })
-    @DisplayName("방향과 창 크기에 맞춰 예고 줄에만 띠를 그리고 돌진을 받으면 그 줄의 서버 좌표에 표시한다")
-    void drawsWarningThenCharge(
+    @DisplayName("대기 중에는 바닥 표시 없이 강아지만 그리며 돌진하면 서버 좌표에 표시한다")
+    void drawsWaitingDogWithoutLaneMarkersThenCharges(
             Direction direction, int width, int height, double startX, double startY, double x, double y)
             throws Exception {
         // given
@@ -79,9 +79,7 @@ class DogWaveRenderingTest {
         } else {
             assertThat(pixel(warning, startX, startY)).isNotEqualTo(Color.YELLOW.getRGB());
         }
-        assertThat(pixel(warning, x, y))
-                .isNotIn(pixel(empty, x, y), RUN_COLORS.get(direction).getRGB());
-        assertThat(pixel(warning, 3.5, 3.5)).isEqualTo(Color.BLACK.getRGB());
+        assertThat(arenaInterior(warning)).isEqualTo(arenaInterior(empty));
         assertThat(pixel(charge, x, y)).isEqualTo(RUN_COLORS.get(direction).getRGB());
         assertThat(pixel(charge, startX, startY)).isEqualTo(pixel(empty, startX, startY));
         assertThat(pixel(charge, waitingX, waitingY)).isEqualTo(pixel(empty, waitingX, waitingY));
@@ -111,8 +109,19 @@ class DogWaveRenderingTest {
         // then
         assertThat(pixel(before, 2, 1.5)).isEqualTo(Color.BLUE.getRGB());
         assertThat(pixel(before, 2.5, -0.35)).isEqualTo(Color.YELLOW.getRGB());
+        assertThat(pixel(before, 2.5, 3.5)).isEqualTo(pixel(empty, 2.5, 3.5));
         assertThat(pixel(after, 2, 1.5)).isEqualTo(pixel(empty, 2, 1.5));
         assertThat(pixel(after, 2.5, -0.35)).isEqualTo(pixel(empty, 2.5, -0.35));
+    }
+
+    // 출발선에 걸치는 강아지 발끝을 제외하고 격자 안쪽을 빈 경기장과 비교한다.
+    private static int[] arenaInterior(BufferedImage frame) {
+        int side = (int) Math.round(Math.min(frame.getWidth(), frame.getHeight()) * 0.8);
+        int inset = (int) Math.ceil(side / 5.0 * 0.1);
+        int left = (frame.getWidth() - side) / 2 + inset;
+        int top = (frame.getHeight() - side) / 2 + inset;
+        int size = side - 2 * inset;
+        return frame.getRGB(left, top, size, size, null, 0, size);
     }
 
     // 정사각형 배경의 중앙 80%가 5칸이다. 실제 변환 코드와 독립적으로 기대 위치를 계산한다.
