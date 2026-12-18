@@ -49,7 +49,7 @@ class DodgeControllerTest {
                         drawnCharacters.add(character);
                         return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
                     },
-                    message -> {});
+                    serverMsg -> {});
             controller.handleServerMessage(start);
 
             // when
@@ -76,7 +76,7 @@ class DodgeControllerTest {
                         drawnCharacters.add(character);
                         return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
                     },
-                    message -> {});
+                    serverMsg -> {});
             controller.handleServerMessage(start);
             controller.handleServerMessage(new ServerMsg.Left(0));
 
@@ -102,7 +102,7 @@ class DodgeControllerTest {
                         drawnCharacters.add(character);
                         return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
                     },
-                    message -> {});
+                    serverMsg -> {});
 
             // when
             render(controller);
@@ -113,35 +113,122 @@ class DodgeControllerTest {
     }
 
     @Test
-    @DisplayName("방향 집합이 바뀔 때만 단일·대각선·정지 입력을 보낸다")
-    void sendsOnlyChangedDirections() throws Exception {
-        // given
-        List<ClientMsg> sent = new ArrayList<>();
+    @DisplayName("프레임 이후 누른 방향은 다음 프레임을 기다리지 않고 전송한다")
+    void sendsCurrentKeysBetweenFrames() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<ClientMsg> sent = new ArrayList<>();
             DodgeController controller = createController(sent);
             controller.handleServerMessage(new ServerMsg.Start(List.of()));
-            Set<Direction> pressed = EnumSet.of(Direction.RIGHT);
+            controller.updateFrame(Set.of());
+            List<ClientMsg> beforeSendCycle = List.copyOf(sent);
 
             // when
-            controller.sendPendingInput(pressed);
-            controller.sendPendingInput(pressed);
-            pressed.add(Direction.UP);
-            controller.sendPendingInput(pressed);
-            pressed.clear();
-            controller.sendPendingInput(pressed);
-            controller.sendPendingInput(pressed);
-        });
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
 
-        // then
-        assertThat(sent)
-                .containsExactly(
-                        new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)),
-                        new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT, Direction.UP)),
-                        new ClientMsg.GameMoveInput(Set.of()));
+            // then
+            assertThat(beforeSendCycle).isEmpty();
+            assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+        });
     }
 
     @Test
-    @DisplayName("START 전에는 입력을 막고 이동 중 화면을 비활성화하면 한 번만 정지한다")
+    @DisplayName("대각선 입력은 두 방향을 함께 보낸다")
+    void sendsBothDirectionsForDiagonalInput() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<ClientMsg> sent = new ArrayList<>();
+            DodgeController controller = createController(sent);
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+
+            // when
+            controller.sendPendingInput(Set.of(Direction.RIGHT, Direction.UP));
+
+            // then
+            assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT, Direction.UP)));
+        });
+    }
+
+    @Test
+    @DisplayName("같은 방향을 유지하면 전송 주기가 다시 와도 중복해서 보내지 않는다")
+    void skipsUnchangedMoveInput() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<ClientMsg> sent = new ArrayList<>();
+            DodgeController controller = createController(sent);
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
+            sent.clear();
+
+            // when
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
+
+            // then
+            assertThat(sent).isEmpty();
+        });
+    }
+
+    @Test
+    @DisplayName("누른 키가 없어지면 빈 방향을 한 번 보낸다")
+    void sendsEmptyInputWhenKeysAreReleased() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<ClientMsg> sent = new ArrayList<>();
+            DodgeController controller = createController(sent);
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
+            sent.clear();
+
+            // when
+            controller.sendPendingInput(Set.of());
+            controller.sendPendingInput(Set.of());
+
+            // then
+            assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of()));
+        });
+    }
+
+    @Test
+    @DisplayName("경기 시작 전에는 방향 입력을 보내지 않는다")
+    void doesNotSendMoveInputBeforeStart() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<ClientMsg> sent = new ArrayList<>();
+            DodgeController controller = createController(sent);
+
+            // when
+            controller.sendPendingInput(Set.of(Direction.RIGHT));
+
+            // then
+            assertThat(sent).isEmpty();
+        });
+    }
+
+    @Test
+    @DisplayName("키 수집 집합이 바뀌어도 직전 전송 값은 유지된다")
+    void snapshotsLastSentDirections() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<ClientMsg> sent = new ArrayList<>();
+            DodgeController controller = createController(sent);
+            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            Set<Direction> pressed = EnumSet.of(Direction.RIGHT);
+            controller.sendPendingInput(pressed);
+
+            // when
+            pressed.clear();
+            controller.sendPendingInput(pressed);
+
+            // then
+            assertThat(sent)
+                    .containsExactly(
+                            new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)),
+                            new ClientMsg.GameMoveInput(Set.of()));
+        });
+    }
+
+    @Test
+    @DisplayName("이동 중 화면을 비활성화하면 한 번만 정지하고 이후 입력을 막는다")
     void stopsOnceOnDeactivation() throws Exception {
         // given
         List<ClientMsg> sent = new ArrayList<>();
@@ -149,7 +236,6 @@ class DodgeControllerTest {
             DodgeController controller = createController(sent);
 
             // when
-            controller.sendPendingInput(Set.of(Direction.LEFT));
             controller.handleServerMessage(new ServerMsg.Start(List.of()));
             controller.sendPendingInput(Set.of());
             controller.sendPendingInput(Set.of(Direction.UP));
