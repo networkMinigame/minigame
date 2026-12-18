@@ -60,7 +60,8 @@ record PlayerMotion(Position start, double vx, double vy) {
     private boolean collidesInSegment(DogWaves.Dog dog, long tickStartMillis, double fromMillis, double untilMillis) {
         Position startPosition = positionAfterMillis(fromMillis - tickStartMillis);
         Position endPosition = positionAfterMillis(untilMillis - tickStartMillis);
-        return DogCollision.collidesWithPlayer(dog, fromMillis, untilMillis, startPosition, endPosition);
+        PlayerStep step = new PlayerStep(startPosition, endPosition, fromMillis, untilMillis);
+        return DogCollision.collidesWithPlayer(dog, step);
     }
 
     private static double wallContactTimeMillis(long tickStartMillis, double coordinate, double velocity) {
