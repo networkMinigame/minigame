@@ -51,7 +51,7 @@ ClientMain은 이름 입력 뒤 LobbyAssetLoader와 DodgeAssetLoader, 로딩 배
 - ScreenRouter는 GAME_MOVE_STATE를 다른 일반 메시지와 같이 현재 화면에 전달한다. DodgeController가 이동 상태를 반영하고 로비와 로딩 화면은 이 메시지를 무시한다.
 - DodgeState는 START의 참가자 ID·이름·색상과 시작 위치를 저장한다. 처음에는 아래를 보고, 이후에는 EDT에서 본인을 포함한 각 참가자의 좌표와 방향을 서버 값으로 갱신한다. LEFT를 받으면 해당 참가자를 명단에서 제거하고, 이동 상태는 명단에 있는 ID에만 반영한다. DodgeView는 매 프레임 최신 위치와 방향에 맞는 고양이 그림을 표시한다.
 - DodgeViewport는 배경 비율을 유지하고 중앙 정사각형에 5×5 경기 좌표를 변환한다. View는 파일·소켓을 다루지 않는다.
-- ScreenRouter는 [DOG_WAVE_STATE](thread-diagram/v2/server.md#돌진-피하기-강아지-상태)를 공통 경로로 현재 화면에 전달한다. 로비와 로딩 화면은 이 메시지를 무시한다. DodgeController는 EDT에서 현재 경기의 강아지 목록을 통째로 교체한다. DogWaveRenderer는 예고 줄과 대기 그림 또는 서버 좌표의 돌진 그림을 고양이보다 먼저 그린다. 새 경기 화면은 빈 목록으로 시작한다.
+- ScreenRouter는 [DOG_WAVE_STATE](thread-diagram/v2/server.md#돌진-피하기-강아지-상태)를 공통 경로로 현재 화면에 전달한다. 로비와 로딩 화면은 이 메시지를 무시한다. DodgeController는 EDT에서 현재 경기의 강아지 목록을 통째로 교체한다. DodgeView는 경기장 배경 위에 서버와 같은 칸 좌표로 5×5 격자를 그린다. DogWaveRenderer는 예고 줄과 대기 그림 또는 서버 좌표의 돌진 그림을 고양이보다 먼저 그린다. 새 경기 화면은 빈 목록으로 시작한다.
 
 ## 화면별 코드 구성
 

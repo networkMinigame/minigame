@@ -27,6 +27,7 @@ class DogWaveRenderingTest {
     void skipsUnsupportedWarning() throws Exception {
         // given
         BufferedImage output = image(500, 500);
+        BufferedImage empty = image(500, 500);
         ServerMsg.DogWaveState wave = new ServerMsg.DogWaveState(List.of(
                 new DogState(1, Direction.UP, 1, DogState.Phase.WARNING, 1.5, 5),
                 new DogState(2, Direction.RIGHT, 2, DogState.Phase.CHARGING, 2, 2.5)));
@@ -34,12 +35,13 @@ class DogWaveRenderingTest {
         // when
         SwingUtilities.invokeAndWait(() -> {
             DodgeController controller = startGame();
+            paint(controller, empty);
             controller.handleServerMessage(wave);
             paint(controller, output);
         });
 
         // then
-        assertThat(pixel(output, 1.5, 5)).isEqualTo(Color.BLACK.getRGB());
+        assertThat(pixel(output, 1.5, 5)).isEqualTo(pixel(empty, 1.5, 5));
         assertThat(pixel(output, 2, 2.5)).isEqualTo(Color.BLUE.getRGB());
     }
 
@@ -54,11 +56,13 @@ class DogWaveRenderingTest {
         DogState ready = new DogState(1, direction, 1, DogState.Phase.WARNING, startX, startY);
         DogState running = new DogState(1, direction, 1, DogState.Phase.CHARGING, x, y);
         BufferedImage warning = image(width, height);
+        BufferedImage empty = image(width, height);
         BufferedImage charge = image(width, height);
 
         // when
         SwingUtilities.invokeAndWait(() -> {
             DodgeController controller = startGame();
+            paint(controller, empty);
             controller.handleServerMessage(new ServerMsg.DogWaveState(List.of(ready)));
             paint(controller, warning);
             controller.handleServerMessage(new ServerMsg.DogWaveState(List.of(running)));
@@ -66,12 +70,21 @@ class DogWaveRenderingTest {
         });
 
         // then
-        assertThat(pixel(warning, startX, startY)).isEqualTo(Color.YELLOW.getRGB());
+        double waitingX = startX - direction.dx() * 0.35;
+        double waitingY = startY - direction.dy() * 0.35;
+        assertThat(pixel(warning, waitingX, waitingY)).isEqualTo(Color.YELLOW.getRGB());
+        if (direction == Direction.DOWN) {
+            assertThat(pixel(warning, startX, startY)).isEqualTo(Color.YELLOW.getRGB());
+            assertThat(pixel(warning, startX, startY + 0.1)).isNotEqualTo(Color.YELLOW.getRGB());
+        } else {
+            assertThat(pixel(warning, startX, startY)).isNotEqualTo(Color.YELLOW.getRGB());
+        }
         assertThat(pixel(warning, x, y))
-                .isNotIn(Color.BLACK.getRGB(), RUN_COLORS.get(direction).getRGB());
+                .isNotIn(pixel(empty, x, y), RUN_COLORS.get(direction).getRGB());
         assertThat(pixel(warning, 3.5, 3.5)).isEqualTo(Color.BLACK.getRGB());
         assertThat(pixel(charge, x, y)).isEqualTo(RUN_COLORS.get(direction).getRGB());
-        assertThat(pixel(charge, startX, startY)).isEqualTo(Color.BLACK.getRGB());
+        assertThat(pixel(charge, startX, startY)).isEqualTo(pixel(empty, startX, startY));
+        assertThat(pixel(charge, waitingX, waitingY)).isEqualTo(pixel(empty, waitingX, waitingY));
     }
 
     @Test
@@ -79,6 +92,7 @@ class DogWaveRenderingTest {
     void startsNewScreenWithoutOldWaves() throws Exception {
         // given
         BufferedImage before = image(800, 800);
+        BufferedImage empty = image(800, 800);
         BufferedImage after = image(800, 800);
         ServerMsg.DogWaveState wave = new ServerMsg.DogWaveState(List.of(
                 new DogState(1, Direction.RIGHT, 1, DogState.Phase.CHARGING, 2, 1.5),
@@ -87,6 +101,7 @@ class DogWaveRenderingTest {
         // when
         SwingUtilities.invokeAndWait(() -> {
             DodgeController first = startGame();
+            paint(first, empty);
             first.handleServerMessage(wave);
             paint(first, before);
             first.deactivate();
@@ -95,9 +110,9 @@ class DogWaveRenderingTest {
 
         // then
         assertThat(pixel(before, 2, 1.5)).isEqualTo(Color.BLUE.getRGB());
-        assertThat(pixel(before, 2.5, 0)).isEqualTo(Color.YELLOW.getRGB());
-        assertThat(pixel(after, 2, 1.5)).isEqualTo(Color.BLACK.getRGB());
-        assertThat(pixel(after, 2.5, 0)).isEqualTo(Color.BLACK.getRGB());
+        assertThat(pixel(before, 2.5, -0.35)).isEqualTo(Color.YELLOW.getRGB());
+        assertThat(pixel(after, 2, 1.5)).isEqualTo(pixel(empty, 2, 1.5));
+        assertThat(pixel(after, 2.5, -0.35)).isEqualTo(pixel(empty, 2.5, -0.35));
     }
 
     // 정사각형 배경의 중앙 80%가 5칸이다. 실제 변환 코드와 독립적으로 기대 위치를 계산한다.

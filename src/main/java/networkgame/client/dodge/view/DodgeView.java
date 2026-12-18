@@ -1,10 +1,12 @@
 package networkgame.client.dodge.view;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.util.Comparator;
 import java.util.List;
@@ -13,12 +15,18 @@ import java.util.function.Supplier;
 import javax.swing.JPanel;
 import networkgame.client.dodge.model.DodgePlayer;
 import networkgame.client.dodge.view.assets.DodgeAssets;
+import networkgame.game.dodge.DodgeArena;
 import networkgame.protocol.Direction;
 import networkgame.protocol.DogState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class DodgeView extends JPanel {
+    private static final Color GRID_OUTLINE = new Color(36, 59, 32, 160);
+    private static final Color GRID_COLOR = new Color(255, 255, 240, 225);
+    private static final float GRID_LINE_WIDTH_CELLS = 0.05f;
+    private static final float MIN_GRID_LINE_PIXELS = 3f;
+    private static final float OUTLINE_WIDTH_PIXELS = 1f;
     private static final Logger log = LoggerFactory.getLogger(DodgeView.class);
     private final Supplier<List<DodgePlayer>> players;
     private final Supplier<List<DogState>> dogs;
@@ -63,6 +71,7 @@ public final class DodgeView extends JPanel {
                     (int) Math.round(viewport.backgroundWidth()),
                     (int) Math.round(viewport.backgroundHeight()),
                     null);
+            drawGrid(canvas, viewport);
             DogWaveRenderer.draw(canvas, viewport, assets.dogs(), dogs.get());
             List<DodgePlayer> sortedPlayers = players.get().stream()
                     .sorted(Comparator.comparingDouble(DodgePlayer::y))
@@ -72,6 +81,42 @@ public final class DodgeView extends JPanel {
             }
         } finally {
             canvas.dispose();
+        }
+    }
+
+    private static Path2D createGridPath(DodgeViewport viewport) {
+        int cells = DodgeArena.GRID_SIZE;
+        double left = viewport.toScreenX(0);
+        double top = viewport.toScreenY(0);
+        double right = viewport.toScreenX(cells);
+        double bottom = viewport.toScreenY(cells);
+        Path2D grid = new Path2D.Double();
+        for (int i = 0; i <= cells; i++) {
+            double x = viewport.toScreenX(i);
+            double y = viewport.toScreenY(i);
+            grid.moveTo(x, top);
+            grid.lineTo(x, bottom);
+            grid.moveTo(left, y);
+            grid.lineTo(right, y);
+        }
+        return grid;
+    }
+
+    private static void drawGrid(Graphics2D canvas, DodgeViewport viewport) {
+        Path2D grid = createGridPath(viewport);
+        Graphics2D floor = (Graphics2D) canvas.create();
+        try {
+            floor.clip(grid.getBounds2D());
+            floor.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            float lineWidth = Math.max(MIN_GRID_LINE_PIXELS, (float) viewport.cellSize() * GRID_LINE_WIDTH_CELLS);
+            floor.setColor(GRID_OUTLINE);
+            floor.setStroke(new BasicStroke(lineWidth + 2 * OUTLINE_WIDTH_PIXELS));
+            floor.draw(grid);
+            floor.setColor(GRID_COLOR);
+            floor.setStroke(new BasicStroke(lineWidth));
+            floor.draw(grid);
+        } finally {
+            floor.dispose();
         }
     }
 
