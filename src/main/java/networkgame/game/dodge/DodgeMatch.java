@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
@@ -21,10 +22,15 @@ public final class DodgeMatch implements MiniGame {
     public record Participant(
             int playerId, String name, int character, DodgeArena.Position position, Direction facingDirection) {}
 
+    private final DogWaves dogWaves;
     private List<Participant> participants;
     private final Map<Integer, Set<Direction>> pressedDirectionsByPlayerId = new HashMap<>();
 
     public DodgeMatch(List<PlayerInfo> lobbyPlayers) {
+        this(lobbyPlayers, RandomGenerator.getDefault());
+    }
+
+    public DodgeMatch(List<PlayerInfo> lobbyPlayers, RandomGenerator random) {
         List<PlayerInfo> playersAtStart = List.copyOf(lobbyPlayers);
         List<DodgeArena.Position> startingPositions = DodgeArena.startingPositionsFor(playersAtStart.size());
         requireUniquePlayerIds(playersAtStart);
@@ -37,6 +43,7 @@ public final class DodgeMatch implements MiniGame {
         }
 
         participants = List.copyOf(participantsWithStartingPositions);
+        dogWaves = new DogWaves(random);
     }
 
     private static void requireUniquePlayerIds(List<PlayerInfo> players) {
@@ -61,6 +68,12 @@ public final class DodgeMatch implements MiniGame {
     @Override
     public void updateGame(long elapsedMillis) {
         movePlayers(elapsedMillis);
+        dogWaves.advance(elapsedMillis);
+    }
+
+    /** 예고 중이거나 돌진 중인 강아지들의 현재 상태를 변경 불가능한 목록으로 반환한다. */
+    public List<DogCharge> dogCharges() {
+        return dogWaves.snapshot();
     }
 
     /** 지난 갱신 이후 경과 시간(밀리초)만큼 이동한다. 시계 조회와 대기는 호출자가 담당한다. */
