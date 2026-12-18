@@ -1,5 +1,6 @@
 package networkgame.game.train;
 
+import java.util.List;
 import networkgame.protocol.Direction;
 
 /** 좌표는 resources/train/layout.json의 객차 픽셀이고, 위치는 양발 사이의 바닥점이다. */
@@ -32,9 +33,26 @@ public final class TrainCarriage {
 
     public static final int PASSENGER_APPEARANCE_COUNT = 4;
 
+    // 승객 자리마다 이 확률로 복도를 고르고, 나머지는 빈 좌석을 고른다.
+    public static final double AISLE_PICK_RATIO = 0.5;
+    // 출처: resources/train/carriage.png. 발은 쿠션 위, 깊이는 좌석 다리가 바닥에 닿는 y, 방향은 등받이 반대쪽이다.
+    private static final double SEAT_FOOT_Y = 495;
+    private static final double SEAT_DEPTH_Y = 585;
+    public static final List<PassengerSpot> SEATS = List.of(
+            seatAt(315, Direction.RIGHT),
+            seatAt(665, Direction.RIGHT),
+            seatAt(930, Direction.LEFT),
+            seatAt(1270, Direction.RIGHT),
+            seatAt(1510, Direction.RIGHT),
+            seatAt(1790, Direction.LEFT));
+
     public record FootPosition(double x, double y) {}
 
     private TrainCarriage() {}
+
+    private static PassengerSpot seatAt(double footX, Direction facing) {
+        return new PassengerSpot(new FootPosition(footX, SEAT_FOOT_Y), SEAT_DEPTH_Y, facing);
+    }
 
     public static boolean canStartWith(int playerCount) {
         return playerCount >= MIN_PLAYERS && playerCount <= MAX_PLAYERS;
