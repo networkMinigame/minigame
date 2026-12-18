@@ -90,24 +90,37 @@ public final class TrainView extends JPanel {
         canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     }
 
-    // 칸은 START 순서대로 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래다. 나간 참가자의 칸은 비워 두어 다른 칸이 밀리지 않는다.
     private void drawPlayerCell(Graphics2D canvas, TrainPlayer player) {
-        Graphics2D cell = (Graphics2D) canvas.create();
+        Graphics2D cell = openCell(canvas, player.startOrder());
         try {
-            int cellColumn = player.startOrder() % GRID_COLUMNS;
-            int cellRow = player.startOrder() / GRID_COLUMNS;
-            cell.translate(cellColumn * CELL_WIDTH, cellRow * CELL_HEIGHT);
-            // 객차가 칸 밖으로 넘치지 않게 자른다.
-            cell.clipRect(0, 0, CELL_WIDTH, CELL_HEIGHT);
-            // 카메라가 오른쪽으로 가면 객차는 왼쪽으로 밀려 보이므로 반대 방향으로 옮긴다.
-            // 이후에는 layout.json의 좌표(객차 픽셀)를 그대로 넣어 그린다.
-            cell.translate(-TrainCamera.leftXFollowing(player.x()), 0);
-            cell.drawImage(trainAssets.carriage(), 0, 0, null);
-            drawPassengers(cell, passengersOfPlayer.apply(player.playerId()));
-            drawPlayer(cell, player);
+            followWithCamera(cell, player);
+            drawCarriageScene(cell, player);
         } finally {
             cell.dispose();
         }
+    }
+
+    // 칸은 START 순서대로 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래다. 나간 참가자의 칸은 비워 두어 다른 칸이 밀리지 않는다.
+    // 객차가 칸 밖으로 넘치지 않게 칸 크기로 자른다.
+    private static Graphics2D openCell(Graphics2D canvas, int startOrder) {
+        int cellColumn = startOrder % GRID_COLUMNS;
+        int cellRow = startOrder / GRID_COLUMNS;
+        Graphics2D cell = (Graphics2D) canvas.create();
+        cell.translate(cellColumn * CELL_WIDTH, cellRow * CELL_HEIGHT);
+        cell.clipRect(0, 0, CELL_WIDTH, CELL_HEIGHT);
+        return cell;
+    }
+
+    // 카메라가 오른쪽으로 가면 객차는 왼쪽으로 밀려 보이므로 반대 방향으로 옮긴다.
+    // 이후에는 layout.json의 좌표(객차 픽셀)를 그대로 넣어 그린다.
+    private static void followWithCamera(Graphics2D cell, TrainPlayer player) {
+        cell.translate(-TrainCamera.leftXFollowing(player.x()), 0);
+    }
+
+    private void drawCarriageScene(Graphics2D cell, TrainPlayer player) {
+        cell.drawImage(trainAssets.carriage(), 0, 0, null);
+        drawPassengers(cell, passengersOfPlayer.apply(player.playerId()));
+        drawPlayer(cell, player);
     }
 
     private void drawPassengers(Graphics2D cell, List<Passenger> passengers) {
