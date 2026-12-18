@@ -2,6 +2,7 @@ package networkgame.game.train;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.awt.geom.Rectangle2D;
 import java.util.List;
 import java.util.Set;
 import java.util.SplittableRandom;
@@ -154,19 +155,19 @@ class PassengerGeneratorTest {
     }
 
     @Test
-    @DisplayName("승객끼리 최소 간격을 지킨다")
-    void keepsMinGapBetweenPassengers() {
+    @DisplayName("승객끼리 그림이 겹친 넓이는 작은 쪽 그림의 허용 비율 이하다")
+    void keepsPassengersMostlyVisible() {
         // given
         List<List<Passenger>> generatedPassengers = generatedForManySeeds();
 
         // when
-        double closestGap = generatedPassengers.stream()
-                .mapToDouble(PassengerGeneratorTest::closestGap)
-                .min()
+        double largestOverlapRatio = generatedPassengers.stream()
+                .mapToDouble(PassengerGeneratorTest::largestOverlapRatio)
+                .max()
                 .orElseThrow();
 
         // then
-        assertThat(closestGap).isGreaterThanOrEqualTo(TrainCarriage.PASSENGER_MIN_GAP);
+        assertThat(largestOverlapRatio).isLessThanOrEqualTo(TrainCarriage.PASSENGER_MAX_OVERLAP_RATIO);
     }
 
     @Test
@@ -213,15 +214,31 @@ class PassengerGeneratorTest {
         return IntStream.rangeClosed(first, last).boxed().collect(Collectors.toSet());
     }
 
-    private static double closestGap(List<Passenger> passengers) {
-        double closest = Double.MAX_VALUE;
+    private static double largestOverlapRatio(List<Passenger> passengers) {
+        double largest = 0;
         for (int i = 0; i < passengers.size(); i++) {
             for (int j = i + 1; j < passengers.size(); j++) {
-                TrainCarriage.FootPosition first = passengers.get(i).foot();
-                TrainCarriage.FootPosition second = passengers.get(j).foot();
-                closest = Math.min(closest, Math.hypot(first.x() - second.x(), first.y() - second.y()));
+                Rectangle2D first = boundsOf(passengers.get(i));
+                Rectangle2D second = boundsOf(passengers.get(j));
+                double smallerArea = Math.min(area(first), area(second));
+                double overlapRatio = overlapArea(first, second) / smallerArea;
+                largest = Math.max(largest, overlapRatio);
             }
         }
-        return closest;
+        return largest;
+    }
+
+    private static double overlapArea(Rectangle2D first, Rectangle2D second) {
+        double overlapWidth = Math.min(first.getMaxX(), second.getMaxX()) - Math.max(first.getX(), second.getX());
+        double overlapHeight = Math.min(first.getMaxY(), second.getMaxY()) - Math.max(first.getY(), second.getY());
+        return Math.max(0, overlapWidth) * Math.max(0, overlapHeight);
+    }
+
+    private static double area(Rectangle2D bounds) {
+        return bounds.getWidth() * bounds.getHeight();
+    }
+
+    private static Rectangle2D boundsOf(Passenger passenger) {
+        return TrainPerspective.passengerBounds(passenger.foot(), passenger.depthY());
     }
 }
