@@ -221,7 +221,8 @@ class PassengerGeneratorTest {
                 Rectangle2D first = boundsOf(passengers.get(i));
                 Rectangle2D second = boundsOf(passengers.get(j));
                 double smallerArea = Math.min(PassengerGenerator.area(first), PassengerGenerator.area(second));
-                largest = Math.max(largest, PassengerGenerator.overlapArea(first, second) / smallerArea);
+                double overlapRatio = PassengerGenerator.overlapArea(first, second) / smallerArea;
+                largest = Math.max(largest, overlapRatio);
             }
         }
         return largest;
