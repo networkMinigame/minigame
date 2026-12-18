@@ -216,6 +216,26 @@ class ScreenRouterTest {
         });
     }
 
+    @Test
+    @DisplayName("START 이후 경기 이동 메시지를 현재 경기 화면에 전달한다")
+    void forwardsMovementToCurrentGameScreen() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            TestScreen game = new TestScreen();
+            ScreenRouter router = createRouter(new TestScreen(), new TestScreen(), () -> game, message -> {});
+            ServerMsg.GameMoveState movement = new ServerMsg.GameMoveState(List.of());
+            ServerMsg.Start start = new ServerMsg.Start(List.of());
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+            router.routeServerMessage(start);
+
+            // when
+            router.routeServerMessage(movement);
+
+            // then
+            assertThat(game.messages).containsExactly(start, movement);
+        });
+    }
+
     private static ScreenRouter createRouter(
             ScreenController lobby,
             ScreenController loading,
