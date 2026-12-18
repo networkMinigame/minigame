@@ -1,12 +1,10 @@
-package networkgame.client.minigame.train.view;
+package networkgame.game.train;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import java.awt.geom.Rectangle2D;
 import java.util.List;
-import networkgame.game.train.Passenger;
-import networkgame.game.train.TrainCarriage;
 import networkgame.protocol.Direction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -80,23 +78,25 @@ class TrainPerspectiveTest {
     @DisplayName("승객 그림 크기는 발 y가 아니라 깊이 y로 정한다")
     void sizesPassengerByDepth() {
         // given
-        Passenger rackPassenger = passengerAt(0, 300, 140, 640);
+        TrainCarriage.FootPosition rackFoot = new TrainCarriage.FootPosition(300, 140);
+        double rackDepthY = 640;
 
         // when
-        Rectangle2D bounds = TrainPerspective.passengerBounds(rackPassenger);
+        Rectangle2D bounds = TrainPerspective.passengerBounds(rackFoot, rackDepthY);
 
         // then
-        assertThat(bounds.getWidth()).isEqualTo(TrainPerspective.passengerSizeAt(640));
+        assertThat(bounds.getWidth()).isEqualTo(TrainPerspective.passengerSizeAt(rackDepthY));
     }
 
     @Test
     @DisplayName("승객 그림은 발밑 가운데가 발 좌표에 오도록 놓는다")
     void placesPassengerSpriteOnFoot() {
         // given
-        Passenger rackPassenger = passengerAt(0, 300, 140, 640);
+        TrainCarriage.FootPosition rackFoot = new TrainCarriage.FootPosition(300, 140);
+        double rackDepthY = 640;
 
         // when
-        Rectangle2D bounds = TrainPerspective.passengerBounds(rackPassenger);
+        Rectangle2D bounds = TrainPerspective.passengerBounds(rackFoot, rackDepthY);
 
         // then
         assertThat(List.of(bounds.getCenterX(), bounds.getMaxY())).containsExactly(300.0, 140.0);

@@ -11,6 +11,7 @@ import javax.swing.*;
 import networkgame.client.minigame.train.model.TrainPlayer;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.game.train.Passenger;
+import networkgame.game.train.TrainPerspective;
 import networkgame.protocol.Direction;
 
 /** 열차 승객 세기 화면. 2×2로 나눠 왼쪽 위 칸에 내 시점을 그리고, 나머지는 배경색으로 둔다. */
@@ -105,7 +106,7 @@ public final class TrainView extends JPanel {
 
     private void drawPassengers(Graphics2D cell, List<Passenger> passengers) {
         for (Passenger passenger : TrainPerspective.backToFront(passengers)) {
-            Rectangle2D bounds = TrainPerspective.passengerBounds(passenger);
+            Rectangle2D bounds = TrainPerspective.passengerBounds(passenger.foot(), passenger.depthY());
             BufferedImage sprite = trainAssets.passengerIdle(passenger.appearance(), passenger.facingDirection());
             drawAt(cell, sprite, bounds.getX(), bounds.getY(), bounds.getWidth());
         }
