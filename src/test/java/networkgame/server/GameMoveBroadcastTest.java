@@ -23,7 +23,7 @@ class GameMoveBroadcastTest {
     private static final long LOADING_START_MILLIS = -LoadingTiming.MIN_LOADING_MILLIS;
 
     private final SessionManager sessionManager = new SessionManager();
-    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager);
+    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
 
     @Nested
     @DisplayName("강아지 상태 전송")

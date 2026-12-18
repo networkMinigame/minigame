@@ -1,0 +1,33 @@
+package networkgame.server;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.SplittableRandom;
+import java.util.random.RandomGenerator;
+
+/** 범위를 받는 순번 뽑기는 늘 같은 순번을 돌려주고 받은 범위를 기록한다. 나머지 난수는 고정 시드로 만든다. */
+final class FixedIndexRandom implements RandomGenerator {
+    private final int index;
+    private final RandomGenerator seededRandom = new SplittableRandom(0);
+    final List<Integer> requestedBounds = new ArrayList<>();
+
+    FixedIndexRandom(int index) {
+        this.index = index;
+    }
+
+    /** 후보는 MiniGameType 선언 순서라 순번 0이 돌진 피하기다. */
+    static FixedIndexRandom pickingDodge() {
+        return new FixedIndexRandom(0);
+    }
+
+    @Override
+    public int nextInt(int bound) {
+        requestedBounds.add(bound);
+        return index;
+    }
+
+    @Override
+    public long nextLong() {
+        return seededRandom.nextLong();
+    }
+}

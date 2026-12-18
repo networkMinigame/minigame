@@ -102,10 +102,13 @@ class ReconnectControllerTest {
             reconnectedClient.set(connected);
             JFrame nextWindow = new JFrame();
             reconnectedWindow.set(nextWindow);
+            EnumMap<MiniGameType, Supplier<ScreenController>> gameScreens = new EnumMap<>(MiniGameType.class);
+            for (MiniGameType gameType : MiniGameType.values()) {
+                gameScreens.put(gameType, TestScreen::new);
+            }
             ScreenRouter router = new ScreenRouter(
                     Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, TestScreen::new),
-                    new EnumMap<>(
-                            Map.<MiniGameType, Supplier<ScreenController>>of(MiniGameType.DODGE, TestScreen::new)),
+                    gameScreens,
                     connected::send);
             new ClientFrontController(nextWindow, connected, join, router, quitDialogAssets, () -> {}).start();
             started.countDown();

@@ -3,12 +3,11 @@ package networkgame.server;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeMatch;
+import networkgame.game.train.TrainMatch;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.MiniGameType;
@@ -20,7 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class GameManagerTest {
-    private final GameManager manager = new GameManager();
+    private final GameManager manager = new GameManager(FixedIndexRandom.pickingDodge());
     private final List<PlayerInfo> players = List.of(
             new PlayerInfo(3, "Dong9", 2, 836, 470, Direction.DOWN),
             new PlayerInfo(1, "박지호", 0, 956, 470, Direction.LEFT));
@@ -97,20 +96,34 @@ class GameManagerTest {
         Optional<ServerMsg.LoadGame> result = fixedManager.tryStartGame(100, players, sessionIds, 0);
 
         // then
-        assertThat(random.requestedBounds).containsExactly(1);
+        assertThat(random.requestedBounds).containsExactly(2);
         assertThat(result).map(ServerMsg.LoadGame::gameType).contains(MiniGameType.DODGE);
         assertThat(fixedManager.currentGame()).isInstanceOf(DodgeMatch.class);
     }
 
     @ParameterizedTest(name = "{0}명")
     @ValueSource(ints = {2, 3, 4})
-    @DisplayName("돌진 피하기는 2~4명일 때 후보가 된다")
-    void includesDodgeForSupportedPlayerCount(int playerCount) {
+    @DisplayName("돌진 피하기와 열차 승객 세기는 2~4명일 때 후보가 된다")
+    void includesDodgeAndTrainForSupportedPlayerCount(int playerCount) {
         // when
         List<MiniGameType> candidates = GameManager.startableTypes(playerCount);
 
         // then
-        assertThat(candidates).containsExactly(MiniGameType.DODGE);
+        assertThat(candidates).containsExactly(MiniGameType.DODGE, MiniGameType.TRAIN);
+    }
+
+    @Test
+    @DisplayName("두 번째 후보를 뽑으면 열차 승객 세기 경기를 보관한다")
+    void createsTrainMatchWhenTrainIsPicked() {
+        // given
+        GameManager trainManager = new GameManager(new FixedIndexRandom(1));
+
+        // when
+        Optional<ServerMsg.LoadGame> result = trainManager.tryStartGame(100, players, sessionIds, 0);
+
+        // then
+        assertThat(result).map(ServerMsg.LoadGame::gameType).contains(MiniGameType.TRAIN);
+        assertThat(trainManager.currentGame()).isInstanceOf(TrainMatch.class);
     }
 
     @ParameterizedTest(name = "{0}명")
@@ -255,26 +268,5 @@ class GameManagerTest {
         assertThat(result).isEmpty();
         assertThat(manager.currentGame()).isSameAs(original);
         assertThat(manager.phase()).isEqualTo(GamePhase.PLAYING);
-    }
-
-    /** 요청받은 범위를 기록하고 늘 같은 순번을 돌려준다. */
-    private static final class FixedIndexRandom implements RandomGenerator {
-        private final int index;
-        private final List<Integer> requestedBounds = new ArrayList<>();
-
-        private FixedIndexRandom(int index) {
-            this.index = index;
-        }
-
-        @Override
-        public int nextInt(int bound) {
-            requestedBounds.add(bound);
-            return index;
-        }
-
-        @Override
-        public long nextLong() {
-            throw new UnsupportedOperationException("순번 선택만 사용한다.");
-        }
     }
 }

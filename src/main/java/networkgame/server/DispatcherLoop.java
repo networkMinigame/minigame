@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.game.dodge.DogCharge;
@@ -30,7 +31,7 @@ public final class DispatcherLoop implements Runnable {
     private final PlayerManager playerManager = new PlayerManager();
     private final SessionManager sessionManager;
     private Long lastPingMillis;
-    private final GameManager gameManager = new GameManager();
+    private final GameManager gameManager;
     private Long lastGameStateSentMillis;
     private Long lastGameUpdateMillis;
     private final LobbyHostAndReady hostAndReady = new LobbyHostAndReady();
@@ -40,7 +41,13 @@ public final class DispatcherLoop implements Runnable {
 
     /** 서버와 연결 목록을 공유하는 요청 처리 루프를 구성한다. */
     DispatcherLoop(SessionManager sessionManager) {
+        this(sessionManager, RandomGenerator.getDefault());
+    }
+
+    /** 테스트에서 경기 종류를 고정할 수 있게 무작위 생성기만 받는다. GameManager는 밖에 공유되지 않게 여기서 만든다. */
+    DispatcherLoop(SessionManager sessionManager, RandomGenerator random) {
         this.sessionManager = sessionManager;
+        this.gameManager = new GameManager(random);
     }
 
     /**

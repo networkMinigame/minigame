@@ -12,18 +12,21 @@ flowchart TD
     Router --> Screen[현재 ScreenController]
     Lobby[LobbyController] -. implements .-> Screen
     Dodge[DodgeController] -. implements .-> Screen
+    Train[TrainController] -. implements .-> Screen
     Lobby --> LobbyState
     Lobby --> LobbyView
     Dodge --> DodgeState
     Dodge --> DodgeView
     DodgeView --> DodgeViewport
+    Train --> TrainState
+    Train --> TrainView
 ```
 
 실선은 사용·호출 방향이고, implements 점선은 구현 관계다. 화면 변경 알림 점선은 Front가 등록한 콜백이다. Router는 Front나 창을 참조하지 않는다.
 
 ## 역할과 의존 방향
 
-- **ClientMain**은 main 스레드에서 로비·경기 에셋을 읽고 서버에 연결한다. EDT에서는 화면 생성 함수를 Map에 등록하고 Router와 Front를 연결해 실행한다. 실제 화면 생성 함수는 사전 로딩한 에셋을 사용하므로 파일을 다시 읽지 않는다.
+- **ClientMain**은 main 스레드에서 로비·경기 에셋을 읽고 서버에 연결한다. EDT에서는 화면 생성 함수를 Map에 등록하고 Router와 Front를 연결해 실행한다. 로비 화면은 먼저 하나 만들어 로비 생성 함수가 그 인스턴스를 돌려주게 하고, 열차 화면 생성 함수는 그 로비에서 WELCOME으로 받은 내 playerId를 읽는다. 실제 화면 생성 함수는 사전 로딩한 에셋을 사용하므로 파일을 다시 읽지 않는다.
 - **ClientFrontController**는 Client의 메시지·종료 콜백을 등록하고 EDT로 넘긴다. 창·키 수집·공용 타이머·JOIN 전송·거절 안내·연결 종료를 관리한다. 화면별 요청은 Router에 전달하고 화면 변경 알림을 받으면 창 내용을 교체한다. 재접속 작업은 ReconnectController에 맡긴다.
 - **ScreenRouter**는 주입받은 Map에서 화면 생성 함수를 찾아 현재 화면을 선택하고 RoutePhase를 관리한다. 메시지·프레임·입력은 현재 ScreenController 한 곳에만 넘긴다. Client·JFrame·Timer에 직접 의존하지 않는다.
 - **화면 Controller**는 ScreenController를 구현하며 자기 화면의 상태·입력·View만 관리한다. 교체·종료 시 deactivate로 입력 UI를 비활성화한다.
@@ -32,7 +35,7 @@ flowchart TD
 
 ## 에셋과 화면 등록
 
-ClientMain은 이름 입력 뒤 LobbyAssetLoader와 DodgeAssetLoader, 로딩 배경으로 ClientAssets를 준비한다. 경기장 이미지는 로비 에셋에서 읽은 객체를 공유한다. 재접속할 때도 같은 에셋 묶음을 사용한다.
+ClientMain은 이름 입력 뒤 LobbyAssetLoader, DodgeAssetLoader, TrainAssets와 로딩 배경으로 ClientAssets를 준비한다. 경기장 이미지는 로비 에셋에서 읽은 객체를 공유한다. 재접속할 때도 같은 에셋 묶음을 사용한다.
 
 로비·로딩 화면은 Map<ScreenType, Supplier<ScreenController>>로, 경기 화면은 EnumMap<MiniGameType, Supplier<ScreenController>>로 등록한다. LOBBY·LOADING과 모든 MiniGameType의 경기 화면이 있어야 하며, 빠지면 Router 생성 때 실패한다. Router는 로비를 한 번 생성해 보관하고 로딩 취소 시 복귀한다. 로딩 화면과 경기 화면은 새 로딩마다 생성하여 이전 경기 상태를 재사용하지 않는다.
 
@@ -47,9 +50,10 @@ ClientMain은 이름 입력 뒤 LobbyAssetLoader와 DodgeAssetLoader, 로딩 배
 - 화면 생성 실패는 걸린 시간과 함께 ERROR로 기록하며 LOAD_COMPLETE를 보내지 않는다. 로딩 화면에 머물다 서버의 로딩 시간 초과 취소로 로비에 돌아간다. 중복·이전 LOAD_GAME, 준비 화면 없는 START, 다른 loadingId의 취소는 무시한다.
 - RoutePhase는 LOAD_GAME에서 LOBBY → LOADING, START에서 LOADING → GAME, 로딩 취소에서 LOADING → LOBBY로 바뀐다. GAME → LOBBY는 경기 종료 메시지를 정의하는 후속 이슈에서 연결한다.
 - 경기 좌표 계산은 서버가 담당하고 클라이언트는 좌표나 playerId를 입력 메시지에 넣지 않는다.
-- START 이후 DodgeController는 공용 입력 전송 타이머가 전달한 방향 집합이 직전 전송과 다를 때만 GAME_MOVE_INPUT을 보낸다. 모든 방향키를 떼거나 창이 포커스를 잃으면 다음 전송 주기에 빈 집합을 보내고, 이동 중 화면이 비활성화되면 즉시 빈 집합을 전송 큐에 넣는다.
-- ScreenRouter는 GAME_MOVE_STATE를 다른 일반 메시지와 같이 현재 화면에 전달한다. DodgeController가 이동 상태를 반영하고 로비와 로딩 화면은 이 메시지를 무시한다.
+- START 이후 DodgeController와 TrainController는 공용 입력 전송 타이머가 전달한 방향 집합이 직전 전송과 다를 때만 GAME_MOVE_INPUT을 보낸다. 모든 방향키를 떼거나 창이 포커스를 잃으면 다음 전송 주기에 빈 집합을 보내고, 이동 중 화면이 비활성화되면 즉시 빈 집합을 전송 큐에 넣는다.
+- ScreenRouter는 GAME_MOVE_STATE를 다른 일반 메시지와 같이 현재 화면에 전달한다. 경기 화면 Controller가 이동 상태를 반영하고 로비와 로딩 화면은 이 메시지를 무시한다.
 - DodgeState는 START의 참가자 ID·이름·색상과 시작 위치를 저장한다. 처음에는 아래를 보고, 이후에는 EDT에서 본인을 포함한 각 참가자의 좌표와 방향을 서버 값으로 갱신한다. LEFT를 받으면 해당 참가자를 명단에서 제거하고, 이동 상태는 명단에 있는 ID에만 반영한다. DodgeView는 매 프레임 최신 위치와 방향에 맞는 고양이 그림을 표시한다.
+- TrainState는 START의 참가자 ID와 시작 위치를 오른쪽을 보는 상태로 저장하고, 이후 서버 좌표가 직전과 다르면 걷는 중으로 표시한다. LEFT와 이동 상태 반영 규칙은 DodgeState와 같다. TrainView는 2×2 중 왼쪽 위 칸에 내 playerId로 찾은 플레이어의 객차를 그리고 START 전에는 배경만 그린다. 승객은 아직 서버에서 받지 않는다.
 - DodgeViewport는 배경 비율을 유지하고 중앙 정사각형에 5×5 경기 좌표를 변환한다. View는 파일·소켓을 다루지 않는다.
 - ScreenRouter는 [DOG_WAVE_STATE](thread-diagram/v2/server.md#돌진-피하기-강아지-상태)를 공통 경로로 현재 화면에 전달한다. 로비와 로딩 화면은 이 메시지를 무시한다. DodgeController는 EDT에서 현재 경기의 강아지 목록을 통째로 교체한다. DogWaveRenderer는 예고 줄과 대기 그림 또는 서버 좌표의 돌진 그림을 고양이보다 먼저 그린다. 새 경기 화면은 빈 목록으로 시작한다.
 

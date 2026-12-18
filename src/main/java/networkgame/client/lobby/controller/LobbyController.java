@@ -106,6 +106,10 @@ public final class LobbyController implements ScreenController {
         buttons.hide();
     }
 
+    public int localPlayerId() {
+        return state.localPlayerId();
+    }
+
     private void requestStart() {
         log.info("게임 시작 요청 전송");
         send.accept(new ClientMsg.StartRequest());
