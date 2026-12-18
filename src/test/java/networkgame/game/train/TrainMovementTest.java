@@ -14,8 +14,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 class TrainMovementTest {
-    private static final double ENTRY_X = TrainCarriage.ENTRY.x();
-    private static final double ENTRY_Y = TrainCarriage.ENTRY.y();
+    private static final double START_X = TrainCarriage.START.x();
+    private static final double START_Y = TrainCarriage.START.y();
     private static final double PIXELS_PER_SECOND = TrainCarriage.PLAYER_PIXELS_PER_SECOND;
 
     private TrainMatch match;
@@ -41,7 +41,7 @@ class TrainMovementTest {
         match.updateGame(1_000);
 
         // then
-        assertThat(footOf(7)).isEqualTo(new TrainCarriage.FootPosition(ENTRY_X + PIXELS_PER_SECOND, ENTRY_Y));
+        assertThat(footOf(7)).isEqualTo(new TrainCarriage.FootPosition(START_X + PIXELS_PER_SECOND, START_Y));
     }
 
     @Test
@@ -55,7 +55,7 @@ class TrainMovementTest {
         match.updateGame(1_000);
 
         // then
-        assertThat(footOf(7)).isEqualTo(new TrainCarriage.FootPosition(ENTRY_X + PIXELS_PER_SECOND, ENTRY_Y));
+        assertThat(footOf(7)).isEqualTo(new TrainCarriage.FootPosition(START_X + PIXELS_PER_SECOND, START_Y));
     }
 
     @Test
@@ -111,7 +111,7 @@ class TrainMovementTest {
         match.updateGame(1_000);
 
         // then
-        assertThat(footOf(7)).isEqualTo(new TrainCarriage.FootPosition(ENTRY_X + PIXELS_PER_SECOND, ENTRY_Y));
+        assertThat(footOf(7)).isEqualTo(new TrainCarriage.FootPosition(START_X + PIXELS_PER_SECOND, START_Y));
     }
 
     @Test
@@ -121,7 +121,7 @@ class TrainMovementTest {
         match.setPressedDirections(7, Set.of(Direction.LEFT));
 
         // when
-        match.updateGame(1_000);
+        match.updateGame(60_000);
 
         // then
         assertThat(participant(7).foot().x()).isEqualTo(TrainCarriage.PLAYER_MIN_X);
@@ -177,7 +177,7 @@ class TrainMovementTest {
         match.updateGame(1_000);
 
         // then
-        assertThat(participant(7).foot().x()).isEqualTo(ENTRY_X + PIXELS_PER_SECOND);
+        assertThat(participant(7).foot().x()).isEqualTo(START_X + PIXELS_PER_SECOND);
     }
 
     private TrainMatch.Participant participant(int playerId) {
