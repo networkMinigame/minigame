@@ -26,7 +26,8 @@ public final class TrainController implements ScreenController {
     public TrainController(
             TrainAssets trainAssets, CatSpriteLookup catSprites, int localPlayerId, Consumer<ClientMsg> send) {
         this.send = send;
-        view = new TrainView(trainAssets, catSprites, localPlayerId, state::findAll, state::passengersOf);
+        view = new TrainView(
+                trainAssets, catSprites, localPlayerId, state::findAll, state::passengersOf, state::localCount);
         log.info("열차 경기 화면 준비 완료 localPlayerId={}", localPlayerId);
     }
 
