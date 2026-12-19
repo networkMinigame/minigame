@@ -9,12 +9,12 @@ import networkgame.protocol.ClientMsg;
  * <p>EDT에서만 부른다. 보내는 방법은 생성할 때 받아서, 소켓 없이 테스트할 수 있다.</p>
  */
 final class MoveSender {
-    private final Consumer<ClientMsg> send;
+    private final Consumer<ClientMsg> clientMessageSender;
 
     private ClientMsg.Move lastSentMove;
 
-    MoveSender(Consumer<ClientMsg> send) {
-        this.send = send;
+    MoveSender(Consumer<ClientMsg> clientMessageSender) {
+        this.clientMessageSender = clientMessageSender;
     }
 
     void reset() {
@@ -27,7 +27,7 @@ final class MoveSender {
             return;
         }
 
-        send.accept(move);
+        clientMessageSender.accept(move);
         lastSentMove = move;
     }
 }

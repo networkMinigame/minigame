@@ -12,7 +12,7 @@ import networkgame.client.view.StaticBackground;
 
 /** 게시판 배경과 하단의 로딩 진행 바를 그린다. */
 public final class LoadingView extends JPanel {
-    private final StaticBackground background = new StaticBackground();
+    private final StaticBackground staticBackground = new StaticBackground();
     private static final Color BAR_BORDER = new Color(138, 156, 122);
     private static final Color BAR_TRACK = new Color(17, 45, 40);
     private static final Color BAR_FILL = new Color(255, 224, 102);
@@ -50,7 +50,7 @@ public final class LoadingView extends JPanel {
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
             canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            background.paint(canvas, this, base -> base.drawImage(loadingBackground, x, y, width, height, null));
+            staticBackground.paint(canvas, this, base -> base.drawImage(loadingBackground, x, y, width, height, null));
             drawProgressBar(canvas, layout);
         } finally {
             canvas.dispose();
@@ -64,9 +64,9 @@ public final class LoadingView extends JPanel {
     private void drawProgressBar(Graphics2D canvas, LoadingBackgroundLayout background) {
         LoadingBarLayout bar = LoadingBarLayout.fitToBackground(background, progress);
         canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        fillRoundedBar(canvas, bar.border(), BAR_BORDER);
-        fillRoundedBar(canvas, bar.track(), BAR_TRACK);
-        fillRoundedBar(canvas, bar.fill(), BAR_FILL);
+        fillRoundedBar(canvas, bar.borderBounds(), BAR_BORDER);
+        fillRoundedBar(canvas, bar.trackBounds(), BAR_TRACK);
+        fillRoundedBar(canvas, bar.fillBounds(), BAR_FILL);
     }
 
     private void fillRoundedBar(Graphics2D canvas, LoadingBarLayout.Bounds bounds, Color color) {

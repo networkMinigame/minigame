@@ -20,40 +20,43 @@ import org.slf4j.LoggerFactory;
 
 public final class TrainController implements ScreenController {
     private static final Logger log = LoggerFactory.getLogger(TrainController.class);
-    private final TrainState state = new TrainState();
-    private final TrainView view;
-    private final Consumer<Effect> play;
-    private final Consumer<ClientMsg> send;
+    private final TrainState trainState = new TrainState();
+    private final TrainView trainView;
+    private final Consumer<Effect> effectPlayer;
+    private final Consumer<ClientMsg> clientMessageSender;
     private final GameMoveSender gameMoveSender;
 
     public TrainController(
-            TrainAssets trainAssets, CatSpriteLookup catSprites, int localPlayerId, Consumer<ClientMsg> send) {
-        this(trainAssets, catSprites, localPlayerId, send, ignored -> {});
+            TrainAssets trainAssets,
+            CatSpriteLookup catSpriteLookup,
+            int localPlayerId,
+            Consumer<ClientMsg> clientMessageSender) {
+        this(trainAssets, catSpriteLookup, localPlayerId, clientMessageSender, ignored -> {});
     }
 
     public TrainController(
             TrainAssets trainAssets,
-            CatSpriteLookup catSprites,
+            CatSpriteLookup catSpriteLookup,
             int localPlayerId,
-            Consumer<ClientMsg> send,
-            Consumer<Effect> play) {
-        this.play = play;
-        this.send = send;
-        gameMoveSender = new GameMoveSender(MiniGameType.TRAIN, send);
-        view = new TrainView(
+            Consumer<ClientMsg> clientMessageSender,
+            Consumer<Effect> effectPlayer) {
+        this.effectPlayer = effectPlayer;
+        this.clientMessageSender = clientMessageSender;
+        gameMoveSender = new GameMoveSender(MiniGameType.TRAIN, clientMessageSender);
+        trainView = new TrainView(
                 trainAssets,
-                catSprites,
+                catSpriteLookup,
                 localPlayerId,
-                state::findAll,
-                state::passengersOf,
-                state::localCount,
+                trainState::findAll,
+                trainState::passengersOf,
+                trainState::localCount,
                 this::remainingSeconds);
         log.info("열차 경기 화면 준비 완료 localPlayerId={}", localPlayerId);
     }
 
     @Override
     public JComponent view() {
-        return view;
+        return trainView;
     }
 
     @Override
@@ -64,7 +67,7 @@ public final class TrainController implements ScreenController {
     @Override
     public void handleServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
-            case ServerMsg.GameMoveState movement -> state.moveAll(movement.players());
+            case ServerMsg.GameMoveState movement -> trainState.moveAll(movement.players());
             case ServerMsg.Left left -> removeLeftPlayer(left);
             case ServerMsg.Start start -> startMatch(start);
             case ServerMsg.TrainPassengers trainPassengers -> placePassengers(trainPassengers);
@@ -73,26 +76,26 @@ public final class TrainController implements ScreenController {
     }
 
     private void removeLeftPlayer(ServerMsg.Left left) {
-        state.removeByPlayerId(left.id());
+        trainState.removeByPlayerId(left.id());
         log.info(
                 "열차 경기 참가자 퇴장 playerId={} remaining={}",
                 left.id(),
-                state.findAll().size());
+                trainState.findAll().size());
     }
 
     private void startMatch(ServerMsg.Start start) {
-        if (!state.start(start.players())) {
+        if (!trainState.start(start.players())) {
             log.debug("중복 START 무시");
             return;
         }
-        state.startTimer(System.nanoTime());
-        play.accept(Effect.TRAIN_DOOR);
+        trainState.startTimer(System.nanoTime());
+        effectPlayer.accept(Effect.TRAIN_DOOR);
         gameMoveSender.activate();
-        log.info("열차 경기 시작 상태 반영 participants={}", state.findAll());
+        log.info("열차 경기 시작 상태 반영 participants={}", trainState.findAll());
     }
 
     private void placePassengers(ServerMsg.TrainPassengers trainPassengers) {
-        state.placePassengers(trainPassengers.players());
+        trainState.placePassengers(trainPassengers.players());
         log.info("열차 승객 배치 반영 players={}", trainPassengers.players().size());
     }
 
@@ -100,29 +103,29 @@ public final class TrainController implements ScreenController {
     public void onKeyPresses(List<Direction> presses) {
         if (!gameMoveSender.isActive()) return;
 
-        int previousCount = state.localCount();
+        int previousCount = trainState.localCount();
         // 0에서 ↓ 다음 ↑를 누르면 1이 되므로 같은 프레임 안에서도 순서를 지킨다.
         for (Direction direction : presses) {
-            if (direction == Direction.UP) state.countUp();
-            if (direction == Direction.DOWN) state.countDown();
+            if (direction == Direction.UP) trainState.countUp();
+            if (direction == Direction.DOWN) trainState.countDown();
         }
-        int count = state.localCount();
+        int count = trainState.localCount();
         if (count == previousCount) return;
-        send.accept(new ClientMsg.TrainCount(count));
-        play.accept(count > previousCount ? Effect.TRAIN_COUNT_UP : Effect.TRAIN_COUNT_DOWN);
+        clientMessageSender.accept(new ClientMsg.TrainCount(count));
+        effectPlayer.accept(count > previousCount ? Effect.TRAIN_COUNT_UP : Effect.TRAIN_COUNT_DOWN);
     }
 
     @Override
     public void updateFrame(Set<Direction> pressed) {
-        view.repaint();
+        trainView.repaint();
     }
 
     private int remainingSeconds() {
-        return state.remainingSeconds(System.nanoTime());
+        return trainState.remainingSeconds(System.nanoTime());
     }
 
     int localCount() {
-        return state.localCount();
+        return trainState.localCount();
     }
 
     @Override

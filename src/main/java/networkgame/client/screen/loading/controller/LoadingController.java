@@ -15,30 +15,32 @@ import networkgame.protocol.ServerMsg;
 
 /** 로딩 진행 표시와 튜토리얼 카운트다운을 공용 프레임 타이머로 갱신한다. */
 public final class LoadingController implements LoadingScreen {
-    private final LoadingStageView view;
-    private final Map<MiniGameType, BufferedImage> tutorials;
-    private final LongSupplier nowNanos;
-    private final LoadingProgress progress;
+    private final LoadingStageView loadingStageView;
+    private final Map<MiniGameType, BufferedImage> tutorialImagesByGameType;
+    private final LongSupplier nanoTimeSupplier;
+    private final LoadingProgress loadingProgress;
     private BufferedImage tutorialImage;
     private Runnable onTutorialFinished;
 
     public LoadingController(
-            BufferedImage loadingBackground, Map<MiniGameType, BufferedImage> tutorials, LongSupplier nowNanos) {
-        this.tutorials = Map.copyOf(tutorials);
-        this.nowNanos = nowNanos;
-        progress = new LoadingProgress(nowNanos.getAsLong());
-        view = new LoadingStageView(loadingBackground);
+            BufferedImage loadingBackground,
+            Map<MiniGameType, BufferedImage> tutorialImagesByGameType,
+            LongSupplier nanoTimeSupplier) {
+        this.tutorialImagesByGameType = Map.copyOf(tutorialImagesByGameType);
+        this.nanoTimeSupplier = nanoTimeSupplier;
+        loadingProgress = new LoadingProgress(nanoTimeSupplier.getAsLong());
+        loadingStageView = new LoadingStageView(loadingBackground);
     }
 
     @Override
     public void prepareTutorial(MiniGameType gameType, Runnable onTutorialFinished) {
-        tutorialImage = Objects.requireNonNull(tutorials.get(gameType), "경기 튜토리얼 이미지가 필요합니다.");
+        tutorialImage = Objects.requireNonNull(tutorialImagesByGameType.get(gameType), "경기 튜토리얼 이미지가 필요합니다.");
         this.onTutorialFinished = onTutorialFinished;
     }
 
     @Override
     public JComponent view() {
-        return view;
+        return loadingStageView;
     }
 
     @Override
@@ -51,28 +53,28 @@ public final class LoadingController implements LoadingScreen {
 
     @Override
     public void updateFrame(Set<Direction> pressed) {
-        long now = nowNanos.getAsLong();
-        if (progress.hasStartedTutorial()) {
+        long now = nanoTimeSupplier.getAsLong();
+        if (loadingProgress.hasStartedTutorial()) {
             updateCountdown(now);
             return;
         }
-        view.showLoadingProgress(progress.loadingFraction(now));
+        loadingStageView.showLoadingProgress(loadingProgress.loadingFraction(now));
         if (canStartTutorial(now)) startTutorial(now);
     }
 
     private boolean canStartTutorial(long nowNanos) {
-        return onTutorialFinished != null && progress.hasFinishedLoading(nowNanos);
+        return onTutorialFinished != null && loadingProgress.hasFinishedLoading(nowNanos);
     }
 
     private void startTutorial(long nowNanos) {
-        progress.startTutorial(nowNanos);
-        view.showTutorial(tutorialImage);
+        loadingProgress.startTutorial(nowNanos);
+        loadingStageView.showTutorial(tutorialImage);
     }
 
     private void updateCountdown(long now) {
         if (onTutorialFinished == null) return;
-        long remainingMillis = progress.remainingTutorialMillis(now);
-        view.showTutorialTime(remainingMillis);
+        long remainingMillis = loadingProgress.remainingTutorialMillis(now);
+        loadingStageView.showTutorialTime(remainingMillis);
         if (remainingMillis == 0) finishTutorial();
     }
 

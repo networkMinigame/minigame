@@ -34,10 +34,10 @@ class DogWaveRenderingTest {
 
         // when
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = startGame();
-            paint(controller, empty);
-            controller.handleServerMessage(wave);
-            paint(controller, output);
+            DodgeController dodgeController = startGame();
+            paint(dodgeController, empty);
+            dodgeController.handleServerMessage(wave);
+            paint(dodgeController, output);
         });
 
         // then
@@ -61,12 +61,12 @@ class DogWaveRenderingTest {
 
         // when
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = startGame();
-            paint(controller, empty);
-            controller.handleServerMessage(new ServerMsg.DogWaveState(List.of(ready)));
-            paint(controller, warning);
-            controller.handleServerMessage(new ServerMsg.DogWaveState(List.of(running)));
-            paint(controller, charge);
+            DodgeController dodgeController = startGame();
+            paint(dodgeController, empty);
+            dodgeController.handleServerMessage(new ServerMsg.DogWaveState(List.of(ready)));
+            paint(dodgeController, warning);
+            dodgeController.handleServerMessage(new ServerMsg.DogWaveState(List.of(running)));
+            paint(dodgeController, charge);
         });
 
         // then
@@ -140,10 +140,10 @@ class DogWaveRenderingTest {
         });
         DodgeAssets assets =
                 new DodgeAssets(sprite(Color.BLACK), new DogSprites(ready, run), List.of(), sprite(Color.GRAY));
-        DodgeController controller =
+        DodgeController dodgeController =
                 new DodgeController(assets, (character, direction) -> sprite(Color.WHITE), ignored -> {});
-        controller.handleServerMessage(new ServerMsg.Start(List.of()));
-        return controller;
+        dodgeController.handleServerMessage(new ServerMsg.Start(List.of()));
+        return dodgeController;
     }
 
     private static BufferedImage sprite(Color color) {
@@ -156,11 +156,11 @@ class DogWaveRenderingTest {
         return new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
     }
 
-    private static void paint(DodgeController controller, BufferedImage output) {
-        controller.view().setSize(output.getWidth(), output.getHeight());
+    private static void paint(DodgeController dodgeController, BufferedImage output) {
+        dodgeController.view().setSize(output.getWidth(), output.getHeight());
         Graphics2D graphics = output.createGraphics();
         try {
-            controller.view().paint(graphics);
+            dodgeController.view().paint(graphics);
         } finally {
             graphics.dispose();
         }

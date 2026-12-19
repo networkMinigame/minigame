@@ -57,34 +57,34 @@ public final class TrainView extends JPanel {
     private static final int TIMER_BADGE_RADIUS = 72;
     private static final Color TIMER_BADGE_FILL = new Color(0x3A, 0x1E, 0x0E, 200);
 
-    private final Map<Integer, CarriageLayer> carriages = new HashMap<>();
+    private final Map<Integer, CarriageLayer> carriageLayers = new HashMap<>();
     private final TrainAssets trainAssets;
-    private final CatSpriteLookup catSprites;
+    private final CatSpriteLookup catSpriteLookup;
     private final int localPlayerId;
-    private final Supplier<List<TrainPlayer>> participants;
-    private final IntFunction<List<PassengerState>> passengersOfPlayer;
-    private final IntSupplier localCount;
-    private final IntSupplier remainingSeconds;
+    private final Supplier<List<TrainPlayer>> trainPlayerSupplier;
+    private final IntFunction<List<PassengerState>> passengerLookup;
+    private final IntSupplier localCountSupplier;
+    private final IntSupplier remainingSecondsSupplier;
     private final BufferedImage counterUpOutline;
     private final BufferedImage counterDownOutline;
 
     public TrainView(
             TrainAssets trainAssets,
-            CatSpriteLookup catSprites,
+            CatSpriteLookup catSpriteLookup,
             int localPlayerId,
-            Supplier<List<TrainPlayer>> participants,
-            IntFunction<List<PassengerState>> passengersOfPlayer,
-            IntSupplier localCount,
-            IntSupplier remainingSeconds) {
+            Supplier<List<TrainPlayer>> trainPlayerSupplier,
+            IntFunction<List<PassengerState>> passengerLookup,
+            IntSupplier localCountSupplier,
+            IntSupplier remainingSecondsSupplier) {
         this.trainAssets = trainAssets;
-        this.catSprites = catSprites;
+        this.catSpriteLookup = catSpriteLookup;
         this.localPlayerId = localPlayerId;
-        this.participants = participants;
-        this.passengersOfPlayer = passengersOfPlayer;
-        this.localCount = localCount;
-        this.remainingSeconds = remainingSeconds;
-        counterUpOutline = solidColorCopy(trainAssets.counterUp(), COUNTER_TEXT_OUTLINE);
-        counterDownOutline = solidColorCopy(trainAssets.counterDown(), COUNTER_TEXT_OUTLINE);
+        this.trainPlayerSupplier = trainPlayerSupplier;
+        this.passengerLookup = passengerLookup;
+        this.localCountSupplier = localCountSupplier;
+        this.remainingSecondsSupplier = remainingSecondsSupplier;
+        counterUpOutline = solidColorCopy(trainAssets.counterUpImage(), COUNTER_TEXT_OUTLINE);
+        counterDownOutline = solidColorCopy(trainAssets.counterDownImage(), COUNTER_TEXT_OUTLINE);
         // PR #86 로딩 화면과 같은 색이라 넘어올 때 남는 영역 색이 바뀌지 않는다.
         setBackground(Color.BLACK);
     }
@@ -97,7 +97,7 @@ public final class TrainView extends JPanel {
         try {
             fitGridToPanel(canvas);
             // START 전에는 참가자가 없어 모든 칸이 배경색으로 남는다.
-            List<TrainPlayer> players = participants.get();
+            List<TrainPlayer> players = trainPlayerSupplier.get();
             removeCarriagesOfDepartedPlayers(players);
             for (TrainPlayer player : players) {
                 drawPlayerCell(canvas, player);
@@ -111,8 +111,8 @@ public final class TrainView extends JPanel {
     }
 
     private void removeCarriagesOfDepartedPlayers(List<TrainPlayer> players) {
-        if (carriages.size() <= players.size()) return;
-        carriages.keySet().removeIf(id -> hasLeft(id, players));
+        if (carriageLayers.size() <= players.size()) return;
+        carriageLayers.keySet().removeIf(id -> hasLeft(id, players));
     }
 
     private static boolean hasLeft(int playerId, List<TrainPlayer> players) {
@@ -173,17 +173,17 @@ public final class TrainView extends JPanel {
     }
 
     private CarriageLayer prepareCarriage(int playerId, Graphics2D cell, double cameraX) {
-        CarriageLayer layer = carriages.computeIfAbsent(playerId, id -> new CarriageLayer(trainAssets));
-        layer.updatePassengerLayoutIfChanged(passengersOfPlayer.apply(playerId));
+        CarriageLayer layer = carriageLayers.computeIfAbsent(playerId, id -> new CarriageLayer(trainAssets));
+        layer.updatePassengerLayoutIfChanged(passengerLookup.apply(playerId));
         layer.prepareBackgroundCache(cell, cameraX, System.nanoTime());
         return layer;
     }
 
     // 숫자 위아래 화살표는 위 키로 올리고 아래 키로 내린다는 안내다.
     private void drawCounter(Graphics2D cell) {
-        int downArrowTop = COUNTER_TOP + COUNTER_HEIGHT - arrowHeight(trainAssets.counterDown());
-        drawCounterArrow(cell, trainAssets.counterUp(), counterUpOutline, COUNTER_TOP);
-        drawCounterArrow(cell, trainAssets.counterDown(), counterDownOutline, downArrowTop);
+        int downArrowTop = COUNTER_TOP + COUNTER_HEIGHT - arrowHeight(trainAssets.counterDownImage());
+        drawCounterArrow(cell, trainAssets.counterUpImage(), counterUpOutline, COUNTER_TOP);
+        drawCounterArrow(cell, trainAssets.counterDownImage(), counterDownOutline, downArrowTop);
         drawCountText(cell, COUNTER_TOP + COUNTER_HEIGHT / 2);
     }
 
@@ -233,14 +233,14 @@ public final class TrainView extends JPanel {
     }
 
     private void drawCountText(Graphics2D cell, int centerY) {
-        String countText = String.valueOf(localCount.getAsInt());
+        String countText = String.valueOf(localCountSupplier.getAsInt());
         Font font = getFont().deriveFont(Font.BOLD, COUNTER_FONT_SIZE);
         drawOutlinedGlyphs(cell, centeredGlyphs(cell, font, countText, new Point(COUNTER_CENTER_X, centerY)));
     }
 
     private void drawTimer(Graphics2D canvas) {
         drawTimerBadge(canvas);
-        String timerText = String.valueOf(remainingSeconds.getAsInt());
+        String timerText = String.valueOf(remainingSecondsSupplier.getAsInt());
         Font font = getFont().deriveFont(Font.BOLD, TIMER_FONT_SIZE);
         Point center = new Point(TIMER_CENTER_X, TIMER_CENTER_Y);
         drawOutlinedGlyphs(canvas, centeredGlyphs(canvas, font, timerText, center));
@@ -280,7 +280,7 @@ public final class TrainView extends JPanel {
         }
         Direction facing = facingLeft ? Direction.LEFT : Direction.RIGHT;
         long runTick = System.nanoTime() / RUN_FRAME_NANOS;
-        BufferedImage sprite = catSprites.sprite(player.character(), facing, player.walking(), runTick);
+        BufferedImage sprite = catSpriteLookup.sprite(player.character(), facing, player.walking(), runTick);
         TrainSpriteRenderer.drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
     }
 

@@ -24,32 +24,32 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class DodgeView extends JPanel {
-    private final StaticBackground background = new StaticBackground();
+    private final StaticBackground staticBackground = new StaticBackground();
     private static final Color GRID_OUTLINE = new Color(36, 59, 32, 160);
     private static final Color GRID_COLOR = new Color(255, 255, 240, 225);
     private static final float GRID_LINE_WIDTH_CELLS = 0.05f;
     private static final float MIN_GRID_LINE_PIXELS = 3f;
     private static final float OUTLINE_WIDTH_PIXELS = 1f;
     private static final Logger log = LoggerFactory.getLogger(DodgeView.class);
-    private final Supplier<List<DodgePlayer>> players;
-    private final Supplier<List<DogState>> dogs;
-    private final DodgeAssets assets;
-    private final BiFunction<Integer, Direction, BufferedImage> catSprite;
+    private final Supplier<List<DodgePlayer>> dodgePlayerSupplier;
+    private final Supplier<List<DogState>> dogStateSupplier;
+    private final DodgeAssets dodgeAssets;
+    private final BiFunction<Integer, Direction, BufferedImage> catSpriteLookup;
 
     public DodgeView(
-            Supplier<List<DodgePlayer>> players,
-            Supplier<List<DogState>> dogs,
-            DodgeAssets assets,
-            BiFunction<Integer, Direction, BufferedImage> catSprite) {
-        this.players = players;
-        this.dogs = dogs;
-        this.assets = assets;
-        this.catSprite = catSprite;
+            Supplier<List<DodgePlayer>> dodgePlayerSupplier,
+            Supplier<List<DogState>> dogStateSupplier,
+            DodgeAssets dodgeAssets,
+            BiFunction<Integer, Direction, BufferedImage> catSpriteLookup) {
+        this.dodgePlayerSupplier = dodgePlayerSupplier;
+        this.dogStateSupplier = dogStateSupplier;
+        this.dodgeAssets = dodgeAssets;
+        this.catSpriteLookup = catSpriteLookup;
         setBackground(new Color(36, 59, 50));
         log.debug(
                 "경기 화면 생성 backgroundWidth={} backgroundHeight={}",
-                assets.arena().getWidth(),
-                assets.arena().getHeight());
+                dodgeAssets.arenaImage().getWidth(),
+                dodgeAssets.arenaImage().getHeight());
     }
 
     @Override
@@ -60,15 +60,15 @@ public final class DodgeView extends JPanel {
         DodgeViewport viewport = DodgeViewport.fitToWindow(
                 getWidth(),
                 getHeight(),
-                assets.arena().getWidth(),
-                assets.arena().getHeight());
+                dodgeAssets.arenaImage().getWidth(),
+                dodgeAssets.arenaImage().getHeight());
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
             canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            background.paint(canvas, this, base -> drawArena(base, viewport));
-            DogWaveRenderer.draw(canvas, viewport, assets.dogs(), dogs.get());
-            List<DodgePlayer> currentPlayers = players.get();
+            staticBackground.paint(canvas, this, base -> drawArena(base, viewport));
+            DogWaveRenderer.draw(canvas, viewport, dodgeAssets.dogSprites(), dogStateSupplier.get());
+            List<DodgePlayer> currentPlayers = dodgePlayerSupplier.get();
             List<DodgePlayer> sortedPlayers = currentPlayers.stream()
                     .sorted(Comparator.comparingDouble(DodgePlayer::y))
                     .toList();
@@ -84,7 +84,7 @@ public final class DodgeView extends JPanel {
 
     private void drawArena(Graphics2D canvas, DodgeViewport viewport) {
         canvas.drawImage(
-                assets.arena(),
+                dodgeAssets.arenaImage(),
                 (int) Math.round(viewport.backgroundX()),
                 (int) Math.round(viewport.backgroundY()),
                 (int) Math.round(viewport.backgroundWidth()),
@@ -142,9 +142,9 @@ public final class DodgeView extends JPanel {
     }
 
     private BufferedImage spriteFor(DodgePlayer player) {
-        if (player.isEliminated()) return assets.eliminatedCat();
-        if (player.invulnerable()) return assets.stunnedCats().get(player.character());
-        return catSprite.apply(player.character(), player.direction());
+        if (player.isEliminated()) return dodgeAssets.eliminatedCatImage();
+        if (player.invulnerable()) return dodgeAssets.stunnedCatImages().get(player.character());
+        return catSpriteLookup.apply(player.character(), player.direction());
     }
 
     private void drawPlayerLabel(Graphics2D canvas, String name, Rectangle sprite, List<DodgeLivesPanel> panels) {

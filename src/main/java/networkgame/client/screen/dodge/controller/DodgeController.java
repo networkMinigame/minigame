@@ -24,34 +24,36 @@ import org.slf4j.LoggerFactory;
 
 public final class DodgeController implements ScreenController {
     private static final Logger log = LoggerFactory.getLogger(DodgeController.class);
-    private final DodgeState state = new DodgeState();
-    private final DodgeView view;
+    private final DodgeState dodgeState = new DodgeState();
+    private final DodgeView dodgeView;
     private final int localPlayerId;
-    private final Consumer<Effect> play;
+    private final Consumer<Effect> effectPlayer;
     private final GameMoveSender gameMoveSender;
     private boolean warnedAboutUp;
 
     public DodgeController(
-            DodgeAssets assets, BiFunction<Integer, Direction, BufferedImage> catSprite, Consumer<ClientMsg> send) {
-        this(assets, catSprite, send, -1, ignored -> {});
+            DodgeAssets dodgeAssets,
+            BiFunction<Integer, Direction, BufferedImage> catSprite,
+            Consumer<ClientMsg> send) {
+        this(dodgeAssets, catSprite, send, -1, ignored -> {});
     }
 
     public DodgeController(
-            DodgeAssets assets,
+            DodgeAssets dodgeAssets,
             BiFunction<Integer, Direction, BufferedImage> catSprite,
             Consumer<ClientMsg> send,
             int localPlayerId,
-            Consumer<Effect> play) {
+            Consumer<Effect> effectPlayer) {
         this.localPlayerId = localPlayerId;
-        this.play = play;
+        this.effectPlayer = effectPlayer;
         gameMoveSender = new GameMoveSender(MiniGameType.DODGE, send);
-        view = new DodgeView(state::players, state::dogs, assets, catSprite);
+        dodgeView = new DodgeView(dodgeState::players, dodgeState::dogs, dodgeAssets, catSprite);
         log.info("경기 화면 준비 완료");
     }
 
     @Override
     public JComponent view() {
-        return view;
+        return dodgeView;
     }
 
     @Override
@@ -71,16 +73,16 @@ public final class DodgeController implements ScreenController {
             }
             case ServerMsg.GameMoveState snapshot -> updatePlayers(snapshot.players());
             case ServerMsg.Left left -> {
-                state.removeByPlayerId(left.id());
+                dodgeState.removeByPlayerId(left.id());
                 log.info(
                         "경기 참가자 퇴장 playerId={} remaining={}",
                         left.id(),
-                        state.players().size());
+                        dodgeState.players().size());
             }
             case ServerMsg.Start start -> {
-                if (state.start(start.players())) {
+                if (dodgeState.start(start.players())) {
                     gameMoveSender.activate();
-                    log.info("경기 시작 상태 반영 participants={}", state.players());
+                    log.info("경기 시작 상태 반영 participants={}", dodgeState.players());
                 } else {
                     log.debug("중복 START 무시");
                 }
@@ -90,11 +92,11 @@ public final class DodgeController implements ScreenController {
     }
 
     private void updateDogs(List<DogState> dogs) {
-        List<DogState> previous = state.dogs();
-        state.replaceDogs(dogs);
+        List<DogState> previous = dodgeState.dogs();
+        dodgeState.replaceDogs(dogs);
         if (!gameMoveSender.isActive()) return;
-        if (enteredPhase(previous, dogs, DogState.Phase.WARNING)) play.accept(Effect.DOG_WARNING);
-        if (enteredPhase(previous, dogs, DogState.Phase.CHARGING)) play.accept(Effect.CHARGE);
+        if (enteredPhase(previous, dogs, DogState.Phase.WARNING)) effectPlayer.accept(Effect.DOG_WARNING);
+        if (enteredPhase(previous, dogs, DogState.Phase.CHARGING)) effectPlayer.accept(Effect.CHARGE);
     }
 
     // 같은 프레임에 함께 등장한 여러 마리는 단계별로 한 번만 알린다.
@@ -108,16 +110,16 @@ public final class DodgeController implements ScreenController {
     }
 
     private void updatePlayers(List<GamePlayerState> players) {
-        DodgePlayer before = state.findPlayer(localPlayerId);
-        state.applyPlayerStates(players);
+        DodgePlayer before = dodgeState.findPlayer(localPlayerId);
+        dodgeState.applyPlayerStates(players);
         if (!gameMoveSender.isActive() || before == null) return;
-        DodgePlayer after = state.findPlayer(localPlayerId);
-        if (after.lives() < before.lives()) play.accept(after.lives() == 0 ? Effect.OUT : Effect.HIT);
+        DodgePlayer after = dodgeState.findPlayer(localPlayerId);
+        if (after.lives() < before.lives()) effectPlayer.accept(after.lives() == 0 ? Effect.OUT : Effect.HIT);
     }
 
     @Override
     public void updateFrame(Set<Direction> pressed) {
-        view.repaint();
+        dodgeView.repaint();
     }
 
     @Override

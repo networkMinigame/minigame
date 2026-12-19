@@ -45,16 +45,16 @@ public final class ResultView extends JPanel {
     private static final Color BRONZE_STEP = new Color(199, 146, 111);
     private static final Color OTHER_STEP = new Color(141, 166, 165);
 
-    private final List<ResultEntry> entries;
-    private final IntFunction<BufferedImage> catSprite;
+    private final List<ResultEntry> resultEntries;
+    private final IntFunction<BufferedImage> catSpriteLookup;
 
     /**
      * @param results 서버가 확정한 참가자별 순위
-     * @param catSprite 미리 읽어 둔 이미지에서 캐릭터 번호에 해당하는 정면 고양이를 찾는 함수
+     * @param catSpriteLookup 미리 읽어 둔 이미지에서 캐릭터 번호에 해당하는 정면 고양이를 찾는 함수
      */
-    public ResultView(List<ResultEntry> results, IntFunction<BufferedImage> catSprite) {
-        this.entries = ResultPodium.inDisplayOrder(results);
-        this.catSprite = catSprite;
+    public ResultView(List<ResultEntry> results, IntFunction<BufferedImage> catSpriteLookup) {
+        this.resultEntries = ResultPodium.inDisplayOrder(results);
+        this.catSpriteLookup = catSpriteLookup;
         setBackground(BACKGROUND);
     }
 
@@ -92,9 +92,9 @@ public final class ResultView extends JPanel {
     }
 
     private void drawPodium(Graphics2D canvas) {
-        if (entries.isEmpty()) return;
+        if (resultEntries.isEmpty()) return;
 
-        int totalWidth = entries.size() * (STEP_WIDTH + STEP_GAP) - STEP_GAP;
+        int totalWidth = resultEntries.size() * (STEP_WIDTH + STEP_GAP) - STEP_GAP;
         int left = (SCENE_WIDTH - totalWidth) / 2;
         canvas.setColor(STEP_SHADOW);
         canvas.fillRoundRect(
@@ -105,7 +105,7 @@ public final class ResultView extends JPanel {
                 SHADOW_CORNER,
                 SHADOW_CORNER);
 
-        for (ResultEntry entry : entries) {
+        for (ResultEntry entry : resultEntries) {
             drawParticipantOnPodium(canvas, entry, left);
             left += STEP_WIDTH + STEP_GAP;
         }
@@ -142,7 +142,7 @@ public final class ResultView extends JPanel {
     }
 
     private void drawCat(Graphics2D canvas, int character, int centerX, int stepTop) {
-        BufferedImage sprite = catSprite.apply(character);
+        BufferedImage sprite = catSpriteLookup.apply(character);
         if (sprite == null) return;
 
         double scale = fitCatScale(sprite);

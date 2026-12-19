@@ -13,10 +13,10 @@ import networkgame.protocol.ServerMsg;
 
 /** 수신한 순위로 공통 단상 화면을 구성한다. 화면 전환은 ScreenRouter가 맡는다. */
 public final class ResultController implements ScreenController {
-    private final ResultView view;
+    private final ResultView resultView;
 
     public ResultController(ServerMsg.GameResult result, IntFunction<BufferedImage> catSprite) {
-        view = new ResultView(
+        resultView = new ResultView(
                 result.standings().stream().map(ResultController::toResultEntry).toList(), catSprite);
     }
 
@@ -26,7 +26,7 @@ public final class ResultController implements ScreenController {
 
     @Override
     public JComponent view() {
-        return view;
+        return resultView;
     }
 
     @Override

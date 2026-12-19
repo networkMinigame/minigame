@@ -1,7 +1,7 @@
 package networkgame.client.screen.loading.view;
 
 /** 화면에 그릴 진행 바의 테두리, 빈 칸, 채움 영역. */
-record LoadingBarLayout(Bounds border, Bounds track, Bounds fill) {
+record LoadingBarLayout(Bounds borderBounds, Bounds trackBounds, Bounds fillBounds) {
     private static final int BACKGROUND_WIDTH = 1920;
     private static final int BACKGROUND_HEIGHT = 1080;
     private static final int BAR_X = 255;
@@ -14,14 +14,14 @@ record LoadingBarLayout(Bounds border, Bounds track, Bounds fill) {
     static LoadingBarLayout fitToBackground(LoadingBackgroundLayout background, double progress) {
         double scaleX = (double) background.width() / BACKGROUND_WIDTH;
         double scaleY = (double) background.height() / BACKGROUND_HEIGHT;
-        Bounds border = new Bounds(
+        Bounds borderBounds = new Bounds(
                 background.x() + BAR_X * scaleX,
                 background.y() + BAR_Y * scaleY,
                 BAR_WIDTH * scaleX,
                 BAR_HEIGHT * scaleY);
-        Bounds track = border.inset(BORDER_THICKNESS * scaleX, BORDER_THICKNESS * scaleY);
-        Bounds fullFill = track.inset(FILL_INSET * scaleX, FILL_INSET * scaleY);
-        return new LoadingBarLayout(border, track, fullFill.withWidthFraction(progress));
+        Bounds trackBounds = borderBounds.inset(BORDER_THICKNESS * scaleX, BORDER_THICKNESS * scaleY);
+        Bounds fullFill = trackBounds.inset(FILL_INSET * scaleX, FILL_INSET * scaleY);
+        return new LoadingBarLayout(borderBounds, trackBounds, fullFill.withWidthFraction(progress));
     }
 
     record Bounds(double x, double y, double width, double height) {

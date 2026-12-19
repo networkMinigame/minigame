@@ -25,42 +25,42 @@ import org.slf4j.LoggerFactory;
 
 public final class LobbyController implements ScreenController {
     private static final Logger log = LoggerFactory.getLogger(LobbyController.class);
-    private final Consumer<ClientMsg> send;
-    private final Consumer<Effect> play;
+    private final Consumer<ClientMsg> clientMessageSender;
+    private final Consumer<Effect> effectPlayer;
     private boolean readySynced;
-    private final LobbyState state = new LobbyState();
-    private final LobbyMovement movement;
+    private final LobbyState lobbyState = new LobbyState();
+    private final LobbyMovement lobbyMovement;
     private final MoveSender moveSender;
     // 비활성화된 뒤에는 READY_STATE가 와도 버튼을 다시 보이지 않는다. 로딩 취소로 돌아오면 다시 켠다.
     private boolean inputEnabled = true;
-    private final LobbyView lobby;
-    private final JPanel content = new JPanel(new BorderLayout());
-    private final LobbyButtons buttons;
+    private final LobbyView lobbyView;
+    private final JPanel contentPanel = new JPanel(new BorderLayout());
+    private final LobbyButtons lobbyButtons;
     // 마지막으로 보낸 READY의 값. 서버는 내 READY를 보낸 순서대로 처리하므로 내 준비 상태는 결국 이 값이 된다.
     // READY_STATE는 다른 참가자의 변경이나 앞선 요청의 응답일 수 있어서 이 값을 지우지 않는다. 보낸 적이 없거나 로딩이 취소된 뒤면 null이다.
     private Boolean requestedReady;
 
     public LobbyController(
-            LobbyAssets assets,
-            CatAssets cats,
-            LobbyWalkArea walkArea,
-            Consumer<ClientMsg> send,
-            Consumer<Effect> play) {
-        this.play = play;
-        this.send = send;
-        movement = new LobbyMovement(walkArea);
-        moveSender = new MoveSender(send);
-        lobby = new LobbyView(state::findAll, assets, cats);
-        content.add(lobby, BorderLayout.CENTER);
-        buttons = new LobbyButtons(assets, this::requestReadyToggle, this::requestStart);
+            LobbyAssets lobbyAssets,
+            CatAssets catAssets,
+            LobbyWalkArea lobbyWalkArea,
+            Consumer<ClientMsg> clientMessageSender,
+            Consumer<Effect> effectPlayer) {
+        this.effectPlayer = effectPlayer;
+        this.clientMessageSender = clientMessageSender;
+        lobbyMovement = new LobbyMovement(lobbyWalkArea);
+        moveSender = new MoveSender(clientMessageSender);
+        lobbyView = new LobbyView(lobbyState::findAll, lobbyAssets, catAssets);
+        contentPanel.add(lobbyView, BorderLayout.CENTER);
+        lobbyButtons = new LobbyButtons(lobbyAssets, this::requestReadyToggle, this::requestStart);
         // 버튼을 지도 위 오른쪽 아래에 올린다. 지도 아래에 따로 띠를 두지 않는다.
-        lobby.setLayout(new BorderLayout());
-        lobby.add(buttons.view(), BorderLayout.SOUTH);
+        lobbyView.setLayout(new BorderLayout());
+        lobbyView.add(lobbyButtons.view(), BorderLayout.SOUTH);
     }
 
     @Override
     public JComponent view() {
-        return content;
+        return contentPanel;
     }
 
     @Override
@@ -72,22 +72,22 @@ public final class LobbyController implements ScreenController {
     public void handleServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
             case ServerMsg.Welcome(int id, List<PlayerInfo> players) -> {
-                state.welcome(id, players);
-                Player local = state.findLocalPlayer();
+                lobbyState.welcome(id, players);
+                Player local = lobbyState.findLocalPlayer();
                 if (local != null) {
                     log.info("로비 입장 playerId={} assignedCharacter={}", id, local.character());
                 }
                 readySynced = false;
             }
-            case ServerMsg.Joined joined -> state.save(Player.from(joined.player()));
-            case ServerMsg.Left left -> state.removeByPlayerId(left.id());
+            case ServerMsg.Joined joined -> lobbyState.save(Player.from(joined.player()));
+            case ServerMsg.Left left -> lobbyState.removeByPlayerId(left.id());
             case ServerMsg.ReadyState(int hostId, List<Integer> readyIds) -> {
-                state.changeHost(hostId);
+                lobbyState.changeHost(hostId);
                 updateReady(readyIds);
                 refreshButtons();
             }
             case ServerMsg.Moved moved ->
-                state.moveRemote(moved.id(), moved.x(), moved.y(), moved.direction(), nowMillis());
+                lobbyState.moveRemote(moved.id(), moved.x(), moved.y(), moved.direction(), nowMillis());
             case ServerMsg.LoadingCancelled cancelled -> {
                 // 버튼은 서버가 곧이어 보내는 READY_STATE로 다시 보인다.
                 inputEnabled = true;
@@ -103,17 +103,17 @@ public final class LobbyController implements ScreenController {
     }
 
     private void updateReady(List<Integer> readyIds) {
-        Player before = state.findLocalPlayer();
-        state.updateReady(readyIds);
-        Player after = state.findLocalPlayer();
+        Player before = lobbyState.findLocalPlayer();
+        lobbyState.updateReady(readyIds);
+        Player after = lobbyState.findLocalPlayer();
         if (readySynced && before != null && after != null && before.ready() != after.ready()) {
-            play.accept(after.ready() ? Effect.READY : Effect.CANCEL_READY);
+            effectPlayer.accept(after.ready() ? Effect.READY : Effect.CANCEL_READY);
         }
         readySynced = after != null;
     }
 
     private void resumeLobby(List<PlayerInfo> players) {
-        state.resetPlayers(players);
+        lobbyState.resetPlayers(players);
         moveSender.reset();
         requestedReady = null;
         inputEnabled = true;
@@ -121,17 +121,17 @@ public final class LobbyController implements ScreenController {
 
     @Override
     public void updateFrame(Set<Direction> pressed) {
-        Player player = state.findLocalPlayer();
+        Player player = lobbyState.findLocalPlayer();
         if (player != null && inputEnabled) {
-            state.save(movement.moveOneFrame(player, pressed));
+            lobbyState.save(lobbyMovement.moveOneFrame(player, pressed));
         }
-        state.stopIdleRemotePlayers(nowMillis());
-        lobby.renderFrame();
+        lobbyState.stopIdleRemotePlayers(nowMillis());
+        lobbyView.renderFrame();
     }
 
     @Override
     public void sendPendingInput(Set<Direction> pressed) {
-        Player localPlayer = state.findLocalPlayer();
+        Player localPlayer = lobbyState.findLocalPlayer();
         if (localPlayer != null && inputEnabled) {
             moveSender.sendIfChanged(localPlayer);
         }
@@ -141,28 +141,28 @@ public final class LobbyController implements ScreenController {
     public void deactivate() {
         readySynced = false;
         inputEnabled = false;
-        buttons.hide();
+        lobbyButtons.hide();
     }
 
     public int localPlayerId() {
-        return state.localPlayerId();
+        return lobbyState.localPlayerId();
     }
 
     private void requestStart() {
-        play.accept(Effect.WOOD_CLICK);
+        effectPlayer.accept(Effect.WOOD_CLICK);
         log.info("게임 시작 요청 전송");
-        send.accept(new ClientMsg.StartRequest());
+        clientMessageSender.accept(new ClientMsg.StartRequest());
     }
 
     /** 내 준비 상태의 반대를 요청한다. 보낸 적이 있으면 마지막으로 보낸 값의 반대를 보낸다. 바뀐 결과는 READY_STATE로 받는다. */
     private void requestReadyToggle() {
-        Player localPlayer = state.findLocalPlayer();
+        Player localPlayer = lobbyState.findLocalPlayer();
         if (localPlayer == null) {
             return;
         }
-        play.accept(Effect.WOOD_CLICK);
+        effectPlayer.accept(Effect.WOOD_CLICK);
         requestedReady = !displayedReady(localPlayer);
-        send.accept(new ClientMsg.Ready(requestedReady));
+        clientMessageSender.accept(new ClientMsg.Ready(requestedReady));
     }
 
     /** 받은 READY_STATE로 방장에게는 게임 시작, 나머지에게는 준비 버튼을 보인다. */
@@ -170,16 +170,16 @@ public final class LobbyController implements ScreenController {
         if (!inputEnabled) {
             return;
         }
-        if (state.isLocalHost()) {
-            buttons.showStart(state.canEnableStartButton());
+        if (lobbyState.isLocalHost()) {
+            lobbyButtons.showStart(lobbyState.canEnableStartButton());
             return;
         }
-        Player localPlayer = state.findLocalPlayer();
+        Player localPlayer = lobbyState.findLocalPlayer();
         if (localPlayer == null) {
-            buttons.hide();
+            lobbyButtons.hide();
             return;
         }
-        buttons.showReady(displayedReady(localPlayer));
+        lobbyButtons.showReady(displayedReady(localPlayer));
     }
 
     private boolean displayedReady(Player localPlayer) {

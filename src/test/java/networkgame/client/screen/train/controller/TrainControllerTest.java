@@ -48,7 +48,7 @@ class TrainControllerTest {
     private static final CatSpriteLookup ANY_CAT = (character, direction, walking, tick) -> solidCat();
 
     private static TrainAssets trainAssets;
-    private final List<Effect> played = new ArrayList<>();
+    private final List<Effect> playedEffects = new ArrayList<>();
 
     @BeforeAll
     static void loadAssets() throws Exception {
@@ -69,12 +69,12 @@ class TrainControllerTest {
 
         // when
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = startedController(sent);
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            TrainController trainController = startedController(sent);
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
         });
 
         // then
-        assertThat(played).containsExactly(Effect.TRAIN_DOOR);
+        assertThat(playedEffects).containsExactly(Effect.TRAIN_DOOR);
     }
 
     @Test
@@ -83,10 +83,10 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
+            TrainController trainController = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
 
             // when
-            controller.sendPendingInput(Set.of(Direction.RIGHT));
+            trainController.sendPendingInput(Set.of(Direction.RIGHT));
         });
 
         // then
@@ -99,11 +99,11 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            TrainController trainController = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
-            controller.sendPendingInput(Set.of(Direction.LEFT));
+            trainController.sendPendingInput(Set.of(Direction.LEFT));
         });
 
         // then
@@ -116,14 +116,14 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-            controller.sendPendingInput(Set.of(Direction.RIGHT));
+            TrainController trainController = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            trainController.sendPendingInput(Set.of(Direction.RIGHT));
 
             // when
-            controller.deactivate();
-            controller.deactivate();
-            controller.sendPendingInput(Set.of(Direction.LEFT));
+            trainController.deactivate();
+            trainController.deactivate();
+            trainController.sendPendingInput(Set.of(Direction.LEFT));
         });
 
         // then
@@ -138,16 +138,16 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = startedController(sent);
+            TrainController trainController = startedController(sent);
 
             // when
-            controller.onKeyPresses(List.of(Direction.UP));
-            controller.onKeyPresses(List.of(Direction.DOWN));
+            trainController.onKeyPresses(List.of(Direction.UP));
+            trainController.onKeyPresses(List.of(Direction.DOWN));
         });
 
         // then
         assertThat(sent).containsExactly(new ClientMsg.TrainCount(1), new ClientMsg.TrainCount(0));
-        assertThat(played).containsExactly(Effect.TRAIN_DOOR, Effect.TRAIN_COUNT_UP, Effect.TRAIN_COUNT_DOWN);
+        assertThat(playedEffects).containsExactly(Effect.TRAIN_DOOR, Effect.TRAIN_COUNT_UP, Effect.TRAIN_COUNT_DOWN);
     }
 
     @Test
@@ -156,16 +156,16 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = startedController(sent);
-            controller.onKeyPresses(List.of(Direction.UP));
+            TrainController trainController = startedController(sent);
+            trainController.onKeyPresses(List.of(Direction.UP));
 
             // when
-            controller.updateFrame(Set.of(Direction.UP));
+            trainController.updateFrame(Set.of(Direction.UP));
         });
 
         // then
         assertThat(sent).containsExactly(new ClientMsg.TrainCount(1));
-        assertThat(played).containsExactly(Effect.TRAIN_DOOR, Effect.TRAIN_COUNT_UP);
+        assertThat(playedEffects).containsExactly(Effect.TRAIN_DOOR, Effect.TRAIN_COUNT_UP);
     }
 
     @Test
@@ -174,15 +174,15 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = startedController(sent);
+            TrainController trainController = startedController(sent);
 
             // when
-            controller.onKeyPresses(List.of(Direction.DOWN));
+            trainController.onKeyPresses(List.of(Direction.DOWN));
         });
 
         // then
         assertThat(sent).isEmpty();
-        assertThat(played).containsExactly(Effect.TRAIN_DOOR);
+        assertThat(playedEffects).containsExactly(Effect.TRAIN_DOOR);
     }
 
     @Test
@@ -191,22 +191,23 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = startedController(sent);
-            controller.deactivate();
+            TrainController trainController = startedController(sent);
+            trainController.deactivate();
 
             // when
-            controller.onKeyPresses(List.of(Direction.UP));
+            trainController.onKeyPresses(List.of(Direction.UP));
         });
 
         // then
         assertThat(sent).isEmpty();
-        assertThat(played).containsExactly(Effect.TRAIN_DOOR);
+        assertThat(playedEffects).containsExactly(Effect.TRAIN_DOOR);
     }
 
     private TrainController startedController(List<ClientMsg> sent) {
-        TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add, played::add);
-        controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-        return controller;
+        TrainController trainController =
+                new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add, playedEffects::add);
+        trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
+        return trainController;
     }
 
     @Test
@@ -215,14 +216,15 @@ class TrainControllerTest {
         // given
         int[] count = new int[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
-            controller.onKeyPresses(List.of(Direction.UP));
-            controller.updateFrame(Set.of(Direction.UP));
-            controller.updateFrame(Set.of(Direction.UP));
-            count[0] = controller.localCount();
+            trainController.onKeyPresses(List.of(Direction.UP));
+            trainController.updateFrame(Set.of(Direction.UP));
+            trainController.updateFrame(Set.of(Direction.UP));
+            count[0] = trainController.localCount();
         });
 
         // then
@@ -235,10 +237,11 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = startedController(sent);
+            TrainController trainController = startedController(sent);
 
             // when
-            controller.onKeyPresses(List.of(Direction.DOWN, Direction.UP, Direction.UP, Direction.UP, Direction.DOWN));
+            trainController.onKeyPresses(
+                    List.of(Direction.DOWN, Direction.UP, Direction.UP, Direction.UP, Direction.DOWN));
         });
 
         // then
@@ -251,10 +254,10 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = startedController(sent);
+            TrainController trainController = startedController(sent);
 
             // when
-            controller.onKeyPresses(List.of(Direction.UP, Direction.DOWN));
+            trainController.onKeyPresses(List.of(Direction.UP, Direction.DOWN));
         });
 
         // then
@@ -267,14 +270,15 @@ class TrainControllerTest {
         // given
         int[] count = new int[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-            controller.onKeyPresses(List.of(Direction.UP));
-            controller.updateFrame(Set.of());
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            trainController.onKeyPresses(List.of(Direction.UP));
+            trainController.updateFrame(Set.of());
 
             // when
-            controller.onKeyPresses(List.of(Direction.UP));
-            count[0] = controller.localCount();
+            trainController.onKeyPresses(List.of(Direction.UP));
+            count[0] = trainController.localCount();
         });
 
         // then
@@ -287,14 +291,15 @@ class TrainControllerTest {
         // given
         int[] count = new int[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-            controller.onKeyPresses(List.of(Direction.UP));
-            controller.updateFrame(Set.of());
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            trainController.onKeyPresses(List.of(Direction.UP));
+            trainController.updateFrame(Set.of());
 
             // when
-            controller.onKeyPresses(List.of(Direction.DOWN));
-            count[0] = controller.localCount();
+            trainController.onKeyPresses(List.of(Direction.DOWN));
+            count[0] = trainController.localCount();
         });
 
         // then
@@ -307,11 +312,12 @@ class TrainControllerTest {
         // given
         int[] count = new int[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
 
             // when
-            controller.onKeyPresses(List.of(Direction.UP));
-            count[0] = controller.localCount();
+            trainController.onKeyPresses(List.of(Direction.UP));
+            count[0] = trainController.localCount();
         });
 
         // then
@@ -324,11 +330,12 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
-            rendered[0] = render(controller);
+            rendered[0] = render(trainController);
         });
 
         // then
@@ -341,10 +348,11 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
 
             // when
-            rendered[0] = render(controller);
+            rendered[0] = render(trainController);
         });
 
         // then
@@ -357,11 +365,12 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
-            rendered[0] = render(controller);
+            rendered[0] = render(trainController);
         });
 
         // then
@@ -374,11 +383,12 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
-            rendered[0] = render(controller);
+            rendered[0] = render(trainController);
         });
 
         // then
@@ -391,11 +401,12 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
-            rendered[0] = render(controller);
+            rendered[0] = render(trainController);
         });
 
         // then
@@ -408,12 +419,13 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-            controller.handleServerMessage(new ServerMsg.Left(LOCAL_PLAYER_ID));
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            trainController.handleServerMessage(new ServerMsg.Left(LOCAL_PLAYER_ID));
 
             // when
-            rendered[0] = render(controller);
+            rendered[0] = render(trainController);
         });
 
         // then
@@ -426,12 +438,13 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-            controller.handleServerMessage(new ServerMsg.Left(LOCAL_PLAYER_ID));
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            trainController.handleServerMessage(new ServerMsg.Left(LOCAL_PLAYER_ID));
 
             // when
-            rendered[0] = render(controller);
+            rendered[0] = render(trainController);
         });
 
         // then
@@ -452,12 +465,12 @@ class TrainControllerTest {
             return solidCat();
         };
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller =
+            TrainController trainController =
                     new TrainController(trainAssets, recordingCats, LOCAL_PLAYER_ID, serverMsg -> {});
-            controller.handleServerMessage(startWithDistinctCats);
+            trainController.handleServerMessage(startWithDistinctCats);
 
             // when
-            render(controller);
+            render(trainController);
         });
 
         // then
@@ -470,13 +483,14 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[2];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-            rendered[0] = render(controller);
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            rendered[0] = render(trainController);
 
             // when
-            controller.handleServerMessage(PASSENGERS_OF_SECOND_PLAYER);
-            rendered[1] = render(controller);
+            trainController.handleServerMessage(PASSENGERS_OF_SECOND_PLAYER);
+            rendered[1] = render(trainController);
         });
 
         // then
@@ -489,25 +503,26 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[2];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-            rendered[0] = render(controller);
+            TrainController trainController =
+                    new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            trainController.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            rendered[0] = render(trainController);
 
             // when
-            controller.handleServerMessage(PASSENGERS_OF_SECOND_PLAYER);
-            rendered[1] = render(controller);
+            trainController.handleServerMessage(PASSENGERS_OF_SECOND_PLAYER);
+            rendered[1] = render(trainController);
         });
 
         // then
         assertThat(topLeftCellCenter(rendered[1])).isEqualTo(topLeftCellCenter(rendered[0]));
     }
 
-    private static BufferedImage render(TrainController controller) {
-        controller.view().setSize(VIEW_WIDTH, VIEW_HEIGHT);
+    private static BufferedImage render(TrainController trainController) {
+        trainController.view().setSize(VIEW_WIDTH, VIEW_HEIGHT);
         BufferedImage image = new BufferedImage(VIEW_WIDTH, VIEW_HEIGHT, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = image.createGraphics();
         try {
-            controller.view().paint(graphics);
+            trainController.view().paint(graphics);
         } finally {
             graphics.dispose();
         }

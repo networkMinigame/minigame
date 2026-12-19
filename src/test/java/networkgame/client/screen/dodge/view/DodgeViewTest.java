@@ -28,7 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class DodgeViewTest {
-    private static DogSprites dogs;
+    private static DogSprites dogSprites;
 
     @Test
     @DisplayName("서버 무적 상태에 따라 해당 고양이의 넘어짐과 원래 모습을 번갈아 그린다")
@@ -37,7 +37,7 @@ class DodgeViewTest {
         BufferedImage output = image(1000, 600, Color.BLACK);
         DodgeAssets sprites = new DodgeAssets(
                 image(1000, 600, Color.BLACK),
-                dogs,
+                dogSprites,
                 List.of(image(10, 10, Color.BLUE), image(10, 10, Color.RED)),
                 image(10, 10, Color.GRAY));
         SwingUtilities.invokeAndWait(() -> {
@@ -108,7 +108,7 @@ class DodgeViewTest {
         BufferedImage background = image(1000, 600, Color.BLACK);
         BufferedImage output = image(1000, 600, Color.BLACK);
         DodgeAssets sprites = new DodgeAssets(
-                background, dogs, List.of(image(10, 10, Color.RED)), image(10, 10, eliminatedSpriteColor));
+                background, dogSprites, List.of(image(10, 10, Color.RED)), image(10, 10, eliminatedSpriteColor));
         SwingUtilities.invokeAndWait(() -> paint(
                 new DodgeView(() -> players, List::of, sprites, (character, direction) -> image(10, 10, Color.GREEN)),
                 output));
@@ -117,17 +117,17 @@ class DodgeViewTest {
 
     @BeforeAll
     static void loadDogs() throws Exception {
-        dogs = DodgeAssetLoader.load().dogs();
+        dogSprites = DodgeAssetLoader.load().dogSprites();
     }
 
     // static 필드는 클래스가 끝나도 남아서, 큰 그림을 다음 테스트 클래스까지 들고 가지 않게 놓아 준다.
     @AfterAll
     static void releaseDogs() {
-        dogs = null;
+        dogSprites = null;
     }
 
     private static DodgeAssets assets(BufferedImage background) {
-        return new DodgeAssets(background, dogs, List.of(), image(1, 1, new Color(0, 0, 0, 0)));
+        return new DodgeAssets(background, dogSprites, List.of(), image(1, 1, new Color(0, 0, 0, 0)));
     }
 
     @ParameterizedTest

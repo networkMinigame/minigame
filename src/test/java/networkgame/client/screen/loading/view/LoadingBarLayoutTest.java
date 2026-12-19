@@ -19,9 +19,9 @@ class LoadingBarLayoutTest {
         LoadingBarLayout bar = LoadingBarLayout.fitToBackground(background, progress);
 
         // then
-        assertThat(bar.border()).isEqualTo(new LoadingBarLayout.Bounds(255, 981, 1410, 33));
-        assertThat(bar.track()).isEqualTo(new LoadingBarLayout.Bounds(257, 983, 1406, 29));
-        assertThat(bar.fill()).isEqualTo(new LoadingBarLayout.Bounds(261, 987, expectedFillWidth, 21));
+        assertThat(bar.borderBounds()).isEqualTo(new LoadingBarLayout.Bounds(255, 981, 1410, 33));
+        assertThat(bar.trackBounds()).isEqualTo(new LoadingBarLayout.Bounds(257, 983, 1406, 29));
+        assertThat(bar.fillBounds()).isEqualTo(new LoadingBarLayout.Bounds(261, 987, expectedFillWidth, 21));
     }
 
     @Test
@@ -34,8 +34,8 @@ class LoadingBarLayoutTest {
         LoadingBarLayout bar = LoadingBarLayout.fitToBackground(background, 1.0);
 
         // then
-        assertThat(bar.border()).isEqualTo(new LoadingBarLayout.Bounds(127.5, 670.5, 705, 16.5));
-        assertThat(bar.track()).isEqualTo(new LoadingBarLayout.Bounds(128.5, 671.5, 703, 14.5));
-        assertThat(bar.fill()).isEqualTo(new LoadingBarLayout.Bounds(130.5, 673.5, 699, 10.5));
+        assertThat(bar.borderBounds()).isEqualTo(new LoadingBarLayout.Bounds(127.5, 670.5, 705, 16.5));
+        assertThat(bar.trackBounds()).isEqualTo(new LoadingBarLayout.Bounds(128.5, 671.5, 703, 14.5));
+        assertThat(bar.fillBounds()).isEqualTo(new LoadingBarLayout.Bounds(130.5, 673.5, 699, 10.5));
     }
 }
