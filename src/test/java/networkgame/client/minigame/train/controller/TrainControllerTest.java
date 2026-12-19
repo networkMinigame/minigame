@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +33,9 @@ class TrainControllerTest {
     private static final int RIGHT_CELL_CENTER_X = 750;
     private static final int TOP_CELL_CENTER_Y = 160;
     private static final int BOTTOM_CELL_CENTER_Y = 440;
+    // 칸 픽셀 (1110, 40)~(1230, 240)은 오른쪽 위 카운터의 화살표와 숫자를 감싼다. 위 칸에서는 이 사각형이 아래 픽셀에 온다.
+    private static final Rectangle LEFT_CELL_COUNTER = new Rectangle(433, 34, 47, 79);
+    private static final Rectangle RIGHT_CELL_COUNTER = new Rectangle(933, 34, 47, 79);
     // 참가자가 첫 화면 가운데에 있으면 칸 가운데는 객차 (640, 360)이다. 이 발 위치의 승객 그림은 그 점을 덮는다.
     private static final PassengerState PASSENGER_OVER_CELL_CENTER =
             new PassengerState(0, 0, 640, 420, 600, Direction.RIGHT);
@@ -119,6 +123,100 @@ class TrainControllerTest {
         assertThat(sent)
                 .containsExactly(
                         new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)), new ClientMsg.GameMoveInput(Set.of()));
+    }
+
+    @Test
+    @DisplayName("경기 중 위 키를 누르고 있으면 한 번만 센다")
+    void countsHeldUpKeyOnce() throws Exception {
+        // given
+        int[] count = new int[1];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+
+            // when
+            controller.updateFrame(Set.of(Direction.UP));
+            controller.updateFrame(Set.of(Direction.UP));
+            controller.updateFrame(Set.of(Direction.UP));
+            count[0] = controller.localCount();
+        });
+
+        // then
+        assertThat(count[0]).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("위 키를 뗐다가 다시 누르면 또 센다")
+    void countsUpKeyAgainAfterRelease() throws Exception {
+        // given
+        int[] count = new int[1];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            controller.updateFrame(Set.of(Direction.UP));
+            controller.updateFrame(Set.of());
+
+            // when
+            controller.updateFrame(Set.of(Direction.UP));
+            count[0] = controller.localCount();
+        });
+
+        // then
+        assertThat(count[0]).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("아래 키를 누르면 센 수를 하나 줄인다")
+    void countsDownWithDownKey() throws Exception {
+        // given
+        int[] count = new int[1];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            controller.updateFrame(Set.of(Direction.UP));
+            controller.updateFrame(Set.of());
+
+            // when
+            controller.updateFrame(Set.of(Direction.DOWN));
+            count[0] = controller.localCount();
+        });
+
+        // then
+        assertThat(count[0]).isZero();
+    }
+
+    @Test
+    @DisplayName("경기 시작 전에는 위 키를 세지 않는다")
+    void doesNotCountBeforeStart() throws Exception {
+        // given
+        int[] count = new int[1];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+
+            // when
+            controller.updateFrame(Set.of(Direction.UP));
+            count[0] = controller.localCount();
+        });
+
+        // then
+        assertThat(count[0]).isZero();
+    }
+
+    @Test
+    @DisplayName("센 수 카운터는 내 칸에만 그린다")
+    void drawsCounterOnlyInLocalCell() throws Exception {
+        // given
+        BufferedImage[] rendered = new BufferedImage[1];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+
+            // when
+            rendered[0] = render(controller);
+        });
+
+        // then
+        assertThat(pixelsIn(rendered[0], LEFT_CELL_COUNTER)).isNotEqualTo(pixelsIn(rendered[0], RIGHT_CELL_COUNTER));
     }
 
     @Test
@@ -307,6 +405,10 @@ class TrainControllerTest {
         graphics.fillRect(0, 0, 8, 8);
         graphics.dispose();
         return cat;
+    }
+
+    private static int[] pixelsIn(BufferedImage image, Rectangle area) {
+        return image.getRGB(area.x, area.y, area.width, area.height, null, 0, area.width);
     }
 
     private static Color topLeftCellCenter(BufferedImage image) {

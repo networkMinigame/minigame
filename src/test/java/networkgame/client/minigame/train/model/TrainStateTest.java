@@ -178,4 +178,45 @@ class TrainStateTest {
         // then
         assertThat(state.passengersOf(0)).isEmpty();
     }
+
+    @Test
+    @DisplayName("올리면 센 수가 1 늘어난다")
+    void countUpAddsOne() {
+        // given
+        TrainState state = new TrainState();
+
+        // when
+        state.countUp();
+
+        // then
+        assertThat(state.localCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("내리면 센 수가 1 줄어든다")
+    void countDownSubtractsOne() {
+        // given
+        TrainState state = new TrainState();
+        state.countUp();
+        state.countUp();
+
+        // when
+        state.countDown();
+
+        // then
+        assertThat(state.localCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("센 수가 0이면 내려도 0이다")
+    void countDownStopsAtZero() {
+        // given
+        TrainState state = new TrainState();
+
+        // when
+        state.countDown();
+
+        // then
+        assertThat(state.localCount()).isZero();
+    }
 }

@@ -15,6 +15,7 @@ public final class TrainState {
     private final Map<Integer, TrainPlayer> trainPlayers = new LinkedHashMap<>();
     private final Map<Integer, List<PassengerState>> passengersByPlayerId = new HashMap<>();
     private boolean started;
+    private int localCount;
 
     public boolean start(List<GamePlayerInfo> startingPlayers) {
         if (started) {
@@ -44,6 +45,20 @@ public final class TrainState {
     /** 승객 배치를 아직 받지 못한 참가자는 빈 목록이다. */
     public List<PassengerState> passengersOf(int playerId) {
         return passengersByPlayerId.getOrDefault(playerId, List.of());
+    }
+
+    public void countUp() {
+        localCount++;
+    }
+
+    /** 0 아래로는 내려가지 않는다. */
+    public void countDown() {
+        localCount = Math.max(0, localCount - 1);
+    }
+
+    /** 이 클라이언트의 참가자가 센 승객 수다. */
+    public int localCount() {
+        return localCount;
     }
 
     public void removeByPlayerId(int playerId) {
