@@ -13,6 +13,8 @@ import java.util.function.Supplier;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import networkgame.client.audio.RecordingAudio;
+import networkgame.client.audio.SoundPlayer;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GameStanding;
@@ -101,11 +103,12 @@ class ScreenRouterTest {
             router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
 
             // when
-            router.updateFrame(Set.of(Direction.LEFT));
+            router.updateFrame(Set.of(Direction.LEFT), List.of(Direction.UP, Direction.UP));
             router.sendPendingInput(Set.of(Direction.LEFT));
 
             // then
             assertThat(loading.pressed).isEmpty();
+            assertThat(loading.presses).isEmpty();
             assertThat(loading.inputSends).isZero();
         });
     }
@@ -121,11 +124,12 @@ class ScreenRouterTest {
             router.routeServerMessage(new ServerMsg.Start(List.of()));
 
             // when
-            router.updateFrame(Set.of(Direction.RIGHT));
+            router.updateFrame(Set.of(Direction.RIGHT), List.of(Direction.UP, Direction.UP));
             router.sendPendingInput(Set.of(Direction.LEFT));
 
             // then
             assertThat(game.pressed).containsExactly(Direction.RIGHT);
+            assertThat(game.presses).containsExactly(Direction.UP, Direction.UP);
             assertThat(game.sentDirections).containsExactly(Direction.LEFT);
             assertThat(game.inputSends).isEqualTo(1);
         });
@@ -143,12 +147,13 @@ class ScreenRouterTest {
             router.routeServerMessage(new ServerMsg.LoadingCancelled(1));
 
             // when
-            router.updateFrame(Set.of(Direction.UP));
+            router.updateFrame(Set.of(Direction.UP), List.of(Direction.UP, Direction.UP));
             router.sendPendingInput(Set.of(Direction.LEFT));
 
             // then
             assertThat(router.currentScreen()).isSameAs(lobby);
             assertThat(lobby.pressed).containsExactly(Direction.UP);
+            assertThat(lobby.presses).isEmpty();
             assertThat(lobby.inputSends).isEqualTo(1);
             assertThat(loading.deactivations).isEqualTo(1);
         });
@@ -192,8 +197,12 @@ class ScreenRouterTest {
             EnumMap<MiniGameType, Supplier<ScreenController>> noGameScreens = new EnumMap<>(MiniGameType.class);
 
             // when / then
-            assertThatThrownBy(
-                            () -> new ScreenRouter(factories, noGameScreens, message -> {}, result -> new TestScreen()))
+            assertThatThrownBy(() -> new ScreenRouter(
+                            factories,
+                            noGameScreens,
+                            message -> {},
+                            result -> new TestScreen(),
+                            new RecordingAudio().player()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("DODGE");
         });
@@ -208,7 +217,11 @@ class ScreenRouterTest {
 
             // when / then
             assertThatThrownBy(() -> new ScreenRouter(
-                            factories, gameScreens(TestScreen::new), message -> {}, result -> new TestScreen()))
+                            factories,
+                            gameScreens(TestScreen::new),
+                            message -> {},
+                            result -> new TestScreen(),
+                            new RecordingAudio().player()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("LOADING");
         });
@@ -382,6 +395,143 @@ class ScreenRouterTest {
         });
     }
 
+    @Test
+    @DisplayName("입장 승인, 경기 시작, 결과와 로비 복귀에 맞춰 한 곡씩 재생한다")
+    void changesTracksOnlyOnAcceptedTransitions() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+
+            // when
+            fixture.router.routeServerMessage(new ServerMsg.Welcome(7, List.of()));
+            fixture.startGame();
+            fixture.router.routeServerMessage(new ServerMsg.Start(List.of()));
+            fixture.router.routeServerMessage(fixture.result);
+            fixture.router.routeServerMessage(new ServerMsg.LobbyReturned(List.of()));
+
+            // then
+            assertThat(fixture.audio.events())
+                    .containsExactly(
+                            "rewind BLUE_HOUR_BAKERY",
+                            "loop BLUE_HOUR_BAKERY",
+                            "stop BLUE_HOUR_BAKERY",
+                            "rewind ALLEY_CAT_SHUFFLE",
+                            "loop ALLEY_CAT_SHUFFLE",
+                            "play START",
+                            "stop ALLEY_CAT_SHUFFLE",
+                            "stop START",
+                            "play VICTORY",
+                            "stop VICTORY",
+                            "rewind BLUE_HOUR_BAKERY",
+                            "loop BLUE_HOUR_BAKERY");
+        });
+    }
+
+    @Test
+    @DisplayName("준비하던 경기를 취소하면 경기 음악 없이 로비 곡으로 돌아온다")
+    void restoresLobbyMusicOnlyForCurrentCancellation() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.startLoading();
+
+            // when
+            fixture.router.routeServerMessage(new ServerMsg.LoadingCancelled(2));
+            fixture.router.routeServerMessage(new ServerMsg.LoadingCancelled(1));
+            fixture.router.routeServerMessage(new ServerMsg.Start(List.of()));
+
+            // then
+            assertThat(fixture.audio.events()).containsExactly("rewind BLUE_HOUR_BAKERY", "loop BLUE_HOUR_BAKERY");
+        });
+    }
+
+    @Test
+    @DisplayName("음소거 중 열차 경기를 시작하면 해제할 때 열차 곡만 재생한다")
+    void unmutesOnlyTheCurrentGameTrack() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.audio.player().toggleMute();
+            fixture.router.routeServerMessage(new ServerMsg.Welcome(7, List.of()));
+
+            // when
+            fixture.router.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
+            fixture.router.routeServerMessage(new ServerMsg.Start(List.of()));
+            fixture.audio.player().toggleMute();
+
+            // then
+            assertThat(fixture.audio.events())
+                    .containsExactly(
+                            "rewind BLUE_HOUR_BAKERY", "stop BLUE_HOUR_BAKERY", "rewind DINING_CAR", "loop DINING_CAR");
+        });
+    }
+
+    @Test
+    @DisplayName("공동 1등인 내 결과가 다시 와도 승리음은 한 번만 울린다")
+    void playsVictoryOnceForSharedFirstPlace() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.router.routeServerMessage(new ServerMsg.Welcome(7, List.of()));
+            fixture.startGame();
+            var result = new ServerMsg.GameResult(
+                    MiniGameType.DODGE, List.of(new GameStanding(12, "모카", 1, 1), new GameStanding(7, "구름", 0, 1)));
+
+            // when
+            fixture.router.routeServerMessage(result);
+            fixture.router.routeServerMessage(result);
+
+            // then
+            assertThat(fixture.audio.events())
+                    .filteredOn(event -> event.startsWith("play "))
+                    .containsExactly("play START", "play VICTORY");
+        });
+    }
+
+    @Test
+    @DisplayName("다른 참가자만 1등이면 승리음이 나지 않는다")
+    void skipsVictoryForOtherPlayers() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.router.routeServerMessage(new ServerMsg.Welcome(12, List.of()));
+            fixture.startGame();
+
+            // when
+            fixture.router.routeServerMessage(new ServerMsg.GameResult(
+                    MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1), new GameStanding(12, "모카", 1, 2))));
+
+            // then
+            assertThat(fixture.audio.events()).doesNotContain("play VICTORY");
+        });
+    }
+
+    @Test
+    @DisplayName("돌진 결과에서는 탈락음만 유지하고 로비로 돌아가면 탈락음도 멈춘다")
+    void keepsOnlyEliminationSoundUntilLobby() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.router.routeServerMessage(new ServerMsg.Welcome(12, List.of()));
+            fixture.startGame();
+            var audio = fixture.audio.player();
+            audio.play(SoundPlayer.Effect.CHARGE);
+            audio.play(SoundPlayer.Effect.OUT);
+
+            // when
+            fixture.router.routeServerMessage(new ServerMsg.GameResult(
+                    MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1), new GameStanding(12, "모카", 1, 2))));
+            var atResult = fixture.audio.events();
+            fixture.router.routeServerMessage(new ServerMsg.LobbyReturned(List.of()));
+
+            // then
+            assertThat(atResult)
+                    .contains("stop CHARGE", "stop ALLEY_CAT_SHUFFLE")
+                    .doesNotContain("stop OUT");
+            assertThat(fixture.audio.events()).containsSubsequence("stop OUT", "loop BLUE_HOUR_BAKERY");
+        });
+    }
+
     private static final class ResultFixture {
         private final TestScreen lobby = new TestScreen();
         private final TestScreen loading = new TestScreen();
@@ -391,6 +541,7 @@ class ScreenRouterTest {
         private final List<ClientMsg> sent = new ArrayList<>();
         private final ServerMsg.GameResult result =
                 new ServerMsg.GameResult(MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1)));
+        private final RecordingAudio audio = new RecordingAudio();
         private final ScreenRouter router = new ScreenRouter(
                 Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading),
                 gameScreens(() -> game),
@@ -398,7 +549,8 @@ class ScreenRouterTest {
                 result -> {
                     shown.add(result);
                     return resultScreen;
-                });
+                },
+                audio.player());
 
         private void startLoading() {
             router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
@@ -424,7 +576,8 @@ class ScreenRouterTest {
                 Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading),
                 gameScreens(gameFactory),
                 send,
-                result -> new TestScreen());
+                result -> new TestScreen(),
+                new RecordingAudio().player());
     }
 
     private static EnumMap<MiniGameType, Supplier<ScreenController>> gameScreens(
@@ -439,6 +592,7 @@ class ScreenRouterTest {
         private final JPanel view = new JPanel();
         private final List<ServerMsg> messages = new ArrayList<>();
         private Set<Direction> pressed = Set.of();
+        private List<Direction> presses = List.of();
         private Set<Direction> sentDirections;
         private int inputSends;
         private int deactivations;
@@ -456,6 +610,11 @@ class ScreenRouterTest {
         @Override
         public void handleServerMessage(ServerMsg serverMsg) {
             messages.add(serverMsg);
+        }
+
+        @Override
+        public void onKeyPresses(List<Direction> presses) {
+            this.presses = presses;
         }
 
         @Override

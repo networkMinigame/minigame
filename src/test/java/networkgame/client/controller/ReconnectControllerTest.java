@@ -21,6 +21,7 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.QuitDialogAssets;
+import networkgame.client.audio.RecordingAudio;
 import networkgame.client.network.Client;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
@@ -110,7 +111,8 @@ class ReconnectControllerTest {
                     Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, TestScreen::new),
                     gameScreens,
                     connected::send,
-                    result -> new TestScreen());
+                    result -> new TestScreen(),
+                    new RecordingAudio().player());
             new ClientFrontController(nextWindow, connected, join, router, quitDialogAssets, () -> {}).start();
             started.countDown();
         });

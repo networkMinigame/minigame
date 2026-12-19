@@ -10,6 +10,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import networkgame.client.audio.SoundPlayer;
+import networkgame.client.audio.SoundPlayer.Effect;
+import networkgame.client.audio.SoundPlayer.Music;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.MiniGameType;
@@ -29,7 +32,10 @@ public final class ScreenRouter {
     private final List<ServerMsg.Left> departuresDuringLoading = new ArrayList<>();
     private ScreenController currentScreen;
     private RoutePhase routePhase = RoutePhase.LOBBY;
+    private final SoundPlayer sounds;
     private ScreenController preparedGameScreen;
+    private MiniGameType preparedGameType;
+    private Integer localPlayerId;
     private Long loadingId;
     private long latestLoadingId;
     private long loadingStartedNanos;
@@ -38,7 +44,9 @@ public final class ScreenRouter {
             Map<ScreenType, Supplier<ScreenController>> screenFactories,
             EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories,
             Consumer<ClientMsg> send,
-            Function<ServerMsg.GameResult, ScreenController> resultFactory) {
+            Function<ServerMsg.GameResult, ScreenController> resultFactory,
+            SoundPlayer sounds) {
+        this.sounds = Objects.requireNonNull(sounds);
         this.screenFactories = Map.copyOf(screenFactories);
         this.gameScreenFactories = new EnumMap<>(gameScreenFactories);
         this.send = send;
@@ -53,6 +61,14 @@ public final class ScreenRouter {
         screenChangeListener = Objects.requireNonNull(listener);
     }
 
+    boolean isMuted() {
+        return sounds.isMuted();
+    }
+
+    void toggleMute() {
+        sounds.toggleMute();
+    }
+
     public ScreenController currentScreen() {
         return currentScreen;
     }
@@ -63,6 +79,13 @@ public final class ScreenRouter {
 
     public void routeServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
+            case ServerMsg.Welcome welcome -> {
+                currentScreen.handleServerMessage(welcome);
+                if (routePhase == RoutePhase.LOBBY) {
+                    localPlayerId = welcome.id();
+                    sounds.playMusic(Music.BLUE_HOUR_BAKERY);
+                }
+            }
             case ServerMsg.LoadGame load -> startLoading(load);
             case ServerMsg.Start start -> handleStart(start);
             case ServerMsg.GameResult result -> showResultScreen(result);
@@ -79,8 +102,13 @@ public final class ScreenRouter {
         }
     }
 
-    public void updateFrame(Set<Direction> pressed) {
+    public void updateFrame(Set<Direction> pressed, List<Direction> presses) {
+        if (shouldForwardKeyPresses(presses)) currentScreen.onKeyPresses(presses);
         currentScreen.updateFrame(routePhase == RoutePhase.LOADING ? Set.of() : pressed);
+    }
+
+    private boolean shouldForwardKeyPresses(List<Direction> presses) {
+        return routePhase == RoutePhase.GAME && !presses.isEmpty();
     }
 
     public void sendPendingInput(Set<Direction> pressed) {
@@ -89,7 +117,7 @@ public final class ScreenRouter {
         }
     }
 
-    private boolean isShowingGameOrResult() {
+    boolean isShowingGameOrResult() {
         return routePhase == RoutePhase.GAME || routePhase == RoutePhase.RESULT;
     }
 
@@ -106,14 +134,35 @@ public final class ScreenRouter {
                 "경기 결과 표시 gameType={} standingCount={}",
                 result.gameType(),
                 result.standings().size());
+        playResult(result);
+    }
+
+    private void playResult(ServerMsg.GameResult result) {
+        boolean won = localPlayerId != null
+                && result.standings().stream()
+                        .anyMatch(standing -> standing.playerId() == localPlayerId && standing.rank() == 1);
+        if (result.gameType() == MiniGameType.DODGE && !won) {
+            // 마지막 피격과 결과가 연달아 올 때 탈락음은 끝까지 들려준다.
+            sounds.stopAllExcept(Effect.OUT);
+            return;
+        }
+        sounds.stopAll();
+        if (result.gameType() == MiniGameType.TRAIN) {
+            if (won) sounds.playThen(Effect.TIME_UP, Effect.VICTORY);
+            else sounds.play(Effect.TIME_UP);
+        } else if (won) {
+            sounds.play(Effect.VICTORY);
+        }
     }
 
     private void showLobbyAfterResult(ServerMsg.LobbyReturned returned) {
         if (routePhase != RoutePhase.RESULT) return;
 
+        sounds.stopAll();
         lobbyScreen.handleServerMessage(returned);
         routePhase = RoutePhase.LOBBY;
         replaceCurrentScreen(lobbyScreen);
+        sounds.playMusic(Music.BLUE_HOUR_BAKERY);
     }
 
     private boolean isDuplicateOrOlderLoadingRequest(long requestedLoadingId) {
@@ -135,6 +184,7 @@ public final class ScreenRouter {
             return;
         }
         enterLoadingPhase(requestedLoadingId);
+        sounds.stopAll();
         try {
             showLoadingScreen();
             prepareGameScreen(load.gameType());
@@ -156,6 +206,7 @@ public final class ScreenRouter {
         loadingId = requestedLoadingId;
         routePhase = RoutePhase.LOADING;
         preparedGameScreen = null;
+        preparedGameType = null;
         departuresDuringLoading.clear();
     }
 
@@ -165,6 +216,7 @@ public final class ScreenRouter {
 
     private void prepareGameScreen(MiniGameType gameType) {
         preparedGameScreen = createGameScreen(gameType);
+        preparedGameType = gameType;
     }
 
     private void sendLoadComplete(ServerMsg.LoadGame load) {
@@ -186,6 +238,8 @@ public final class ScreenRouter {
             return;
         }
         showPreparedGameScreen(start);
+        sounds.playMusic(Music.forGame(preparedGameType));
+        sounds.play(Effect.START);
         log.info("경기 화면 시작 loadingId={}", loadingId);
         finishLoading();
     }
@@ -199,6 +253,7 @@ public final class ScreenRouter {
     private void finishLoading() {
         loadingId = null;
         preparedGameScreen = null;
+        preparedGameType = null;
         departuresDuringLoading.clear();
     }
 
@@ -215,11 +270,13 @@ public final class ScreenRouter {
     private void cancelLoading() {
         loadingId = null;
         preparedGameScreen = null;
+        preparedGameType = null;
     }
 
     private void returnToLobby(ServerMsg.LoadingCancelled cancelled) {
         routePhase = RoutePhase.LOBBY;
         replaceCurrentScreen(lobbyScreen);
+        sounds.playMusic(Music.BLUE_HOUR_BAKERY);
         deliverDeparturesToLobby();
         lobbyScreen.handleServerMessage(cancelled);
     }

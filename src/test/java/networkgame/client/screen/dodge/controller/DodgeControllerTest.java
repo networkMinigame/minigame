@@ -9,11 +9,13 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import javax.swing.SwingUtilities;
+import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.screen.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.screen.dodge.view.assets.DodgeAssets;
 import networkgame.client.screen.dodge.view.assets.DogSprites;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
+import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.ServerMsg;
@@ -38,6 +40,68 @@ class DodgeControllerTest {
 
     private static DodgeAssets assets(BufferedImage background) {
         return new DodgeAssets(background, dogs, List.of());
+    }
+
+    private static DodgeController audibleGame(List<Effect> played) {
+        BufferedImage image = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB);
+        DodgeController game =
+                new DodgeController(assets(image), (character, direction) -> image, ignored -> {}, 7, played::add);
+        game.handleServerMessage(new ServerMsg.Start(
+                List.of(new GamePlayerInfo(11, "모카", 1, 3, 3), new GamePlayerInfo(7, "구름", 0, 1, 1))));
+        return game;
+    }
+
+    @Test
+    @DisplayName("여러 강아지가 함께 움직여도 단계가 바뀔 때만 한 번 울리고 다음 경기에는 다시 울린다")
+    void playsOncePerWavePhaseAndResetsForNextMatch() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<Effect> played = new ArrayList<>();
+            DodgeController game = audibleGame(played);
+            var warning = new ServerMsg.DogWaveState(List.of(
+                    new DogState(9, Direction.DOWN, 0, DogState.Phase.WARNING, 0, 0),
+                    new DogState(10, Direction.DOWN, 1, DogState.Phase.WARNING, 1, 0)));
+            var charge = new ServerMsg.DogWaveState(List.of(
+                    new DogState(9, Direction.DOWN, 0, DogState.Phase.CHARGING, 0, 1),
+                    new DogState(10, Direction.DOWN, 1, DogState.Phase.CHARGING, 1, 1)));
+
+            // when
+            game.handleServerMessage(warning);
+            game.handleServerMessage(warning);
+            game.handleServerMessage(charge);
+            game.handleServerMessage(new ServerMsg.DogWaveState(List.of(
+                    new DogState(9, Direction.DOWN, 0, DogState.Phase.CHARGING, 0, 2),
+                    new DogState(11, Direction.RIGHT, 2, DogState.Phase.WARNING, 0, 2))));
+            audibleGame(played).handleServerMessage(warning);
+
+            // then
+            assertThat(played)
+                    .containsExactly(Effect.DOG_WARNING, Effect.CHARGE, Effect.DOG_WARNING, Effect.DOG_WARNING);
+        });
+    }
+
+    @Test
+    @DisplayName("내 목숨이 줄 때만 피격음을 내고 0이 되면 탈락음만 한 번 낸다")
+    void ignoresOtherPlayersAndRepeatedHealthSnapshots() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            List<Effect> played = new ArrayList<>();
+            DodgeController game = audibleGame(played);
+            var hit = new ServerMsg.GameMoveState(List.of(new GamePlayerState(7, 1, 1, Direction.DOWN, 2, true)));
+            var out = new ServerMsg.GameMoveState(List.of(new GamePlayerState(7, 1, 1, Direction.DOWN, 0, false)));
+
+            // when
+            game.handleServerMessage(
+                    new ServerMsg.GameMoveState(List.of(new GamePlayerState(11, 3, 3, Direction.DOWN, 0, false))));
+            game.handleServerMessage(new ServerMsg.Left(11));
+            game.handleServerMessage(hit);
+            game.handleServerMessage(hit);
+            game.handleServerMessage(out);
+            game.handleServerMessage(out);
+
+            // then
+            assertThat(played).containsExactly(Effect.HIT, Effect.OUT);
+        });
     }
 
     @Test

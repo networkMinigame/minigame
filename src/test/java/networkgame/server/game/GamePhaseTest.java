@@ -312,6 +312,20 @@ class GamePhaseTest {
 
     @ParameterizedTest
     @CsvSource({"LOBBY,false", "LOADING,false", "PLAYING,true", "RESULT,false"})
+    @DisplayName("열차 승객 수는 경기 진행 중에만 받는다")
+    void acceptsTrainCountOnlyWhilePlaying(GamePhase phase, boolean expected) {
+        // given
+        ClientMsg message = new ClientMsg.TrainCount(17);
+
+        // when
+        boolean accepted = phase.acceptsClientMessage(message);
+
+        // then
+        assertThat(accepted).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"LOBBY,false", "LOADING,false", "PLAYING,true", "RESULT,false"})
     @DisplayName("경기 방향 입력은 PLAYING 단계에서만 허용한다")
     void acceptsGameMoveInputOnlyWhilePlaying(GamePhase phase, boolean expected) {
         // given

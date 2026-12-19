@@ -4,6 +4,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import networkgame.game.train.carriage.TrainCarriage;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PassengerState;
@@ -11,11 +13,13 @@ import networkgame.protocol.PlayerPassengers;
 
 /** EDT에서만 변경한다. */
 public final class TrainState {
+    private static final long MILLIS_PER_SECOND = 1_000;
     // 들어온 순서대로 돌려주려고 LinkedHashMap을 쓴다.
     private final Map<Integer, TrainPlayer> trainPlayers = new LinkedHashMap<>();
     private final Map<Integer, List<PassengerState>> passengersByPlayerId = new HashMap<>();
     private boolean started;
     private int localCount;
+    private Long startedNanos;
 
     public boolean start(List<GamePlayerInfo> startingPlayers) {
         if (started) {
@@ -27,6 +31,23 @@ public final class TrainState {
         }
         started = true;
         return true;
+    }
+
+    public void startTimer(long nowNanos) {
+        startedNanos = nowNanos;
+    }
+
+    /** 남은 시간을 올림한 초다. 표시용이고 마감 판정은 서버가 한다. */
+    public int remainingSeconds(long nowNanos) {
+        long remainingMillis = Math.max(0, TrainCarriage.TIME_LIMIT_MILLIS - elapsedMillis(nowNanos));
+        return (int) Math.ceilDiv(remainingMillis, MILLIS_PER_SECOND);
+    }
+
+    private long elapsedMillis(long nowNanos) {
+        if (startedNanos == null) {
+            return 0;
+        }
+        return TimeUnit.NANOSECONDS.toMillis(nowNanos - startedNanos);
     }
 
     public void moveAll(List<GamePlayerState> gamePlayerStates) {

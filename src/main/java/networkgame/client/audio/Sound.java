@@ -14,6 +14,11 @@ interface Sound extends AutoCloseable {
         public void playFromStart() {}
 
         @Override
+        public int durationMillis() {
+            return 0;
+        }
+
+        @Override
         public void loop() {}
 
         @Override
@@ -28,6 +33,8 @@ interface Sound extends AutoCloseable {
 
     /** 처음으로 돌아가 한 번 재생한다. 재생 중이면 끊고 다시 시작한다. */
     void playFromStart();
+
+    int durationMillis();
 
     /** 지금 위치부터 끝없이 반복 재생한다. */
     void loop();

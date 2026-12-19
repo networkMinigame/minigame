@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.stream.Stream;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
@@ -29,9 +30,12 @@ class ClipSoundTest {
     void decodesEverySoundResource(String path) throws IOException {
         // when
         try (AudioInputStream audio = ClipSound.readAudio(path)) {
+            long bytesRead = audio.transferTo(OutputStream.nullOutputStream());
 
             // then
             assertThat(audio.getFrameLength()).isPositive();
+            assertThat(bytesRead)
+                    .isEqualTo(audio.getFrameLength() * audio.getFormat().getFrameSize());
         }
     }
 
@@ -44,7 +48,7 @@ class ClipSoundTest {
         };
 
         // when
-        Sound sound = ClipSound.open(Effect.MEOW.path, noDevice);
+        Sound sound = ClipSound.open(Effect.READY.path, noDevice);
 
         // then
         assertThat(sound).isSameAs(Sound.SILENT);

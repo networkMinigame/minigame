@@ -13,9 +13,11 @@ import networkgame.game.train.passenger.PassengerGenerator;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.GameStanding;
 import networkgame.protocol.PassengerState;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.PlayerPassengers;
+import networkgame.protocol.ServerMsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,8 +30,10 @@ public final class TrainMatch implements MiniGame {
 
     private List<Participant> participants;
     private final Map<Integer, Set<Direction>> pressedDirectionsByPlayerId = new HashMap<>();
+    private final Map<Integer, Integer> countsByPlayerId = new HashMap<>();
     private final int passengerCount;
     private final Map<Integer, List<Passenger>> passengersByPlayerId;
+    private long playedMillis;
 
     public TrainMatch(List<PlayerInfo> lobbyPlayers, RandomGenerator randomGenerator) {
         List<PlayerInfo> playersAtStart = List.copyOf(lobbyPlayers);
@@ -75,6 +79,26 @@ public final class TrainMatch implements MiniGame {
     }
 
     @Override
+    public List<ServerMsg> messagesAfterStart() {
+        ServerMsg.TrainPassengers passengers = new ServerMsg.TrainPassengers(playerPassengers());
+        log.info(
+                "열차 승객 배치 전송 participants={} passengerCount={}",
+                passengers.players().size(),
+                passengerCount);
+        return List.of(passengers);
+    }
+
+    @Override
+    public void participantLeftWhileLoading(int playerId) {
+        pressedDirectionsByPlayerId.remove(playerId);
+    }
+
+    @Override
+    public void participantLeftWhilePlaying(int playerId) {
+        pressedDirectionsByPlayerId.remove(playerId);
+    }
+
+    @Override
     public void setPressedDirections(int playerId, Set<Direction> pressedDirections) {
         if (!hasParticipant(playerId)) {
             log.debug("열차 경기 이동 입력 무시 playerId={} reason=NOT_PARTICIPANT", playerId);
@@ -87,14 +111,55 @@ public final class TrainMatch implements MiniGame {
         return participants.stream().anyMatch(participant -> participant.playerId() == playerId);
     }
 
+    public void submitCount(int playerId, int count) {
+        if (!canAcceptCount(playerId, count)) return;
+        countsByPlayerId.put(playerId, count);
+    }
+
+    private boolean canAcceptCount(int playerId, int count) {
+        return !isTimeUp() && count >= 0 && hasParticipant(playerId);
+    }
+
+    public List<GameStanding> standings() {
+        if (!isTimeUp()) {
+            throw new IllegalStateException("경기가 끝난 뒤 순위를 조회할 수 있습니다.");
+        }
+        return TrainStandings.calculate(participants, passengerCount, countsByPlayerId);
+    }
+
     @Override
     public void updateGame(long elapsedMillis) {
         if (elapsedMillis < 0) {
             throw new IllegalArgumentException("경과 시간은 음수일 수 없습니다.");
         }
+        long playableMillis = Math.min(elapsedMillis, remainingMillis());
+        if (playableMillis == 0) {
+            return;
+        }
+        playedMillis += playableMillis;
+        moveAllFor(playableMillis);
+        logIfTimeUp();
+    }
+
+    private void moveAllFor(long elapsedMillis) {
         participants = participants.stream()
                 .map(participant -> moveHorizontally(participant, elapsedMillis))
                 .toList();
+    }
+
+    private long remainingMillis() {
+        return TrainCarriage.TIME_LIMIT_MILLIS - playedMillis;
+    }
+
+    private void logIfTimeUp() {
+        if (isTimeUp()) {
+            log.info("열차 경기 마감 playedMillis={}", playedMillis);
+        }
+    }
+
+    /** 제한 시간이 지나면 더는 움직이지 않는다. */
+    public boolean isTimeUp() {
+        return remainingMillis() == 0;
     }
 
     private Participant moveHorizontally(Participant participant, long elapsedMillis) {

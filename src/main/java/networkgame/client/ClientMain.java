@@ -1,6 +1,8 @@
 package networkgame.client;
 
 import com.formdev.flatlaf.FlatLightLaf;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.EnumMap;
@@ -14,6 +16,7 @@ import networkgame.client.assets.CatAssets;
 import networkgame.client.assets.ClientAssets;
 import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.assets.ResourceImages;
+import networkgame.client.audio.SoundPlayer;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ReconnectController;
 import networkgame.client.controller.ScreenController;
@@ -44,6 +47,13 @@ public class ClientMain {
     private static final int CHARACTER_INDEX = 0;
     private static final String LOADING_BACKGROUND = "map/loading-noticeboard.png";
 
+    private final SoundPlayer sounds;
+    private JFrame activeWindow;
+
+    ClientMain(SoundPlayer sounds) {
+        this.sounds = sounds;
+    }
+
     public static void main(String[] args) {
         AtomicReference<String> enteredName = new AtomicReference<>();
         try {
@@ -64,6 +74,7 @@ public class ClientMain {
             return;
         }
         ClientAssets assets;
+        SoundPlayer sounds;
         try {
             assets = new ClientAssets(
                     CatAssets.load(),
@@ -72,6 +83,7 @@ public class ClientMain {
                     TrainAssets.load(),
                     QuitDialogAssets.load(),
                     ResourceImages.read(LOADING_BACKGROUND));
+            sounds = SoundPlayer.load();
             log.info("클라이언트 에셋 준비 완료");
         } catch (IOException e) {
             log.error("클라이언트 에셋 로딩 실패", e);
@@ -84,21 +96,25 @@ public class ClientMain {
         try {
             client = new Client(HOST, PORT);
         } catch (IOException e) {
+            SwingUtilities.invokeLater(sounds::close);
             log.warn("서버 연결 실패 {}:{}", HOST, PORT, e);
             showErrorDialog("서버 연결", "연결 실패");
             return;
         }
 
         SwingUtilities.invokeLater(() -> {
-            startClient(client, assets, walkArea, new ClientMsg.Join(playerName, CHARACTER_INDEX));
+            new ClientMain(sounds)
+                    .startClient(client, assets, walkArea, new ClientMsg.Join(playerName, CHARACTER_INDEX));
         });
     }
 
-    private static void startClient(Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
+    private void startClient(Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
         JFrame window = new JFrame();
+        installAudio(window);
         ReconnectController reconnect =
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
-        LobbyController lobby = new LobbyController(assets.lobby(), assets.cats(), walkArea, client::send);
+        LobbyController lobby =
+                new LobbyController(assets.lobby(), assets.cats(), walkArea, client::send, sounds::play);
         Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
                 ScreenType.LOBBY, () -> lobby,
                 ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
@@ -108,24 +124,36 @@ public class ClientMain {
                 () -> new DodgeController(
                         assets.dodge(),
                         (character, direction) -> assets.cats().sprite(character, direction, false, 0),
-                        client::send));
+                        client::send,
+                        lobby.localPlayerId(),
+                        sounds::play));
         // LOAD_GAME 때 만들어지므로 WELCOME으로 받은 내 ID가 이미 있다.
         gameScreenFactories.put(
                 MiniGameType.TRAIN,
-                () -> new TrainController(assets.train(), assets.cats()::sprite, lobby.localPlayerId(), client::send));
+                () -> new TrainController(
+                        assets.train(), assets.cats()::sprite, lobby.localPlayerId(), client::send, sounds::play));
         ScreenRouter screenRouter = new ScreenRouter(
                 screenFactories,
                 gameScreenFactories,
                 client::send,
-                result -> new ResultController(result, assets.cats()::frontFacingSprite));
-        new ClientFrontController(
-                        window,
-                        client,
-                        join,
-                        screenRouter,
-                        assets.quitDialog(),
-                        () -> reconnect.showReconnectOptions("서버 연결이 끊겼습니다."))
+                result -> new ResultController(result, assets.cats()::frontFacingSprite),
+                sounds);
+        new ClientFrontController(window, client, join, screenRouter, assets.quitDialog(), () -> {
+                    sounds.stopAll();
+                    reconnect.showReconnectOptions("서버 연결이 끊겼습니다.");
+                })
                 .start();
+    }
+
+    void installAudio(JFrame window) {
+        activeWindow = window;
+        window.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent event) {
+                // 재접속에 성공하면 새 창을 연 다음 이전 창이 닫힌다.
+                if (window.equals(activeWindow)) sounds.close();
+            }
+        });
     }
 
     // 대화상자도 Swing 화면이라 EDT에서 띄운다.

@@ -3,6 +3,8 @@ package networkgame.client.screen.train.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import networkgame.game.train.carriage.TrainCarriage;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
@@ -14,6 +16,8 @@ import org.junit.jupiter.api.Test;
 class TrainStateTest {
     private static final GamePlayerInfo FIRST_AT_START = new GamePlayerInfo(0, "모카", 0, 640, 676);
     private static final GamePlayerInfo SECOND_AT_START = new GamePlayerInfo(1, "구름", 1, 640, 676);
+    private static final int TIME_LIMIT_SECONDS =
+            (int) TimeUnit.MILLISECONDS.toSeconds(TrainCarriage.TIME_LIMIT_MILLIS);
     private static final GamePlayerState SECOND_STANDING = new GamePlayerState(1, 640, 676, Direction.RIGHT);
 
     @Test
@@ -218,5 +222,50 @@ class TrainStateTest {
 
         // then
         assertThat(state.localCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("타이머를 시작하기 전에는 제한 시간 전체가 남아 있다")
+    void fullTimeBeforeTimerStarts() {
+        // given
+        TrainState state = new TrainState();
+
+        // when
+        int remaining = state.remainingSeconds(nanosOfMillis(5_000));
+
+        // then
+        assertThat(remaining).isEqualTo(TIME_LIMIT_SECONDS);
+    }
+
+    @Test
+    @DisplayName("남은 시간은 지난 시간을 빼고 초 단위로 올림한다")
+    void roundsRemainingSecondsUp() {
+        // given
+        TrainState state = new TrainState();
+        state.startTimer(0);
+
+        // when
+        int remaining = state.remainingSeconds(nanosOfMillis(2_500));
+
+        // then
+        assertThat(remaining).isEqualTo(TIME_LIMIT_SECONDS - 2);
+    }
+
+    @Test
+    @DisplayName("제한 시간이 지나면 남은 시간은 0초다")
+    void zeroAfterTimeLimit() {
+        // given
+        TrainState state = new TrainState();
+        state.startTimer(0);
+
+        // when
+        int remaining = state.remainingSeconds(nanosOfMillis(TrainCarriage.TIME_LIMIT_MILLIS + 1_000));
+
+        // then
+        assertThat(remaining).isZero();
+    }
+
+    private static long nanosOfMillis(long millis) {
+        return TimeUnit.MILLISECONDS.toNanos(millis);
     }
 }

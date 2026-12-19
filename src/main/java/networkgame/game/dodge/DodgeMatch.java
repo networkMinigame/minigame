@@ -13,10 +13,12 @@ import java.util.Set;
 import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.protocol.Direction;
+import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.GameStanding;
 import networkgame.protocol.PlayerInfo;
+import networkgame.protocol.ServerMsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -136,6 +138,37 @@ public final class DodgeMatch implements MiniGame {
             throw new IllegalStateException("경기가 끝난 뒤 순위를 조회할 수 있습니다.");
         }
         return DodgeStandings.calculate(playersAtStart, eliminationMillisByPlayerId, outcome.winnerId());
+    }
+
+    @Override
+    public List<ServerMsg> periodicMessages() {
+        List<DogState> dogs = dogCharges().stream().map(DodgeMatch::dogStateOf).toList();
+        log.trace("강아지 웨이브 상태 전송 dogCount={}", dogs.size());
+        return List.of(new ServerMsg.DogWaveState(dogs));
+    }
+
+    private static DogState dogStateOf(DogCharge dog) {
+        DogState.Phase phase = switch (dog.phase()) {
+            case WARNING -> DogState.Phase.WARNING;
+            case CHARGING -> DogState.Phase.CHARGING;
+        };
+        return new DogState(
+                dog.id(),
+                dog.direction(),
+                dog.lane(),
+                phase,
+                dog.position().x(),
+                dog.position().y());
+    }
+
+    @Override
+    public void participantLeftWhileLoading(int playerId) {
+        removeParticipant(playerId);
+    }
+
+    @Override
+    public void participantLeftWhilePlaying(int playerId) {
+        eliminateDepartingParticipant(playerId);
     }
 
     /** 예고 중이거나 돌진 중인 강아지들의 현재 상태를 변경 불가능한 목록으로 반환한다. */

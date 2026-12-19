@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import networkgame.client.assets.CatAssets;
+import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.screen.lobby.model.LobbyMovement;
 import networkgame.client.screen.lobby.model.LobbyState;
@@ -25,6 +26,8 @@ import org.slf4j.LoggerFactory;
 public final class LobbyController implements ScreenController {
     private static final Logger log = LoggerFactory.getLogger(LobbyController.class);
     private final Consumer<ClientMsg> send;
+    private final Consumer<Effect> play;
+    private boolean readySynced;
     private final LobbyState state = new LobbyState();
     private final LobbyMovement movement;
     private final MoveSender moveSender;
@@ -37,7 +40,13 @@ public final class LobbyController implements ScreenController {
     // READY_STATE는 다른 참가자의 변경이나 앞선 요청의 응답일 수 있어서 이 값을 지우지 않는다. 보낸 적이 없거나 로딩이 취소된 뒤면 null이다.
     private Boolean requestedReady;
 
-    public LobbyController(LobbyAssets assets, CatAssets cats, LobbyWalkArea walkArea, Consumer<ClientMsg> send) {
+    public LobbyController(
+            LobbyAssets assets,
+            CatAssets cats,
+            LobbyWalkArea walkArea,
+            Consumer<ClientMsg> send,
+            Consumer<Effect> play) {
+        this.play = play;
         this.send = send;
         movement = new LobbyMovement(walkArea);
         moveSender = new MoveSender(send);
@@ -62,12 +71,15 @@ public final class LobbyController implements ScreenController {
     @Override
     public void handleServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
-            case ServerMsg.Welcome(int id, List<PlayerInfo> players) -> state.welcome(id, players);
+            case ServerMsg.Welcome(int id, List<PlayerInfo> players) -> {
+                state.welcome(id, players);
+                readySynced = false;
+            }
             case ServerMsg.Joined joined -> state.save(Player.from(joined.player()));
             case ServerMsg.Left left -> state.removeByPlayerId(left.id());
             case ServerMsg.ReadyState(int hostId, List<Integer> readyIds) -> {
                 state.changeHost(hostId);
-                state.updateReady(readyIds);
+                updateReady(readyIds);
                 refreshButtons();
             }
             case ServerMsg.Moved moved ->
@@ -82,6 +94,16 @@ public final class LobbyController implements ScreenController {
             case ServerMsg.LobbyReturned returned -> resumeLobby(returned.players());
             default -> {}
         }
+    }
+
+    private void updateReady(List<Integer> readyIds) {
+        Player before = state.findLocalPlayer();
+        state.updateReady(readyIds);
+        Player after = state.findLocalPlayer();
+        if (readySynced && before != null && after != null && before.ready() != after.ready()) {
+            play.accept(after.ready() ? Effect.READY : Effect.CANCEL_READY);
+        }
+        readySynced = after != null;
     }
 
     private void resumeLobby(List<PlayerInfo> players) {
@@ -111,6 +133,7 @@ public final class LobbyController implements ScreenController {
 
     @Override
     public void deactivate() {
+        readySynced = false;
         inputEnabled = false;
         buttons.hide();
     }
@@ -120,6 +143,7 @@ public final class LobbyController implements ScreenController {
     }
 
     private void requestStart() {
+        play.accept(Effect.WOOD_CLICK);
         log.info("게임 시작 요청 전송");
         send.accept(new ClientMsg.StartRequest());
     }
@@ -130,6 +154,7 @@ public final class LobbyController implements ScreenController {
         if (localPlayer == null) {
             return;
         }
+        play.accept(Effect.WOOD_CLICK);
         boolean currentReady = requestedReady != null ? requestedReady : localPlayer.ready();
         requestedReady = !currentReady;
         send.accept(new ClientMsg.Ready(requestedReady));

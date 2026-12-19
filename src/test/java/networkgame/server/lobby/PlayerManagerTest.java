@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
+import networkgame.protocol.RejectReason;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PlayerManagerTest {
     @Test
@@ -40,6 +43,7 @@ class PlayerManagerTest {
 
         // then
         assertThat(newcomer.character()).isEqualTo(1);
+        assertThat(newcomer.id()).isEqualTo(1);
     }
 
     @Test
@@ -91,5 +95,36 @@ class PlayerManagerTest {
         // then
         assertThat(manager.players()).containsExactly(destination);
         assertThat(manager.movedPlayerInfos()).containsEntry(100L, destination);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"보리", "참가자0"})
+    @DisplayName("정원이 차면 이름 중복보다 정원 초과를 먼저 알린다")
+    void rejectsFifthPlayer(String name) {
+        // given
+        PlayerManager manager = new PlayerManager();
+        for (int id = 0; id < 4; id++) {
+            manager.register(id, "참가자" + id);
+        }
+
+        // when
+        RejectReason rejection = manager.rejectionReason(name);
+
+        // then
+        assertThat(rejection).isEqualTo(RejectReason.FULL);
+    }
+
+    @Test
+    @DisplayName("빈자리가 있어도 사용 중인 이름은 거절한다")
+    void rejectsDuplicateName() {
+        // given
+        PlayerManager manager = new PlayerManager();
+        manager.register(100, "모카");
+
+        // when
+        RejectReason reason = manager.rejectionReason("모카");
+
+        // then
+        assertThat(reason).isEqualTo(RejectReason.NAME_TAKEN);
     }
 }

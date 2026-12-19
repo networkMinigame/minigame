@@ -9,7 +9,9 @@ import javax.swing.Timer;
 import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.input.ArrowKeys;
 import networkgame.client.network.Client;
+import networkgame.client.view.DepartureNotice;
 import networkgame.client.view.FullScreenWindow;
+import networkgame.client.view.MuteButton;
 import networkgame.client.view.QuitDialog;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.RejectReason;
@@ -28,6 +30,7 @@ public final class ClientFrontController {
     private final Runnable onDisconnected;
     private final ScreenRouter screenRouter;
     private final QuitDialogAssets quitDialogAssets;
+    private final DepartureNotice departureNotice = new DepartureNotice();
     private boolean closing;
     private Timer[] timers;
 
@@ -44,7 +47,6 @@ public final class ClientFrontController {
         this.screenRouter = screenRouter;
         this.quitDialogAssets = quitDialogAssets;
         this.onDisconnected = onDisconnected;
-        screenRouter.setScreenChangeListener(this::applyScreenToWindow);
     }
 
     public void start() {
@@ -63,6 +65,7 @@ public final class ClientFrontController {
         FullScreenWindow.coverScreen(window);
         // 제목 표시줄이 없어서 Esc로 닫는다. dispose하면 아래 windowClosed 정리 경로를 그대로 탄다.
         FullScreenWindow.bindEscape(window, this::quitIfConfirmed);
+        MuteButton.bindShortcut(window.getRootPane(), screenRouter::toggleMute);
         window.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent event) {
@@ -85,13 +88,19 @@ public final class ClientFrontController {
 
     // 모달 대화상자가 떠 있는 동안 연결이 끊기거나 입장이 거절돼 창이 먼저 닫혔을 수 있다.
     private boolean confirmQuitWhileOpen() {
-        return QuitDialog.confirm(window, quitDialogAssets) && window.isDisplayable();
+        return QuitDialog.confirm(window, quitDialogAssets, screenRouter.isMuted(), screenRouter::toggleMute)
+                && window.isDisplayable();
     }
 
     private void configureInputAndTimers() {
         ArrowKeys keys = new ArrowKeys(window);
+        screenRouter.setScreenChangeListener(screen -> {
+            // 마지막 로딩 프레임과 START 사이에 누른 키도 다음 화면으로 넘기지 않는다.
+            keys.takePresses();
+            applyScreenToWindow(screen);
+        });
         timers = new Timer[] {
-            new Timer(FRAME_MILLIS, event -> screenRouter.updateFrame(keys.pressed())),
+            new Timer(FRAME_MILLIS, event -> screenRouter.updateFrame(keys.pressed(), keys.takePresses())),
             new Timer(INPUT_SEND_MILLIS, event -> screenRouter.sendPendingInput(keys.pressed()))
         };
     }
@@ -111,11 +120,15 @@ public final class ClientFrontController {
             showRejectionAndClose(reject.reason());
             return;
         }
+        if (serverMsg instanceof ServerMsg.Left && screenRouter.isShowingGameOrResult()) {
+            departureNotice.showOn(window.getLayeredPane());
+        }
         screenRouter.routeServerMessage(serverMsg);
         window.setTitle(screenRouter.currentScreen().windowTitle());
     }
 
     private void applyScreenToWindow(ScreenController screen) {
+        if (!screenRouter.isShowingGameOrResult()) departureNotice.dismiss();
         window.setContentPane(screen.view());
         window.setTitle(screen.windowTitle());
         window.revalidate();
@@ -153,6 +166,7 @@ public final class ClientFrontController {
     }
 
     private void stopScreenUpdates() {
+        departureNotice.dismiss();
         screenRouter.deactivateCurrentScreen();
         if (timers != null) {
             for (Timer timer : timers) {

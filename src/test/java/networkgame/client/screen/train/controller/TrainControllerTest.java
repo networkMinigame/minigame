@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import javax.swing.SwingUtilities;
+import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.screen.train.view.CatSpriteLookup;
 import networkgame.client.screen.train.view.assets.TrainAssets;
 import networkgame.protocol.ClientMsg;
@@ -47,6 +48,7 @@ class TrainControllerTest {
     private static final CatSpriteLookup ANY_CAT = (character, direction, walking, tick) -> solidCat();
 
     private static TrainAssets trainAssets;
+    private final List<Effect> played = new ArrayList<>();
 
     @BeforeAll
     static void loadAssets() throws Exception {
@@ -57,6 +59,22 @@ class TrainControllerTest {
     @AfterAll
     static void releaseAssets() {
         trainAssets = null;
+    }
+
+    @Test
+    @DisplayName("열차 시작을 중복 수신해도 문 효과음은 한 번만 난다")
+    void playsDoorOnlyOnFirstStart() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+
+        // when
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+        });
+
+        // then
+        assertThat(played).containsExactly(Effect.TRAIN_DOOR);
     }
 
     @Test
@@ -133,6 +151,83 @@ class TrainControllerTest {
     }
 
     @Test
+    @DisplayName("센 수가 바뀔 때마다 새 값을 보낸다")
+    void sendsChangedCounts() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+
+            // when
+            controller.onKeyPresses(List.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.DOWN));
+        });
+
+        // then
+        assertThat(sent).containsExactly(new ClientMsg.TrainCount(1), new ClientMsg.TrainCount(0));
+        assertThat(played).containsExactly(Effect.TRAIN_DOOR, Effect.TRAIN_COUNT_UP, Effect.TRAIN_COUNT_DOWN);
+    }
+
+    @Test
+    @DisplayName("키를 누르고 있어도 같은 수를 다시 보내지 않는다")
+    void skipsUnchangedCounts() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+            controller.onKeyPresses(List.of(Direction.UP));
+
+            // when
+            controller.updateFrame(Set.of(Direction.UP));
+        });
+
+        // then
+        assertThat(sent).containsExactly(new ClientMsg.TrainCount(1));
+        assertThat(played).containsExactly(Effect.TRAIN_DOOR, Effect.TRAIN_COUNT_UP);
+    }
+
+    @Test
+    @DisplayName("0에서 아래 키를 눌러도 답을 보내지 않는다")
+    void skipsCountAtLowerBound() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+
+            // when
+            controller.onKeyPresses(List.of(Direction.DOWN));
+        });
+
+        // then
+        assertThat(sent).isEmpty();
+        assertThat(played).containsExactly(Effect.TRAIN_DOOR);
+    }
+
+    @Test
+    @DisplayName("열차 화면이 비활성화되면 더 이상 답을 보내지 않는다")
+    void stopsSendingCountsOnDeactivation() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+            controller.deactivate();
+
+            // when
+            controller.onKeyPresses(List.of(Direction.UP));
+        });
+
+        // then
+        assertThat(sent).isEmpty();
+        assertThat(played).containsExactly(Effect.TRAIN_DOOR);
+    }
+
+    private TrainController startedController(List<ClientMsg> sent) {
+        TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add, played::add);
+        controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+        return controller;
+    }
+
+    @Test
     @DisplayName("경기 중 위 키를 누르고 있으면 한 번만 센다")
     void countsHeldUpKeyOnce() throws Exception {
         // given
@@ -142,7 +237,7 @@ class TrainControllerTest {
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
-            controller.updateFrame(Set.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.UP));
             controller.updateFrame(Set.of(Direction.UP));
             controller.updateFrame(Set.of(Direction.UP));
             count[0] = controller.localCount();
@@ -153,6 +248,38 @@ class TrainControllerTest {
     }
 
     @Test
+    @DisplayName("한 프레임에 여러 번 누르면 0 아래로 내려가지 않도록 순서대로 세고 최종 값만 보낸다")
+    void sendsOneCountForOrderedTapsInOneFrame() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+
+            // when
+            controller.onKeyPresses(List.of(Direction.DOWN, Direction.UP, Direction.UP, Direction.UP, Direction.DOWN));
+        });
+
+        // then
+        assertThat(sent).containsExactly(new ClientMsg.TrainCount(2));
+    }
+
+    @Test
+    @DisplayName("같은 프레임에 위 키와 아래 키를 눌러 센 수가 그대로면 보내지 않는다")
+    void skipsUnchangedCountAfterOppositeTaps() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+
+            // when
+            controller.onKeyPresses(List.of(Direction.UP, Direction.DOWN));
+        });
+
+        // then
+        assertThat(sent).isEmpty();
+    }
+
+    @Test
     @DisplayName("위 키를 뗐다가 다시 누르면 또 센다")
     void countsUpKeyAgainAfterRelease() throws Exception {
         // given
@@ -160,11 +287,11 @@ class TrainControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-            controller.updateFrame(Set.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.UP));
             controller.updateFrame(Set.of());
 
             // when
-            controller.updateFrame(Set.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.UP));
             count[0] = controller.localCount();
         });
 
@@ -180,11 +307,11 @@ class TrainControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-            controller.updateFrame(Set.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.UP));
             controller.updateFrame(Set.of());
 
             // when
-            controller.updateFrame(Set.of(Direction.DOWN));
+            controller.onKeyPresses(List.of(Direction.DOWN));
             count[0] = controller.localCount();
         });
 
@@ -201,7 +328,7 @@ class TrainControllerTest {
             TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
 
             // when
-            controller.updateFrame(Set.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.UP));
             count[0] = controller.localCount();
         });
 

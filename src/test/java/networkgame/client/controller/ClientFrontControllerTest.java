@@ -21,6 +21,7 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.QuitDialogAssets;
+import networkgame.client.audio.RecordingAudio;
 import networkgame.client.network.Client;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
@@ -73,8 +74,12 @@ class ClientFrontControllerTest {
                 return game;
             });
             gameFactories.put(MiniGameType.TRAIN, () -> new RecordingScreen("열차 화면"));
-            ScreenRouter router =
-                    new ScreenRouter(factories, gameFactories, client::send, result -> new RecordingScreen("결과 화면"));
+            ScreenRouter router = new ScreenRouter(
+                    factories,
+                    gameFactories,
+                    client::send,
+                    result -> new RecordingScreen("결과 화면"),
+                    new RecordingAudio().player());
             new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), router, quitDialogAssets, () -> {})
                     .start();
         });
@@ -102,8 +107,8 @@ class ClientFrontControllerTest {
     }
 
     @Test
-    @DisplayName("화면 교체 시 창 내용과 서버 메시지 수신 대상이 함께 바뀐다")
-    void switchesViewAndMessageRecipientTogether() throws Exception {
+    @DisplayName("경기 중 퇴장을 로비와 경기 양쪽에 반영하고 경기 화면을 유지한다")
+    void forwardsDepartureToLobbyAndGame() throws Exception {
         // given
         sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE), new ServerMsg.Start(List.of()));
         RecordingScreen next = game;
@@ -117,7 +122,10 @@ class ClientFrontControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             assertThat(window.getContentPane()).isSameAs(next.view());
             assertThat(window.getTitle()).isEqualTo("경기 화면");
-            assertThat(first.messages).isEmpty();
+            assertThat(first.messages).containsExactly(message);
+            assertThat(window.getLayeredPane().getComponentsInLayer(javax.swing.JLayeredPane.PALETTE_LAYER))
+                    .anyMatch(component -> component instanceof javax.swing.JLabel label
+                            && label.getText().contains("나갔습니다"));
             assertThat(next.messages).containsExactly(message);
             assertThat(next.messageHandledOnEdt).isTrue();
         });

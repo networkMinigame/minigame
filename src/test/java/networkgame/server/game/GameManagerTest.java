@@ -269,4 +269,22 @@ class GameManagerTest {
         assertThat(manager.currentGame()).isSameAs(original);
         assertThat(manager.phase()).isEqualTo(GamePhase.PLAYING);
     }
+
+    @Test
+    @DisplayName("열차 경기에 돌진 피하기의 종료 판정을 적용하지 않는다")
+    void doesNotFinishTrainAsDodge() {
+        // given
+        GameManager train = new GameManager(FixedIndexRandom.pickingTrain());
+        long id = train.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
+        sessionIds.forEach(session -> train.completeLoading(session, id));
+        train.startLoadedGame(2_000);
+        train.playingGame().participantLeftWhilePlaying(players.getLast().id());
+
+        // when
+        Optional<ServerMsg.GameResult> finished = train.finishRoundIfReady(false, 2_100);
+
+        // then
+        assertThat(finished).isEmpty();
+        assertThat(train.phase()).isEqualTo(GamePhase.PLAYING);
+    }
 }

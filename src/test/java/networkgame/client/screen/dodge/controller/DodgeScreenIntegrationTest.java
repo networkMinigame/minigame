@@ -29,6 +29,7 @@ import networkgame.client.assets.CatAssets;
 import networkgame.client.assets.ClientAssets;
 import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.assets.ResourceImages;
+import networkgame.client.audio.RecordingAudio;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.controller.ScreenRouter;
@@ -49,6 +50,8 @@ import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.GameStanding;
 import networkgame.protocol.MessageCodec;
 import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
@@ -101,10 +104,11 @@ class DodgeScreenIntegrationTest {
         Socket socket = listener.accept();
         socket.setSoTimeout(3000);
         JFrame[] window = new JFrame[1];
+        RecordingAudio audio = new RecordingAudio();
         SwingUtilities.invokeAndWait(() -> {
             window[0] = new JFrame();
-            LobbyController lobby =
-                    new LobbyController(assets.lobby(), assets.cats(), LobbyWalkArea.standard(), client::send);
+            LobbyController lobby = new LobbyController(
+                    assets.lobby(), assets.cats(), LobbyWalkArea.standard(), client::send, audio.player()::play);
             Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
                     ScreenType.LOBBY, () -> lobby,
                     ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
@@ -114,23 +118,35 @@ class DodgeScreenIntegrationTest {
                     () -> new DodgeController(
                             assets.dodge(),
                             (character, direction) -> assets.cats().sprite(character, direction, false, 0),
-                            client::send));
+                            client::send,
+                            lobby.localPlayerId(),
+                            audio.player()::play));
             gameFactories.put(
                     MiniGameType.TRAIN,
                     () -> new TrainController(
-                            assets.train(), assets.cats()::sprite, lobby.localPlayerId(), client::send));
+                            assets.train(),
+                            assets.cats()::sprite,
+                            lobby.localPlayerId(),
+                            client::send,
+                            audio.player()::play));
             ScreenRouter router = new ScreenRouter(
                     factories,
                     gameFactories,
                     client::send,
-                    result -> new ResultController(result, assets.cats()::frontFacingSprite));
+                    result -> new ResultController(result, assets.cats()::frontFacingSprite),
+                    audio.player());
             new ClientFrontController(
                             window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
                     .start();
         });
-        Peer peer = new Peer(client, socket, new Utf8LineReader(socket.getInputStream()), window[0]);
+        Peer peer = new Peer(client, socket, new Utf8LineReader(socket.getInputStream()), window[0], audio);
+        int id = peers.size();
         peers.add(peer);
         assertThat(MessageCodec.decodeClient(peer.input().readLine())).isEqualTo(new ClientMsg.Join(name, 0));
+        // 입장 후 첫 입력 타이머가 보내는 로비 좌표까지 읽은 뒤 경기 메시지를 검증한다.
+        send(peer, new ServerMsg.Welcome(id, List.of(new PlayerInfo(id, name, 0, 836, 470, Direction.DOWN))));
+        assertThat(MessageCodec.decodeClient(peer.input().readLine()))
+                .isEqualTo(new ClientMsg.Move(836, 470, Direction.DOWN));
     }
 
     @AfterEach
@@ -144,6 +160,65 @@ class DodgeScreenIntegrationTest {
         } finally {
             if (listener != null) listener.close();
         }
+    }
+
+    @Test
+    @DisplayName("두 클라이언트가 돌진과 열차를 이어서 플레이해도 각자 피격과 승리 소리만 듣는다")
+    void separatesPlayerSoundsAcrossBothGames() throws Exception {
+        // given
+        prepareScreens();
+        var hit = new ServerMsg.GameMoveState(List.of(
+                new GamePlayerState(0, 1.5, 1.5, Direction.DOWN, 2, true),
+                new GamePlayerState(1, 3.5, 3.5, Direction.DOWN, 3, false)));
+        var dodgeResult = new ServerMsg.GameResult(
+                MiniGameType.DODGE, List.of(new GameStanding(1, "박지호", 0, 1), new GameStanding(0, "Dong9", 2, 2)));
+        var trainResult = new ServerMsg.GameResult(
+                MiniGameType.TRAIN, List.of(new GameStanding(0, "Dong9", 2, 1), new GameStanding(1, "박지호", 0, 2)));
+
+        // when
+        for (Peer peer : peers) {
+            deliver(peer, START, hit, hit, dodgeResult);
+            deliver(peer, new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
+            deliver(peer, START, trainResult, trainResult, new ServerMsg.LobbyReturned(List.of()));
+        }
+
+        // then
+        assertThat(peers.getFirst().audio().events())
+                .filteredOn(event -> event.startsWith("play "))
+                .containsExactly(
+                        "play START", "play HIT", "play TRAIN_DOOR", "play START", "play TIME_UP", "play VICTORY");
+        assertThat(peers.getLast().audio().events())
+                .filteredOn(event -> event.startsWith("play "))
+                .containsExactly("play START", "play VICTORY", "play TRAIN_DOOR", "play START", "play TIME_UP");
+        for (Peer peer : peers) assertThat(peer.audio().events()).endsWith("loop BLUE_HOUR_BAKERY");
+    }
+
+    @Test
+    @DisplayName("열차 카운트 입력은 누른 창에서만 울리고 다른 창의 음소거는 독립적이다")
+    void keepsTrainCountAndMuteLocal() throws Exception {
+        // given
+        for (Peer peer : peers) {
+            deliver(peer, new ServerMsg.LoadGame(1, MiniGameType.TRAIN));
+            deliver(peer, START);
+        }
+
+        // when
+        Peer active = pressUpInFocusedWindow();
+        Peer other = peers.getFirst().equals(active) ? peers.getLast() : peers.getFirst();
+        ClientMsg message;
+        do {
+            message = MessageCodec.decodeClient(active.input().readLine());
+        } while (message instanceof ClientMsg.GameMoveInput);
+        SwingUtilities.invokeAndWait(other.audio().player()::toggleMute);
+        var result = new ServerMsg.GameResult(
+                MiniGameType.TRAIN, List.of(new GameStanding(0, "Dong9", 2, 1), new GameStanding(1, "박지호", 0, 2)));
+        for (Peer peer : peers) deliver(peer, result);
+
+        // then
+        assertThat(message).isEqualTo(new ClientMsg.TrainCount(1));
+        assertThat(active.audio().events()).containsOnlyOnce("play TRAIN_COUNT_UP");
+        assertThat(active.audio().events()).containsOnlyOnce("play TIME_UP");
+        assertThat(other.audio().events()).doesNotContain("play TRAIN_COUNT_UP", "play TIME_UP", "play VICTORY");
     }
 
     @ParameterizedTest
@@ -352,5 +427,5 @@ class DodgeScreenIntegrationTest {
         return image.getRGB(0, 0, width, height, null, 0, width);
     }
 
-    private record Peer(Client client, Socket socket, Utf8LineReader input, JFrame window) {}
+    private record Peer(Client client, Socket socket, Utf8LineReader input, JFrame window, RecordingAudio audio) {}
 }
