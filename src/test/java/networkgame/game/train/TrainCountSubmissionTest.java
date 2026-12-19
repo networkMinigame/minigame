@@ -3,12 +3,14 @@ package networkgame.game.train;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import ch.qos.logback.classic.Level;
 import java.util.List;
 import java.util.SplittableRandom;
 import networkgame.game.train.carriage.TrainCarriage;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GameStanding;
 import networkgame.protocol.PlayerInfo;
+import networkgame.server.LogCapture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +34,25 @@ class TrainCountSubmissionTest {
 
         // then
         assertThat(winnerIds()).containsExactly(CLOUD.id());
+    }
+
+    @Test
+    @DisplayName("마감 뒤 답안을 무시하면 숫자를 노출하지 않고 참가자와 사유만 기록한다")
+    void logsLateSubmissionWithoutCount() {
+        // given
+        match.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
+        try (LogCapture logs = new LogCapture(TrainMatch.class, Level.DEBUG)) {
+            // when
+            match.submitCount(CLOUD.id(), 12345);
+
+            // then
+            assertThat(logs.events()).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+                assertThat(event.getFormattedMessage())
+                        .contains("playerId=" + CLOUD.id(), "reason=TIME_UP")
+                        .doesNotContain("12345");
+            });
+        }
     }
 
     @Test

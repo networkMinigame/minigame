@@ -1,19 +1,17 @@
 package networkgame.client.screen.train.view;
 
 import java.awt.*;
-import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
-import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import javax.swing.*;
 import networkgame.client.screen.train.model.TrainPlayer;
 import networkgame.client.screen.train.view.assets.TrainAssets;
-import networkgame.game.train.carriage.TrainCarriage;
-import networkgame.game.train.carriage.TrainPerspective;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PassengerState;
 
@@ -22,7 +20,7 @@ public final class TrainView extends JPanel {
 
     // 출처: resources/train/layout.json의 camera. 한 칸에 보이는 객차 영역이다.
     private static final int CELL_WIDTH = TrainCamera.VIEW_WIDTH;
-    private static final int CELL_HEIGHT = 720;
+    private static final int CELL_HEIGHT = TrainCamera.VIEW_HEIGHT;
     private static final int GRID_COLUMNS = 2;
     private static final int GRID_ROWS = 2;
     private static final int GRID_WIDTH = CELL_WIDTH * GRID_COLUMNS;
@@ -59,6 +57,7 @@ public final class TrainView extends JPanel {
     private static final int TIMER_BADGE_RADIUS = 72;
     private static final Color TIMER_BADGE_FILL = new Color(0x3A, 0x1E, 0x0E, 200);
 
+    private final Map<Integer, CarriageLayer> carriages = new HashMap<>();
     private final TrainAssets trainAssets;
     private final CatSpriteLookup catSprites;
     private final int localPlayerId;
@@ -99,6 +98,7 @@ public final class TrainView extends JPanel {
             fitGridToPanel(canvas);
             // START 전에는 참가자가 없어 모든 칸이 배경색으로 남는다.
             List<TrainPlayer> players = participants.get();
+            removeCarriagesOfDepartedPlayers(players);
             for (TrainPlayer player : players) {
                 drawPlayerCell(canvas, player);
             }
@@ -108,6 +108,15 @@ public final class TrainView extends JPanel {
         } finally {
             canvas.dispose();
         }
+    }
+
+    private void removeCarriagesOfDepartedPlayers(List<TrainPlayer> players) {
+        if (carriages.size() <= players.size()) return;
+        carriages.keySet().removeIf(id -> hasLeft(id, players));
+    }
+
+    private static boolean hasLeft(int playerId, List<TrainPlayer> players) {
+        return players.stream().noneMatch(player -> player.playerId() == playerId);
     }
 
     // 이후 좌표를 칸 픽셀 그대로 쓰도록, 2×2 전체를 비율을 유지한 채 패널 가운데에 꽉 차게 맞춘다.
@@ -150,23 +159,24 @@ public final class TrainView extends JPanel {
         return cell;
     }
 
-    // 카메라가 오른쪽으로 가면 객차는 왼쪽으로 밀려 보이므로 반대 방향으로 옮긴다.
-    // 이후에는 layout.json의 좌표(객차 픽셀)를 그대로 넣어 그린다.
-    private static void followWithCamera(Graphics2D cell, TrainPlayer player) {
-        cell.translate(-TrainCamera.leftXFollowing(player.x()), 0);
-    }
-
-    // 카메라 이동은 복사본에만 걸어, 이후 칸에 고정해 그리는 카운터가 객차와 함께 밀리지 않게 한다.
     private void drawCarriageScene(Graphics2D cell, TrainPlayer player) {
+        double cameraX = TrainCamera.leftXFollowing(player.x());
+        CarriageLayer layer = prepareCarriage(player.playerId(), cell, cameraX);
         Graphics2D scene = (Graphics2D) cell.create();
         try {
-            followWithCamera(scene, player);
-            scene.drawImage(trainAssets.carriage(), 0, 0, null);
-            drawPassengers(scene, passengersOfPlayer.apply(player.playerId()));
+            scene.translate(-cameraX, 0);
+            layer.drawBackground(cell, scene);
             drawPlayer(scene, player);
         } finally {
             scene.dispose();
         }
+    }
+
+    private CarriageLayer prepareCarriage(int playerId, Graphics2D cell, double cameraX) {
+        CarriageLayer layer = carriages.computeIfAbsent(playerId, id -> new CarriageLayer(trainAssets));
+        layer.updatePassengerLayoutIfChanged(passengersOfPlayer.apply(playerId));
+        layer.prepareBackgroundCache(cell, cameraX, System.nanoTime());
+        return layer;
     }
 
     // 숫자 위아래 화살표는 위 키로 올리고 아래 키로 내린다는 안내다.
@@ -260,23 +270,6 @@ public final class TrainView extends JPanel {
         cell.fill(glyphs);
     }
 
-    private void drawPassengers(Graphics2D cell, List<PassengerState> passengers) {
-        for (PassengerState passenger : PassengerDrawOrder.backToFront(passengers)) {
-            drawPassenger(cell, passenger);
-        }
-    }
-
-    private void drawPassenger(Graphics2D cell, PassengerState passenger) {
-        Rectangle2D bounds = boundsOf(passenger);
-        BufferedImage sprite = trainAssets.passengerIdle(passenger.appearance(), passenger.facingDirection());
-        drawAt(cell, sprite, bounds.getX(), bounds.getY(), bounds.getWidth());
-    }
-
-    private static Rectangle2D boundsOf(PassengerState passenger) {
-        TrainCarriage.FootPosition foot = new TrainCarriage.FootPosition(passenger.footX(), passenger.footY());
-        return TrainPerspective.passengerBounds(foot, passenger.depthY());
-    }
-
     // 위치는 발밑 가운데라 그림 왼쪽 위는 (발X - 반 폭, 발Y - 높이)다.
     private void drawPlayer(Graphics2D cell, TrainPlayer player) {
         double spriteLeft = player.x() - SPRITE_SIZE / 2.0;
@@ -288,7 +281,7 @@ public final class TrainView extends JPanel {
         Direction facing = facingLeft ? Direction.LEFT : Direction.RIGHT;
         long runTick = System.nanoTime() / RUN_FRAME_NANOS;
         BufferedImage sprite = catSprites.sprite(player.character(), facing, player.walking(), runTick);
-        drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
+        TrainSpriteRenderer.drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
     }
 
     // 발밑 원은 내 캐릭터 표시라 내 칸에만 그린다.
@@ -311,12 +304,5 @@ public final class TrainView extends JPanel {
         double circleLeft = player.x() + centerOffsetX - FOOT_CIRCLE_WIDTH / 2;
         double circleTop = player.y() - FOOT_CIRCLE_CENTER_RISE - FOOT_CIRCLE_HEIGHT / 2;
         return new Ellipse2D.Double(circleLeft, circleTop, FOOT_CIRCLE_WIDTH, FOOT_CIRCLE_HEIGHT);
-    }
-
-    // drawImage(int, int)는 좌표를 정수로 잘라 걸을 때 흔들려서, 실수 위치를 변환 행렬로 넘긴다.
-    private static void drawAt(Graphics2D cell, BufferedImage image, double left, double top, double size) {
-        AffineTransform transform = AffineTransform.getTranslateInstance(left, top);
-        transform.scale(size / image.getWidth(), size / image.getHeight());
-        cell.drawImage(image, transform, null);
     }
 }

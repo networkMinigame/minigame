@@ -160,6 +160,19 @@ class LobbyTest {
     }
 
     @Test
+    @DisplayName("입장하지 않은 세션의 준비 요청에는 알림을 보내지 않는다")
+    void ignoresReadyFromUnjoinedSession() {
+        // given
+        joinHostAndGuest();
+
+        // when
+        List<Outbound> messages = lobby.changeReady(300, true);
+
+        // then
+        assertThat(messages).isEmpty();
+    }
+
+    @Test
     @DisplayName("방장의 준비 취소 요청에는 알림을 보내지 않는다")
     void ignoresHostReadyChange() {
         // given
@@ -228,7 +241,7 @@ class LobbyTest {
         lobby.changeReady(200, guestReady);
 
         // when
-        boolean allowed = lobby.canStart(requester);
+        boolean allowed = lobby.canRequestStart(requester);
 
         // then
         assertThat(allowed).isEqualTo(expected);

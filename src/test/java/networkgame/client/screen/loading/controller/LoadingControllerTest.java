@@ -17,39 +17,60 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class LoadingControllerTest {
+    private static final long COUNTDOWN_END_MILLIS =
+            LoadingTiming.MIN_LOADING_MILLIS + LoadingTiming.TUTORIAL_DISPLAY_MILLIS;
     private final AtomicLong clock = new AtomicLong();
     private final AtomicInteger acknowledgements = new AtomicInteger();
 
     @Test
-    @DisplayName("로딩이 끝난 뒤 튜토리얼을 5초간 표시하고 준비 완료를 한 번만 보낸다")
-    void acknowledgesOnceAfterCountdown() throws Exception {
+    @DisplayName("로딩 표시가 끝나면 튜토리얼을 5초 카운트다운으로 연다")
+    void showsTutorialAfterLoading() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
             LoadingController screen = preparedScreen();
+            JPanel tutorial = (JPanel) screen.view().getComponent(1);
             frameAt(screen, LoadingTiming.MIN_LOADING_MILLIS - 1);
+            boolean visibleBeforeLoadingEnded = tutorial.isVisible();
 
             // when
             frameAt(screen, LoadingTiming.MIN_LOADING_MILLIS);
-            JPanel tutorial = (JPanel) screen.view().getComponent(1);
-            JLabel countdown = (JLabel) tutorial.getComponent(0);
 
             // then
+            assertThat(visibleBeforeLoadingEnded).isFalse();
             assertThat(tutorial.isVisible()).isTrue();
-            assertThat(countdown.getText()).isEqualTo("경기 시작까지 5초");
+            assertThat(countdownText(tutorial)).isEqualTo("경기 시작까지 5초");
+        });
+    }
+
+    @Test
+    @DisplayName("카운트다운이 끝나기 전에는 준비 완료를 보내지 않는다")
+    void waitsForCountdownBeforeAcknowledging() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            LoadingController screen = screenShowingTutorial();
 
             // when
-            frameAt(screen, LoadingTiming.MIN_LOADING_MILLIS + LoadingTiming.TUTORIAL_DISPLAY_MILLIS - 1);
+            frameAt(screen, COUNTDOWN_END_MILLIS - 1);
 
             // then
             assertThat(acknowledgements.get()).isZero();
+        });
+    }
+
+    @Test
+    @DisplayName("카운트다운이 끝나면 준비 완료를 한 번 보내고 다른 참가자를 기다린다")
+    void acknowledgesOnlyOnceWhenCountdownEnds() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            LoadingController screen = screenShowingTutorial();
 
             // when
-            frameAt(screen, LoadingTiming.MIN_LOADING_MILLIS + LoadingTiming.TUTORIAL_DISPLAY_MILLIS);
-            frameAt(screen, LoadingTiming.MIN_LOADING_MILLIS + LoadingTiming.TUTORIAL_DISPLAY_MILLIS + 1);
+            frameAt(screen, COUNTDOWN_END_MILLIS);
+            frameAt(screen, COUNTDOWN_END_MILLIS + 1);
 
             // then
             assertThat(acknowledgements.get()).isEqualTo(1);
-            assertThat(countdown.getText()).isEqualTo("다른 참가자 준비 대기 중");
+            assertThat(countdownText((JPanel) screen.view().getComponent(1))).isEqualTo("다른 참가자 준비 대기 중");
         });
     }
 
@@ -58,16 +79,25 @@ class LoadingControllerTest {
     void doesNotAcknowledgeCancelledTutorial() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            LoadingController screen = preparedScreen();
-            frameAt(screen, LoadingTiming.MIN_LOADING_MILLIS);
+            LoadingController screen = screenShowingTutorial();
 
             // when
             screen.deactivate();
-            frameAt(screen, LoadingTiming.MIN_LOADING_MILLIS + LoadingTiming.TUTORIAL_DISPLAY_MILLIS);
+            frameAt(screen, COUNTDOWN_END_MILLIS);
 
             // then
             assertThat(acknowledgements.get()).isZero();
         });
+    }
+
+    private LoadingController screenShowingTutorial() {
+        LoadingController screen = preparedScreen();
+        frameAt(screen, LoadingTiming.MIN_LOADING_MILLIS);
+        return screen;
+    }
+
+    private static String countdownText(JPanel tutorial) {
+        return ((JLabel) tutorial.getComponent(0)).getText();
     }
 
     private LoadingController preparedScreen() {

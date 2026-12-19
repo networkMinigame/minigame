@@ -181,7 +181,10 @@ public final class MatchRunner {
 
     public void forwardTrainCount(long sessionId, int count) {
         PlayerInfo player = joined.get(sessionId);
-        if (player == null) return;
+        if (player == null) {
+            log.debug("열차 답안 무시 sessionId={} reason=NOT_JOINED", sessionId);
+            return;
+        }
         gameManager.submitTrainCount(player.id(), count);
     }
 

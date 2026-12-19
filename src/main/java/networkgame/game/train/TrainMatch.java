@@ -112,12 +112,15 @@ public final class TrainMatch implements MiniGame {
     }
 
     public void submitCount(int playerId, int count) {
-        if (!canAcceptCount(playerId, count)) return;
-        countsByPlayerId.put(playerId, count);
-    }
-
-    private boolean canAcceptCount(int playerId, int count) {
-        return !isTimeUp() && count >= 0 && hasParticipant(playerId);
+        if (isTimeUp()) {
+            log.debug("열차 답안 무시 playerId={} reason=TIME_UP", playerId);
+        } else if (count < 0) {
+            log.debug("열차 답안 무시 playerId={} reason=NEGATIVE_COUNT", playerId);
+        } else if (!hasParticipant(playerId)) {
+            log.debug("열차 답안 무시 playerId={} reason=NOT_PARTICIPANT", playerId);
+        } else {
+            countsByPlayerId.put(playerId, count);
+        }
     }
 
     public List<GameStanding> standings() {

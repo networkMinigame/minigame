@@ -1,7 +1,7 @@
 package networkgame.client.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -168,6 +168,61 @@ class ScreenRouterTest {
     }
 
     @Test
+    @DisplayName("경기 화면 준비에 실패해도 현재 회차의 취소는 로비에 전달한다")
+    void acceptsCancellationAfterFailedPreparation() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            TestScreen lobby = new TestScreen();
+            List<ClientMsg> sent = new ArrayList<>();
+            ScreenRouter router = createRouter(
+                    lobby,
+                    new TestScreen(),
+                    () -> {
+                        throw new IllegalStateException("준비 실패");
+                    },
+                    sent::add);
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+            ServerMsg.LoadingCancelled cancelled = new ServerMsg.LoadingCancelled(1);
+
+            // when
+            router.routeServerMessage(new ServerMsg.Start(List.of()));
+            router.routeServerMessage(cancelled);
+
+            // then
+            assertThat(router.currentScreen()).isSameAs(lobby);
+            assertThat(lobby.messages).containsExactly(cancelled);
+            assertThat(sent).isEmpty();
+        });
+    }
+
+    @Test
+    @DisplayName("취소한 회차의 퇴장 기록은 수신 순서대로 한 번만 로비에 전달한다")
+    void deliversDeparturesInOrderOnlyForTheCancelledRound() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.startLoading();
+            ServerMsg.Left firstDeparture = new ServerMsg.Left(3);
+            ServerMsg.Left secondDeparture = new ServerMsg.Left(2);
+            fixture.router.routeServerMessage(firstDeparture);
+            fixture.router.routeServerMessage(secondDeparture);
+            ServerMsg.LoadingCancelled firstCancellation = new ServerMsg.LoadingCancelled(1);
+            ServerMsg.LoadingCancelled secondCancellation = new ServerMsg.LoadingCancelled(2);
+
+            // when
+            fixture.router.routeServerMessage(firstCancellation);
+            fixture.router.routeServerMessage(firstCancellation);
+            fixture.router.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
+            fixture.router.routeServerMessage(firstCancellation);
+            fixture.router.routeServerMessage(secondCancellation);
+
+            // then
+            assertThat(fixture.lobby.messages)
+                    .containsExactly(firstDeparture, secondDeparture, firstCancellation, secondCancellation);
+        });
+    }
+
+    @Test
     @DisplayName("새 로딩 준비 실패 뒤 START가 와도 이전 경기 화면을 시작하지 않는다")
     void ignoresStartAfterFailedReplacement() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
@@ -204,15 +259,16 @@ class ScreenRouterTest {
                     Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, TestScreen::new);
             EnumMap<MiniGameType, Supplier<ScreenController>> noGameScreens = new EnumMap<>(MiniGameType.class);
 
-            // when / then
-            assertThatThrownBy(() -> new ScreenRouter(
-                            factories,
-                            noGameScreens,
-                            message -> {},
-                            result -> new TestScreen(),
-                            new RecordingAudio().player()))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("DODGE");
+            // when
+            Throwable failure = catchThrowable(() -> new ScreenRouter(
+                    factories,
+                    noGameScreens,
+                    message -> {},
+                    result -> new TestScreen(),
+                    new RecordingAudio().player()));
+
+            // then
+            assertThat(failure).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("DODGE");
         });
     }
 
@@ -223,15 +279,16 @@ class ScreenRouterTest {
             // given
             Map<ScreenType, Supplier<ScreenController>> factories = Map.of(ScreenType.LOBBY, TestScreen::new);
 
-            // when / then
-            assertThatThrownBy(() -> new ScreenRouter(
-                            factories,
-                            gameScreens(TestScreen::new),
-                            message -> {},
-                            result -> new TestScreen(),
-                            new RecordingAudio().player()))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("LOADING");
+            // when
+            Throwable failure = catchThrowable(() -> new ScreenRouter(
+                    factories,
+                    gameScreens(TestScreen::new),
+                    message -> {},
+                    result -> new TestScreen(),
+                    new RecordingAudio().player()));
+
+            // then
+            assertThat(failure).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("LOADING");
         });
     }
 

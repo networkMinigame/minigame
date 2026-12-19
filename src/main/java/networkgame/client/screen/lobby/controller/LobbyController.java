@@ -161,8 +161,7 @@ public final class LobbyController implements ScreenController {
             return;
         }
         play.accept(Effect.WOOD_CLICK);
-        boolean currentReady = requestedReady != null ? requestedReady : localPlayer.ready();
-        requestedReady = !currentReady;
+        requestedReady = !displayedReady(localPlayer);
         send.accept(new ClientMsg.Ready(requestedReady));
     }
 
@@ -172,7 +171,7 @@ public final class LobbyController implements ScreenController {
             return;
         }
         if (state.isLocalHost()) {
-            buttons.showStart(state.canStart());
+            buttons.showStart(state.canEnableStartButton());
             return;
         }
         Player localPlayer = state.findLocalPlayer();
@@ -180,7 +179,12 @@ public final class LobbyController implements ScreenController {
             buttons.hide();
             return;
         }
-        buttons.showReady(requestedReady != null ? requestedReady : localPlayer.ready());
+        buttons.showReady(displayedReady(localPlayer));
+    }
+
+    private boolean displayedReady(Player localPlayer) {
+        // 다른 참가자의 READY_STATE가 먼저 와도 내가 방금 누른 상태로 다음 클릭을 계산한다.
+        return requestedReady != null ? requestedReady : localPlayer.ready();
     }
 
     private static long nowMillis() {

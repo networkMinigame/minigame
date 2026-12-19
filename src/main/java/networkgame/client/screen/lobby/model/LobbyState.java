@@ -82,7 +82,7 @@ public final class LobbyState {
     }
 
     /** 2명 이상이 모두 준비했으면 {@code true}. 방장은 서버가 늘 준비 목록에 넣어 보낸다. */
-    public boolean canStart() {
+    public boolean canEnableStartButton() {
         return players.size() >= MIN_PLAYERS_TO_START
                 && players.values().stream().allMatch(Player::ready);
     }

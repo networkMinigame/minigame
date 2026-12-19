@@ -1,7 +1,7 @@
 package networkgame.client.audio;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -60,7 +60,10 @@ class ClipSoundTest {
         // given
         String missing = "audio/sfx/missing.wav";
 
-        // when, then
-        assertThatThrownBy(() -> ClipSound.open(missing, AudioSystem::getClip)).isInstanceOf(IOException.class);
+        // when
+        Throwable failure = catchThrowable(() -> ClipSound.open(missing, AudioSystem::getClip));
+
+        // then
+        assertThat(failure).isInstanceOf(IOException.class);
     }
 }

@@ -40,7 +40,7 @@ public sealed interface ClientMsg {
     @JsonTypeName("TRAIN_COUNT")
     record TrainCount(int count) implements ClientMsg {}
 
-    /** MVP에서 입장자가 즉시 게임 시작을 요청한다. */
+    /** 방장이 로딩 시작을 요청한다. 서버가 준비 상태와 경기 후보를 확인한 뒤 LOAD_GAME을 보낸다. */
     @JsonTypeName("START_REQUEST")
     record StartRequest() implements ClientMsg {}
 

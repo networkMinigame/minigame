@@ -9,6 +9,7 @@ import networkgame.protocol.ClientMsg;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
+import networkgame.server.lobby.LobbyHostAndReady.ReadyChange;
 import networkgame.server.session.Outbound;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,7 +94,7 @@ public final class Lobby {
         return List.of(toJoinedPlayers(new ServerMsg.Left(departed.id())));
     }
 
-    public boolean canStart(long sessionId) {
+    public boolean canRequestStart(long sessionId) {
         PlayerInfo requester = playerManager.findBySessionId(sessionId);
         if (requester == null) {
             log.info("게임 시작 거절 sessionId={} reason=NOT_JOINED", sessionId);
@@ -118,14 +119,18 @@ public final class Lobby {
 
     /** 준비 상태가 바뀐 참가자가 있으면 로비 전원에게 알린다. */
     public List<Outbound> changeReady(long sessionId, boolean ready) {
+        ReadyChange change = applyReadyRequest(sessionId, ready);
+        log.debug("준비 요청 sessionId={} ready={} result={}", sessionId, ready, change);
+
+        List<Outbound> messages = change == ReadyChange.CHANGED ? readyState() : List.of();
+        return messages;
+    }
+
+    private ReadyChange applyReadyRequest(long sessionId, boolean ready) {
         PlayerInfo player = playerManager.findBySessionId(sessionId);
-        if (player == null) {
-            return List.of();
-        }
-        if (hostAndReady.tryChangeGuestReady(player.id(), ready)) {
-            return readyState();
-        }
-        return List.of();
+        ReadyChange change =
+                player == null ? ReadyChange.NOT_JOINED : hostAndReady.changeGuestReady(player.id(), ready);
+        return change;
     }
 
     /** 현재 방장과 준비 목록을 입장자 전원에게 보낸다. 입장자가 없으면 보내지 않는다. */

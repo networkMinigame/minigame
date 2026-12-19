@@ -105,10 +105,10 @@ class LobbyHostAndReadyTest {
         hostAndReady.joinNotReady(1);
 
         // when
-        boolean changed = hostAndReady.tryChangeGuestReady(1, true);
+        var change = hostAndReady.changeGuestReady(1, true);
 
         // then
-        assertThat(changed).isTrue();
+        assertThat(change).isEqualTo(LobbyHostAndReady.ReadyChange.CHANGED);
         assertThat(hostAndReady.isReadyOrHost(1)).isTrue();
     }
 
@@ -119,13 +119,13 @@ class LobbyHostAndReadyTest {
         LobbyHostAndReady hostAndReady = new LobbyHostAndReady();
         hostAndReady.joinNotReady(0);
         hostAndReady.joinNotReady(1);
-        hostAndReady.tryChangeGuestReady(1, true);
+        hostAndReady.changeGuestReady(1, true);
 
         // when
-        boolean changed = hostAndReady.tryChangeGuestReady(1, false);
+        var change = hostAndReady.changeGuestReady(1, false);
 
         // then
-        assertThat(changed).isTrue();
+        assertThat(change).isEqualTo(LobbyHostAndReady.ReadyChange.CHANGED);
         assertThat(hostAndReady.isReadyOrHost(1)).isFalse();
     }
 
@@ -136,13 +136,13 @@ class LobbyHostAndReadyTest {
         LobbyHostAndReady hostAndReady = new LobbyHostAndReady();
         hostAndReady.joinNotReady(0);
         hostAndReady.joinNotReady(1);
-        hostAndReady.tryChangeGuestReady(1, true);
+        hostAndReady.changeGuestReady(1, true);
 
         // when
-        boolean changed = hostAndReady.tryChangeGuestReady(1, true);
+        var change = hostAndReady.changeGuestReady(1, true);
 
         // then
-        assertThat(changed).isFalse();
+        assertThat(change).isEqualTo(LobbyHostAndReady.ReadyChange.UNCHANGED);
     }
 
     @Test
@@ -153,10 +153,10 @@ class LobbyHostAndReadyTest {
         hostAndReady.joinNotReady(0);
 
         // when
-        boolean changed = hostAndReady.tryChangeGuestReady(0, false);
+        var change = hostAndReady.changeGuestReady(0, false);
 
         // then
-        assertThat(changed).isFalse();
+        assertThat(change).isEqualTo(LobbyHostAndReady.ReadyChange.HOST);
         assertThat(hostAndReady.isReadyOrHost(0)).isTrue();
     }
 
@@ -168,10 +168,10 @@ class LobbyHostAndReadyTest {
         hostAndReady.joinNotReady(0);
 
         // when
-        boolean changed = hostAndReady.tryChangeGuestReady(3, true);
+        var change = hostAndReady.changeGuestReady(3, true);
 
         // then
-        assertThat(changed).isFalse();
+        assertThat(change).isEqualTo(LobbyHostAndReady.ReadyChange.NOT_JOINED);
         assertThat(hostAndReady.readyOrHostIdsInEntryOrder()).containsExactly(0);
     }
 
@@ -182,7 +182,7 @@ class LobbyHostAndReadyTest {
         LobbyHostAndReady hostAndReady = new LobbyHostAndReady();
         hostAndReady.joinNotReady(0);
         hostAndReady.joinNotReady(1);
-        hostAndReady.tryChangeGuestReady(1, true);
+        hostAndReady.changeGuestReady(1, true);
         hostAndReady.leave(1);
 
         // when
@@ -201,8 +201,8 @@ class LobbyHostAndReadyTest {
         hostAndReady.joinNotReady(0);
         hostAndReady.joinNotReady(3);
         hostAndReady.joinNotReady(1);
-        hostAndReady.tryChangeGuestReady(1, true);
-        hostAndReady.tryChangeGuestReady(0, true);
+        hostAndReady.changeGuestReady(1, true);
+        hostAndReady.changeGuestReady(0, true);
 
         // when
         List<Integer> readyIds = hostAndReady.readyOrHostIdsInEntryOrder();
@@ -219,8 +219,8 @@ class LobbyHostAndReadyTest {
         hostAndReady.joinNotReady(0);
         hostAndReady.joinNotReady(1);
         hostAndReady.joinNotReady(2);
-        hostAndReady.tryChangeGuestReady(1, true);
-        hostAndReady.tryChangeGuestReady(2, true);
+        hostAndReady.changeGuestReady(1, true);
+        hostAndReady.changeGuestReady(2, true);
 
         // when
         hostAndReady.resetGuestsToNotReady();
@@ -252,7 +252,7 @@ class LobbyHostAndReadyTest {
         LobbyHostAndReady hostAndReady = new LobbyHostAndReady();
         hostAndReady.joinNotReady(0);
         hostAndReady.joinNotReady(1);
-        hostAndReady.tryChangeGuestReady(1, true);
+        hostAndReady.changeGuestReady(1, true);
 
         // when
         LobbyHostAndReady.StartCheck check = hostAndReady.checkStartRequestFrom(0);
@@ -268,7 +268,7 @@ class LobbyHostAndReadyTest {
         LobbyHostAndReady hostAndReady = new LobbyHostAndReady();
         hostAndReady.joinNotReady(0);
         hostAndReady.joinNotReady(1);
-        hostAndReady.tryChangeGuestReady(1, true);
+        hostAndReady.changeGuestReady(1, true);
 
         // when
         LobbyHostAndReady.StartCheck check = hostAndReady.checkStartRequestFrom(1);
@@ -284,7 +284,7 @@ class LobbyHostAndReadyTest {
         LobbyHostAndReady hostAndReady = new LobbyHostAndReady();
         hostAndReady.joinNotReady(0);
         hostAndReady.joinNotReady(1);
-        hostAndReady.tryChangeGuestReady(1, true);
+        hostAndReady.changeGuestReady(1, true);
 
         // when
         LobbyHostAndReady.StartCheck check = hostAndReady.checkStartRequestFrom(3);
@@ -315,7 +315,7 @@ class LobbyHostAndReadyTest {
         hostAndReady.joinNotReady(0);
         hostAndReady.joinNotReady(1);
         hostAndReady.joinNotReady(2);
-        hostAndReady.tryChangeGuestReady(1, true);
+        hostAndReady.changeGuestReady(1, true);
 
         // when
         LobbyHostAndReady.StartCheck check = hostAndReady.checkStartRequestFrom(0);
@@ -332,7 +332,7 @@ class LobbyHostAndReadyTest {
         hostAndReady.joinNotReady(0);
         hostAndReady.joinNotReady(1);
         hostAndReady.joinNotReady(2);
-        hostAndReady.tryChangeGuestReady(2, true);
+        hostAndReady.changeGuestReady(2, true);
         hostAndReady.leave(0);
 
         // when

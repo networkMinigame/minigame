@@ -107,8 +107,12 @@ public final class DispatcherLoop implements Runnable {
         }
     }
 
+    private boolean shouldIgnoreMessagesFrom(long sessionId) {
+        return lobby.wasRejected(sessionId) || !sessionManager.contains(sessionId);
+    }
+
     private void processClientMessage(long sessionId, ClientMsg message, long nowMillis) {
-        if (lobby.wasRejected(sessionId) || !sessionManager.contains(sessionId)) {
+        if (shouldIgnoreMessagesFrom(sessionId)) {
             return;
         }
         if (!gameManager.acceptsClientMessage(message)) {
@@ -118,6 +122,8 @@ public final class DispatcherLoop implements Runnable {
                 log.trace("MOVE 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", sessionId, gameManager.phase());
             } else if (message instanceof ClientMsg.StartRequest) {
                 log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", sessionId, gameManager.phase());
+            } else if (message instanceof ClientMsg.TrainCount) {
+                log.debug("열차 답안 무시 sessionId={} reason=PHASE_NOT_PLAYING phase={}", sessionId, gameManager.phase());
             }
             return;
         }
@@ -141,7 +147,7 @@ public final class DispatcherLoop implements Runnable {
     }
 
     private void tryStartGame(long sessionId, long nowMillis) {
-        List<Outbound> load = lobby.canStart(sessionId) ? match.tryStartGame(sessionId, nowMillis) : List.of();
+        List<Outbound> load = lobby.canRequestStart(sessionId) ? match.tryStartGame(sessionId, nowMillis) : List.of();
         if (!load.isEmpty()) {
             deliver(lobby.moved());
             deliver(load);
