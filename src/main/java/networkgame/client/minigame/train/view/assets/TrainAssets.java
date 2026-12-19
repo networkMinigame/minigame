@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import networkgame.client.assets.ResourceImages;
-import networkgame.game.train.TrainCarriage;
+import networkgame.game.train.carriage.TrainCarriage;
 import networkgame.protocol.Direction;
 
 /** 열차 화면 그림. 한 번 읽어서 여러 플레이어 칸에서 같이 쓴다. */

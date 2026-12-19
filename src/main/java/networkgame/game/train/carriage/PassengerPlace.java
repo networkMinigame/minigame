@@ -1,4 +1,4 @@
-package networkgame.game.train;
+package networkgame.game.train.carriage;
 
 public enum PassengerPlace {
     FLOOR,
