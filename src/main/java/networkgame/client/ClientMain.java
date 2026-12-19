@@ -44,11 +44,11 @@ public class ClientMain {
     private static final int JOIN_CHARACTER_PLACEHOLDER = 0;
     private static final String LOADING_BACKGROUND = "map/loading-noticeboard.png";
 
-    private final SoundPlayer sounds;
-    private JFrame activeWindow;
+    private final SoundPlayer soundPlayer;
+    private JFrame activeClientFrame;
 
-    ClientMain(SoundPlayer sounds) {
-        this.sounds = sounds;
+    ClientMain(SoundPlayer soundPlayer) {
+        this.soundPlayer = soundPlayer;
     }
 
     public static void main(String[] args) {
@@ -59,11 +59,11 @@ public class ClientMain {
         if (playerName == null) {
             return;
         }
-        ClientAssets assets;
-        SoundPlayer sounds;
+        ClientAssets clientAssets;
+        SoundPlayer soundPlayer;
         try {
-            assets = loadClientAssets();
-            sounds = SoundPlayer.load();
+            clientAssets = loadClientAssets();
+            soundPlayer = SoundPlayer.load();
             log.info("클라이언트 에셋 준비 완료");
         } catch (IOException e) {
             log.error("클라이언트 에셋 로딩 실패", e);
@@ -71,25 +71,31 @@ public class ClientMain {
             return;
         }
 
-        LobbyWalkArea walkArea = LobbyWalkArea.standard();
+        LobbyWalkArea lobbyWalkArea = LobbyWalkArea.standard();
         Client client;
         try {
             client = new Client(HOST, PORT);
         } catch (IOException e) {
-            SwingUtilities.invokeLater(sounds::close);
+            SwingUtilities.invokeLater(soundPlayer::close);
             log.warn("서버 연결 실패 {}:{}", HOST, PORT, e);
             scheduleErrorDialog("서버 연결", "연결 실패");
             return;
         }
 
         SwingUtilities.invokeLater(() -> {
-            new ClientMain(sounds)
-                    .startClient(client, assets, walkArea, new ClientMsg.Join(playerName, JOIN_CHARACTER_PLACEHOLDER));
+            new ClientMain(soundPlayer)
+                    .startClient(
+                            client,
+                            clientAssets,
+                            lobbyWalkArea,
+                            new ClientMsg.Join(playerName, JOIN_CHARACTER_PLACEHOLDER));
         });
     }
 
-    private boolean startClient(Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
-        boolean started = startWindow(client, window -> startFrontController(window, client, assets, walkArea, join));
+    private boolean startClient(
+            Client client, ClientAssets clientAssets, LobbyWalkArea lobbyWalkArea, ClientMsg.Join join) {
+        boolean started = startWindow(
+                client, clientFrame -> startFrontController(clientFrame, client, clientAssets, lobbyWalkArea, join));
         if (isInitialStartupFailure(started)) {
             JOptionPane.showMessageDialog(null, "화면을 시작하지 못했습니다.", "화면 오류", JOptionPane.ERROR_MESSAGE);
         }
@@ -97,71 +103,86 @@ public class ClientMain {
     }
 
     private boolean isInitialStartupFailure(boolean started) {
-        return !started && activeWindow == null;
+        return !started && activeClientFrame == null;
     }
 
     boolean startWindow(Client client, Consumer<JFrame> start) {
-        JFrame window = null;
+        JFrame clientFrame = null;
         boolean started = false;
         try {
-            window = new JFrame();
-            start.accept(window);
+            clientFrame = new JFrame();
+            start.accept(clientFrame);
             // 새 창이 정상적으로 시작된 뒤에만 이전 창에서 음원 관리를 넘겨받는다.
-            installAudio(window);
+            installAudio(clientFrame);
             started = true;
             return true;
         } catch (RuntimeException error) {
-            log.error("클라이언트 화면 시작 실패 reconnect={}", activeWindow != null, error);
+            log.error("클라이언트 화면 시작 실패 reconnect={}", activeClientFrame != null, error);
             return false;
         } finally {
             if (!started) {
-                if (window != null) window.dispose();
+                if (clientFrame != null) clientFrame.dispose();
                 client.close();
-                if (activeWindow == null) sounds.close();
+                if (activeClientFrame == null) soundPlayer.close();
             }
         }
     }
 
     private void startFrontController(
-            JFrame window, Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
-        ReconnectController reconnect =
-                new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
-        ScreenRouter screenRouter = createScreenRouter(assets, walkArea, client::send);
-        new ClientFrontController(window, client, join, screenRouter, assets.quitDialog(), () -> {
-                    sounds.stopAll();
-                    reconnect.showReconnectOptions("서버 연결이 끊겼습니다.");
+            JFrame clientFrame,
+            Client client,
+            ClientAssets clientAssets,
+            LobbyWalkArea lobbyWalkArea,
+            ClientMsg.Join join) {
+        ReconnectController reconnectController = new ReconnectController(
+                clientFrame, client, connected -> startClient(connected, clientAssets, lobbyWalkArea, join));
+        ScreenRouter screenRouter = createScreenRouter(clientAssets, lobbyWalkArea, client::send);
+        new ClientFrontController(clientFrame, client, join, screenRouter, clientAssets.quitDialogAssets(), () -> {
+                    soundPlayer.stopAll();
+                    reconnectController.showReconnectOptions("서버 연결이 끊겼습니다.");
                 })
                 .start();
     }
 
-    private ScreenRouter createScreenRouter(ClientAssets assets, LobbyWalkArea walkArea, Consumer<ClientMsg> send) {
-        LobbyController lobby = new LobbyController(assets.lobby(), assets.cats(), walkArea, send, sounds::play);
+    private ScreenRouter createScreenRouter(
+            ClientAssets clientAssets, LobbyWalkArea lobbyWalkArea, Consumer<ClientMsg> send) {
+        LobbyController lobbyController = new LobbyController(
+                clientAssets.lobbyAssets(), clientAssets.catAssets(), lobbyWalkArea, send, soundPlayer::play);
         EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories = new EnumMap<>(MiniGameType.class);
         // 화면 등록은 WELCOME보다 이르므로 두 게임 모두 LOAD_GAME 때 내 ID를 읽는다.
         gameScreenFactories.put(
                 MiniGameType.DODGE,
                 () -> new DodgeController(
-                        assets.dodge(), assets.cats()::idleSprite, send, lobby.localPlayerId(), sounds::play));
+                        clientAssets.dodgeAssets(),
+                        clientAssets.catAssets()::idleSprite,
+                        send,
+                        lobbyController.localPlayerId(),
+                        soundPlayer::play));
         gameScreenFactories.put(
                 MiniGameType.TRAIN,
                 () -> new TrainController(
-                        assets.train(), assets.cats()::sprite, lobby.localPlayerId(), send, sounds::play));
+                        clientAssets.trainAssets(),
+                        clientAssets.catAssets()::sprite,
+                        lobbyController.localPlayerId(),
+                        send,
+                        soundPlayer::play));
         return new ScreenRouter(
-                lobby,
-                () -> new LoadingController(assets.loadingBackground(), assets.tutorials(), System::nanoTime),
+                lobbyController,
+                () -> new LoadingController(
+                        clientAssets.loadingBackground(), clientAssets.tutorialImagesByGameType(), System::nanoTime),
                 gameScreenFactories,
                 send,
-                result -> new ResultController(result, assets.cats()::frontFacingSprite),
-                sounds);
+                result -> new ResultController(result, clientAssets.catAssets()::frontFacingSprite),
+                soundPlayer);
     }
 
-    void installAudio(JFrame window) {
-        activeWindow = window;
-        window.addWindowListener(new WindowAdapter() {
+    void installAudio(JFrame clientFrame) {
+        activeClientFrame = clientFrame;
+        clientFrame.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent event) {
                 // 재접속에 성공하면 새 창을 연 다음 이전 창이 닫힌다.
-                if (window.equals(activeWindow)) sounds.close();
+                if (clientFrame.equals(activeClientFrame)) soundPlayer.close();
             }
         });
     }

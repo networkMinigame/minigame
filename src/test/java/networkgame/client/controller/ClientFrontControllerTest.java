@@ -35,16 +35,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class ClientFrontControllerTest {
-    private ServerSocket listener;
-    private Socket peer;
+    private ServerSocket serverSocket;
+    private Socket peerSocket;
     private Client client;
-    private JFrame window;
-    private RecordingScreen first;
-    private RecordingScreen loading;
-    private RecordingScreen game;
+    private JFrame clientFrame;
+    private RecordingScreen initialRecordingScreen;
+    private RecordingScreen loadingRecordingScreen;
+    private RecordingScreen gameRecordingScreen;
     private int gameCreations;
     private boolean failPreparation;
-    private Utf8LineReader input;
+    private Utf8LineReader utf8LineReader;
     private static QuitDialogAssets quitDialogAssets;
 
     @BeforeAll
@@ -55,51 +55,52 @@ class ClientFrontControllerTest {
 
     @BeforeEach
     void openClient() throws Exception {
-        listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
-        client = new Client(listener.getInetAddress().getHostAddress(), listener.getLocalPort());
-        peer = listener.accept();
-        peer.setSoTimeout(3000);
+        serverSocket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        client = new Client(serverSocket.getInetAddress().getHostAddress(), serverSocket.getLocalPort());
+        peerSocket = serverSocket.accept();
+        peerSocket.setSoTimeout(3000);
         SwingUtilities.invokeAndWait(() -> {
-            window = new JFrame();
-            first = new RecordingScreen("첫 화면");
-            loading = new RecordingScreen("로딩 화면");
+            clientFrame = new JFrame();
+            initialRecordingScreen = new RecordingScreen("첫 화면");
+            loadingRecordingScreen = new RecordingScreen("로딩 화면");
             EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
             gameFactories.put(MiniGameType.DODGE, () -> {
                 if (failPreparation) throw new IllegalStateException("화면 준비 실패");
                 gameCreations++;
-                game = new RecordingScreen("경기 화면");
-                return game;
+                gameRecordingScreen = new RecordingScreen("경기 화면");
+                return gameRecordingScreen;
             });
             gameFactories.put(MiniGameType.TRAIN, () -> new RecordingScreen("열차 화면"));
             ScreenRouter router = new ScreenRouter(
-                    first,
-                    () -> loading,
+                    initialRecordingScreen,
+                    () -> loadingRecordingScreen,
                     gameFactories,
                     client::send,
                     result -> new RecordingScreen("결과 화면"),
                     new RecordingAudio().player());
-            new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), router, quitDialogAssets, () -> {})
+            new ClientFrontController(
+                            clientFrame, client, new ClientMsg.Join("테스트", 0), router, quitDialogAssets, () -> {})
                     .start();
         });
-        input = new Utf8LineReader(peer.getInputStream());
-        input.readLine();
+        utf8LineReader = new Utf8LineReader(peerSocket.getInputStream());
+        utf8LineReader.readLine();
     }
 
     @AfterEach
     void closeClient() throws Exception {
         try {
-            if (window != null) {
-                SwingUtilities.invokeAndWait(window::dispose);
+            if (clientFrame != null) {
+                SwingUtilities.invokeAndWait(clientFrame::dispose);
             }
         } finally {
             if (client != null) {
                 client.close();
             }
-            if (peer != null) {
-                peer.close();
+            if (peerSocket != null) {
+                peerSocket.close();
             }
-            if (listener != null) {
-                listener.close();
+            if (serverSocket != null) {
+                serverSocket.close();
             }
         }
     }
@@ -109,7 +110,7 @@ class ClientFrontControllerTest {
     void forwardsDepartureToLobbyAndGame() throws Exception {
         // given
         sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE), new ServerMsg.Start(List.of()));
-        RecordingScreen next = game;
+        RecordingScreen next = gameRecordingScreen;
         SwingUtilities.invokeAndWait(() -> next.messages.clear());
         ServerMsg.Left message = new ServerMsg.Left(2);
 
@@ -118,10 +119,10 @@ class ClientFrontControllerTest {
 
         // then
         SwingUtilities.invokeAndWait(() -> {
-            assertThat(window.getContentPane()).isSameAs(next.view());
-            assertThat(window.getTitle()).isEqualTo("경기 화면");
-            assertThat(first.messages).containsExactly(message);
-            assertThat(window.getLayeredPane().getComponentsInLayer(javax.swing.JLayeredPane.PALETTE_LAYER))
+            assertThat(clientFrame.getContentPane()).isSameAs(next.view());
+            assertThat(clientFrame.getTitle()).isEqualTo("경기 화면");
+            assertThat(initialRecordingScreen.messages).containsExactly(message);
+            assertThat(clientFrame.getLayeredPane().getComponentsInLayer(javax.swing.JLayeredPane.PALETTE_LAYER))
                     .anyMatch(component -> component instanceof javax.swing.JLabel label
                             && label.getText().contains("나갔습니다"));
             assertThat(next.messages).containsExactly(message);
@@ -134,13 +135,13 @@ class ClientFrontControllerTest {
     void sendsFramesAndInputOnlyToCurrentScreen() throws Exception {
         // given
         sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
-        RecordingScreen next = game;
+        RecordingScreen next = gameRecordingScreen;
 
         // when
         sendAndWaitForEdt(new ServerMsg.Start(List.of()));
         SwingUtilities.invokeAndWait(() -> {
-            first.frames = 0;
-            first.inputSends = 0;
+            initialRecordingScreen.frames = 0;
+            initialRecordingScreen.inputSends = 0;
         });
         boolean frameArrived = next.frameReceived.await(3, TimeUnit.SECONDS);
         boolean inputArrived = next.inputReceived.await(3, TimeUnit.SECONDS);
@@ -149,8 +150,8 @@ class ClientFrontControllerTest {
         assertThat(frameArrived).isTrue();
         assertThat(inputArrived).isTrue();
         SwingUtilities.invokeAndWait(() -> {
-            assertThat(first.frames).isZero();
-            assertThat(first.inputSends).isZero();
+            assertThat(initialRecordingScreen.frames).isZero();
+            assertThat(initialRecordingScreen.inputSends).isZero();
             assertThat(next.frames).isPositive();
             assertThat(next.inputSends).isPositive();
         });
@@ -163,8 +164,8 @@ class ClientFrontControllerTest {
         sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE), new ServerMsg.Start(List.of()));
 
         // when
-        SwingUtilities.invokeAndWait(window::dispose);
-        int received = peer.getInputStream().read();
+        SwingUtilities.invokeAndWait(clientFrame::dispose);
+        int received = peerSocket.getInputStream().read();
 
         // then
         assertThat(received).isEqualTo(-1);
@@ -179,8 +180,8 @@ class ClientFrontControllerTest {
         // then
         assertThat(replies).containsExactly(new ClientMsg.LoadComplete(5));
         SwingUtilities.invokeAndWait(() -> {
-            assertThat(window.getContentPane()).isSameAs(loading.view());
-            assertThat(game.messages).isEmpty();
+            assertThat(clientFrame.getContentPane()).isSameAs(loadingRecordingScreen.view());
+            assertThat(gameRecordingScreen.messages).isEmpty();
             assertThat(gameCreations).isEqualTo(1);
         });
     }
@@ -197,11 +198,11 @@ class ClientFrontControllerTest {
 
         // then
         SwingUtilities.invokeAndWait(() -> {
-            assertThat(window.getContentPane()).isSameAs(game.view());
+            assertThat(clientFrame.getContentPane()).isSameAs(gameRecordingScreen.view());
             assertThat(gameCreations).isEqualTo(1);
-            assertThat(game.messages).containsExactly(start);
-            assertThat(first.messages).isEmpty();
-            assertThat(game.messageHandledOnEdt).isTrue();
+            assertThat(gameRecordingScreen.messages).containsExactly(start);
+            assertThat(initialRecordingScreen.messages).isEmpty();
+            assertThat(gameRecordingScreen.messageHandledOnEdt).isTrue();
         });
     }
 
@@ -230,7 +231,8 @@ class ClientFrontControllerTest {
         sendAndWaitForEdt(start);
 
         // then
-        SwingUtilities.invokeAndWait(() -> assertThat(game.messages).containsExactly(start));
+        SwingUtilities.invokeAndWait(
+                () -> assertThat(gameRecordingScreen.messages).containsExactly(start));
     }
 
     @Test
@@ -246,10 +248,10 @@ class ClientFrontControllerTest {
 
         // then
         SwingUtilities.invokeAndWait(() -> {
-            assertThat(window.getContentPane()).isSameAs(first.view());
-            assertThat(first.messages).containsExactly(left, cancelled);
-            assertThat(loading.messages).containsExactly(left);
-            assertThat(game.messages).isEmpty();
+            assertThat(clientFrame.getContentPane()).isSameAs(initialRecordingScreen.view());
+            assertThat(initialRecordingScreen.messages).containsExactly(left, cancelled);
+            assertThat(loadingRecordingScreen.messages).containsExactly(left);
+            assertThat(gameRecordingScreen.messages).isEmpty();
         });
     }
 
@@ -263,7 +265,8 @@ class ClientFrontControllerTest {
         sendAndWaitForEdt(new ServerMsg.LoadingCancelled(1));
 
         // then
-        SwingUtilities.invokeAndWait(() -> assertThat(window.getContentPane()).isSameAs(loading.view()));
+        SwingUtilities.invokeAndWait(
+                () -> assertThat(clientFrame.getContentPane()).isSameAs(loadingRecordingScreen.view()));
     }
 
     @Test
@@ -281,16 +284,18 @@ class ClientFrontControllerTest {
 
     private List<ClientMsg> sendAndWaitForEdt(ServerMsg... messages) throws Exception {
         for (ServerMsg message : messages) {
-            peer.getOutputStream().write((MessageCodec.encode(message) + "\n").getBytes(StandardCharsets.UTF_8));
+            peerSocket.getOutputStream().write((MessageCodec.encode(message) + "\n").getBytes(StandardCharsets.UTF_8));
         }
-        peer.getOutputStream()
+        peerSocket
+                .getOutputStream()
                 .write((MessageCodec.encode(new ServerMsg.Ping(123)) + "\n").getBytes(StandardCharsets.UTF_8));
-        peer.getOutputStream().flush();
+        peerSocket.getOutputStream().flush();
         List<ClientMsg> replies = readUntilPong();
         SwingUtilities.invokeAndWait(() -> {});
-        peer.getOutputStream()
+        peerSocket
+                .getOutputStream()
                 .write((MessageCodec.encode(new ServerMsg.Ping(124)) + "\n").getBytes(StandardCharsets.UTF_8));
-        peer.getOutputStream().flush();
+        peerSocket.getOutputStream().flush();
         replies.addAll(readUntilPong());
         return replies;
     }
@@ -298,7 +303,7 @@ class ClientFrontControllerTest {
     private List<ClientMsg> readUntilPong() throws Exception {
         List<ClientMsg> replies = new ArrayList<>();
         while (true) {
-            ClientMsg reply = MessageCodec.decodeClient(input.readLine());
+            ClientMsg reply = MessageCodec.decodeClient(utf8LineReader.readLine());
             if (reply instanceof ClientMsg.Pong) return replies;
             replies.add(reply);
         }
@@ -310,7 +315,7 @@ class ClientFrontControllerTest {
             onFinished.run();
         }
 
-        private final JPanel view = new JPanel();
+        private final JPanel screenPanel = new JPanel();
         private final String title;
         private final List<ServerMsg> messages = new ArrayList<>();
         private final CountDownLatch messageReceived = new CountDownLatch(1);
@@ -326,7 +331,7 @@ class ClientFrontControllerTest {
 
         @Override
         public JComponent view() {
-            return view;
+            return screenPanel;
         }
 
         @Override

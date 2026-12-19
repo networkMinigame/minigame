@@ -35,12 +35,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class ReconnectControllerTest {
-    private ServerSocket listener;
-    private Socket originalPeer;
+    private ServerSocket serverSocket;
+    private Socket originalPeerSocket;
     private Client client;
-    private JFrame window;
+    private JFrame clientFrame;
     private final AtomicReference<Client> reconnectedClient = new AtomicReference<>();
-    private final AtomicReference<JFrame> reconnectedWindow = new AtomicReference<>();
+    private final AtomicReference<JFrame> reconnectedClientFrame = new AtomicReference<>();
 
     private static QuitDialogAssets quitDialogAssets;
 
@@ -52,14 +52,14 @@ class ReconnectControllerTest {
 
     @BeforeEach
     void openOriginalConnection() throws Exception {
-        listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
-        listener.setSoTimeout(3000);
-        client = new Client(listener.getInetAddress().getHostAddress(), listener.getLocalPort());
-        originalPeer = listener.accept();
+        serverSocket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        serverSocket.setSoTimeout(3000);
+        client = new Client(serverSocket.getInetAddress().getHostAddress(), serverSocket.getLocalPort());
+        originalPeerSocket = serverSocket.accept();
         client.close();
         SwingUtilities.invokeAndWait(() -> {
-            window = new JFrame();
-            window.pack();
+            clientFrame = new JFrame();
+            clientFrame.pack();
         });
     }
 
@@ -67,11 +67,11 @@ class ReconnectControllerTest {
     void closeConnections() throws Exception {
         try {
             SwingUtilities.invokeAndWait(() -> {
-                if (window != null) {
-                    window.dispose();
+                if (clientFrame != null) {
+                    clientFrame.dispose();
                 }
-                if (reconnectedWindow.get() != null) {
-                    reconnectedWindow.get().dispose();
+                if (reconnectedClientFrame.get() != null) {
+                    reconnectedClientFrame.get().dispose();
                 }
             });
         } finally {
@@ -81,11 +81,11 @@ class ReconnectControllerTest {
             if (client != null) {
                 client.close();
             }
-            if (originalPeer != null) {
-                originalPeer.close();
+            if (originalPeerSocket != null) {
+                originalPeerSocket.close();
             }
-            if (listener != null) {
-                listener.close();
+            if (serverSocket != null) {
+                serverSocket.close();
             }
         }
     }
@@ -97,11 +97,11 @@ class ReconnectControllerTest {
         ClientMsg.Join join = new ClientMsg.Join("테스트", 2);
         CountDownLatch started = new CountDownLatch(1);
         AtomicBoolean startedOnEdt = new AtomicBoolean();
-        ReconnectController reconnect = new ReconnectController(window, client, connected -> {
+        ReconnectController reconnect = new ReconnectController(clientFrame, client, connected -> {
             startedOnEdt.set(SwingUtilities.isEventDispatchThread());
             reconnectedClient.set(connected);
-            JFrame nextWindow = new JFrame();
-            reconnectedWindow.set(nextWindow);
+            JFrame nextClientFrame = new JFrame();
+            reconnectedClientFrame.set(nextClientFrame);
             EnumMap<MiniGameType, Supplier<ScreenController>> gameScreens = new EnumMap<>(MiniGameType.class);
             for (MiniGameType gameType : MiniGameType.values()) {
                 gameScreens.put(gameType, TestScreen::new);
@@ -113,7 +113,7 @@ class ReconnectControllerTest {
                     connected::send,
                     result -> new TestScreen(),
                     new RecordingAudio().player());
-            new ClientFrontController(nextWindow, connected, join, router, quitDialogAssets, () -> {}).start();
+            new ClientFrontController(nextClientFrame, connected, join, router, quitDialogAssets, () -> {}).start();
             started.countDown();
             return true;
         });
@@ -121,7 +121,7 @@ class ReconnectControllerTest {
         // when
         SwingUtilities.invokeAndWait(reconnect::reconnect);
         ClientMsg received;
-        try (Socket nextPeer = listener.accept()) {
+        try (Socket nextPeer = serverSocket.accept()) {
             nextPeer.setSoTimeout(3000);
             received = MessageCodec.decodeClient(new Utf8LineReader(nextPeer.getInputStream()).readLine());
             boolean clientStarted = started.await(3, TimeUnit.SECONDS);
@@ -131,7 +131,7 @@ class ReconnectControllerTest {
             assertThat(startedOnEdt).isTrue();
             assertThat(received).isEqualTo(join);
             SwingUtilities.invokeAndWait(
-                    () -> assertThat(window.isDisplayable()).isFalse());
+                    () -> assertThat(clientFrame.isDisplayable()).isFalse());
         }
     }
 
@@ -140,7 +140,7 @@ class ReconnectControllerTest {
     void closesNewConnectionWhenWindowWasClosed() throws Exception {
         // given
         AtomicInteger starts = new AtomicInteger();
-        ReconnectController reconnect = new ReconnectController(window, client, connected -> {
+        ReconnectController reconnect = new ReconnectController(clientFrame, client, connected -> {
             starts.incrementAndGet();
             reconnectedClient.set(connected);
             return true;
@@ -149,10 +149,10 @@ class ReconnectControllerTest {
         // when
         SwingUtilities.invokeAndWait(() -> {
             reconnect.reconnect();
-            window.dispose();
+            clientFrame.dispose();
         });
         int received;
-        try (Socket nextPeer = listener.accept()) {
+        try (Socket nextPeer = serverSocket.accept()) {
             nextPeer.setSoTimeout(3000);
             received = nextPeer.getInputStream().read();
         }
@@ -168,11 +168,11 @@ class ReconnectControllerTest {
             onFinished.run();
         }
 
-        private final JPanel view = new JPanel();
+        private final JPanel screenPanel = new JPanel();
 
         @Override
         public JComponent view() {
-            return view;
+            return screenPanel;
         }
 
         @Override

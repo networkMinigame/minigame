@@ -17,23 +17,23 @@ import networkgame.protocol.Direction;
  */
 public final class ArrowKeys {
     // 현재 눌린 방향키를 저장
-    private final EnumSet<Direction> pressed = EnumSet.noneOf(Direction.class);
+    private final EnumSet<Direction> pressedDirections = EnumSet.noneOf(Direction.class);
 
-    private final ArrowKeyBindings bindings = new ArrowKeyBindings(pressed);
+    private final ArrowKeyBindings arrowKeyBindings = new ArrowKeyBindings(pressedDirections);
 
     // 생성자에서 키 입력을 걸어도, 키 이벤트는 생성자와 같은 EDT에서 처리되므로 생성이 끝나기 전에 들어오지 않는다.
     public ArrowKeys(JFrame window) {
         // KeyListener는 키보드 포커스를 가진 부품만 받아서, 포커스가 어디 있든 받도록 KeyboardFocusManager에 건다.
         // 여기 건 디스패처는 이 프로그램의 모든 창의 키를 받으므로 이 창이 포커스를 가졌을 때만 처리한다.
         KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
-        KeyEventDispatcher dispatcher = event -> window.isFocused() && bindings.dispatchKeyEvent(event);
+        KeyEventDispatcher dispatcher = event -> window.isFocused() && arrowKeyBindings.dispatchKeyEvent(event);
         focus.addKeyEventDispatcher(dispatcher);
 
         WindowAdapter lifecycle = new WindowAdapter() {
             @Override
             public void windowLostFocus(WindowEvent event) {
                 // 키를 누른 채 다른 창으로 가면 뗀 이벤트가 오지 않아서, 비워 두지 않으면 고양이가 계속 걷는다.
-                bindings.clear();
+                arrowKeyBindings.clear();
             }
 
             @Override
@@ -48,11 +48,11 @@ public final class ArrowKeys {
 
     /** 지난 프레임 이후 새로 누른 키를 입력 순서대로 꺼내고 기록을 비운다. */
     public List<Direction> takePresses() {
-        return bindings.takePresses();
+        return arrowKeyBindings.takePresses();
     }
 
     /** 지금 눌려 있는 방향키. 고칠 수 없고, 키를 누르거나 떼면 같이 바뀐다. */
     public Set<Direction> pressed() {
-        return Collections.unmodifiableSet(pressed);
+        return Collections.unmodifiableSet(pressedDirections);
     }
 }

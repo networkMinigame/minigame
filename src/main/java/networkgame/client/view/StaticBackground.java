@@ -10,7 +10,7 @@ import javax.swing.JPanel;
 /** 패널의 여백과 고정 그림을 합쳐 화면마다 최근 배경 한 장만 보관한다. */
 public final class StaticBackground {
 
-    private CachedBackground cached;
+    private CachedBackground cachedBackground;
 
     public void paint(Graphics2D target, JPanel panel, Consumer<Graphics2D> drawContent) {
         AffineTransform transform = target.getTransform();
@@ -21,10 +21,10 @@ public final class StaticBackground {
 
         BackgroundKey backgroundKey = BackgroundKey.from(panel, transform);
         if (needsRedraw(backgroundKey)) {
-            cached = createCachedBackground(target, backgroundKey, drawContent);
+            cachedBackground = createCachedBackground(target, backgroundKey, drawContent);
         }
 
-        cached.drawOn(target);
+        cachedBackground.drawOn(target);
     }
 
     private static boolean canCache(AffineTransform transform) {
@@ -35,7 +35,7 @@ public final class StaticBackground {
     }
 
     private boolean needsRedraw(BackgroundKey backgroundKey) {
-        return cached == null || !cached.backgroundKey().equals(backgroundKey);
+        return cachedBackground == null || !cachedBackground.backgroundKey().equals(backgroundKey);
     }
 
     private static void paintDirectly(Graphics2D target, JPanel panel, Consumer<Graphics2D> drawContent) {

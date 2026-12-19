@@ -66,16 +66,16 @@ public final class SoundPlayer implements AutoCloseable {
         Sound open(String path) throws IOException;
     }
 
-    private final Map<Effect, Sound> effects;
-    private final Map<Music, Sound> musics;
+    private final Map<Effect, Sound> effectSounds;
+    private final Map<Music, Sound> musicTracks;
     private final EnumSet<Effect> playedEffects = EnumSet.noneOf(Effect.class);
-    private Timer nextEffect;
+    private Timer nextEffectTimer;
     private Music currentMusic;
     private boolean muted;
 
-    private SoundPlayer(Map<Effect, Sound> effects, Map<Music, Sound> musics) {
-        this.effects = effects;
-        this.musics = musics;
+    private SoundPlayer(Map<Effect, Sound> effectSounds, Map<Music, Sound> musicTracks) {
+        this.effectSounds = effectSounds;
+        this.musicTracks = musicTracks;
     }
 
     /**
@@ -88,27 +88,27 @@ public final class SoundPlayer implements AutoCloseable {
     }
 
     static SoundPlayer loadWith(SoundOpener opener) throws IOException {
-        Map<Effect, Sound> effects = new EnumMap<>(Effect.class);
-        Map<Music, Sound> musics = new EnumMap<>(Music.class);
-        SoundPlayer player = new SoundPlayer(effects, musics);
+        Map<Effect, Sound> effectSounds = new EnumMap<>(Effect.class);
+        Map<Music, Sound> musicTracks = new EnumMap<>(Music.class);
+        SoundPlayer soundPlayer = new SoundPlayer(effectSounds, musicTracks);
         try {
             for (Effect effect : Effect.values()) {
-                effects.put(effect, opener.open(effect.path));
+                effectSounds.put(effect, opener.open(effect.path));
             }
             for (Music music : Music.values()) {
-                musics.put(music, opener.open(music.path));
+                musicTracks.put(music, opener.open(music.path));
             }
-            return player;
+            return soundPlayer;
         } catch (IOException | RuntimeException e) {
             // 반환하지 못한 플레이어는 호출부가 닫을 수 없으므로, 지금까지 연 소리를 여기서 닫는다.
-            player.close();
+            soundPlayer.close();
             throw e;
         }
     }
 
     public void play(Effect effect) {
         if (!muted) {
-            effects.get(effect).playFromStart();
+            effectSounds.get(effect).playFromStart();
             playedEffects.add(effect);
         }
     }
@@ -118,26 +118,26 @@ public final class SoundPlayer implements AutoCloseable {
         if (muted) return;
         cancelNextEffect();
         play(first);
-        int delay = effects.get(first).durationMillis();
+        int delay = effectSounds.get(first).durationMillis();
         if (delay == 0) {
             play(next);
             return;
         }
-        nextEffect = new Timer(delay, event -> {
-            if (!event.getSource().equals(nextEffect)) return;
-            nextEffect = null;
-            effects.get(first).stop();
+        nextEffectTimer = new Timer(delay, event -> {
+            if (!event.getSource().equals(nextEffectTimer)) return;
+            nextEffectTimer = null;
+            effectSounds.get(first).stop();
             playedEffects.remove(first);
             play(next);
         });
-        nextEffect.setRepeats(false);
-        nextEffect.start();
+        nextEffectTimer.setRepeats(false);
+        nextEffectTimer.start();
     }
 
     private void cancelNextEffect() {
-        if (nextEffect == null) return;
-        nextEffect.stop();
-        nextEffect = null;
+        if (nextEffectTimer == null) return;
+        nextEffectTimer.stop();
+        nextEffectTimer = null;
     }
 
     /** 배경음악을 처음부터 반복한다. 이미 같은 곡이 나오고 있으면 그대로 둔다. */
@@ -147,7 +147,7 @@ public final class SoundPlayer implements AutoCloseable {
         }
         stopMusic();
         currentMusic = music;
-        Sound sound = musics.get(music);
+        Sound sound = musicTracks.get(music);
         sound.rewind();
         if (!muted) {
             sound.loop();
@@ -156,7 +156,7 @@ public final class SoundPlayer implements AutoCloseable {
 
     public void stopMusic() {
         if (currentMusic != null) {
-            musics.get(currentMusic).stop();
+            musicTracks.get(currentMusic).stop();
             currentMusic = null;
         }
     }
@@ -176,7 +176,7 @@ public final class SoundPlayer implements AutoCloseable {
     private void stopEffectsExcept(Set<Effect> keepPlaying) {
         cancelNextEffect();
         for (Effect effect : playedEffects) {
-            if (!keepPlaying.contains(effect)) effects.get(effect).stop();
+            if (!keepPlaying.contains(effect)) effectSounds.get(effect).stop();
         }
         playedEffects.retainAll(keepPlaying);
     }
@@ -188,7 +188,7 @@ public final class SoundPlayer implements AutoCloseable {
         if (currentMusic == null) {
             return;
         }
-        Sound music = musics.get(currentMusic);
+        Sound music = musicTracks.get(currentMusic);
         if (muted) {
             music.stop();
         } else {
@@ -203,7 +203,7 @@ public final class SoundPlayer implements AutoCloseable {
     @Override
     public void close() {
         cancelNextEffect();
-        effects.values().forEach(Sound::close);
-        musics.values().forEach(Sound::close);
+        effectSounds.values().forEach(Sound::close);
+        musicTracks.values().forEach(Sound::close);
     }
 }

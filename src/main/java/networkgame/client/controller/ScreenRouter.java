@@ -20,34 +20,34 @@ import org.slf4j.LoggerFactory;
 /** EDT에서 등록된 화면을 선택하고 메시지·프레임·입력을 현재 화면으로 전달한다. */
 public final class ScreenRouter {
     private static final Logger log = LoggerFactory.getLogger(ScreenRouter.class);
-    private final ScreenController lobbyScreen;
+    private final ScreenController lobbyScreenController;
     private final Supplier<LoadingScreen> loadingScreenFactory;
     private final EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories;
-    private final Consumer<ClientMsg> send;
-    private final Function<ServerMsg.GameResult, ScreenController> resultFactory;
+    private final Consumer<ClientMsg> clientMessageSender;
+    private final Function<ServerMsg.GameResult, ScreenController> resultScreenFactory;
     private Consumer<ScreenController> screenChangeListener = screen -> {};
-    private ScreenController currentScreen;
+    private ScreenController currentScreenController;
     private RoutePhase routePhase = RoutePhase.LOBBY;
-    private final SoundPlayer sounds;
+    private final SoundPlayer soundPlayer;
     private Integer localPlayerId;
     private PendingLoad pendingLoad;
     private long latestLoadingId;
 
     public ScreenRouter(
-            ScreenController lobbyScreen,
+            ScreenController lobbyScreenController,
             Supplier<LoadingScreen> loadingScreenFactory,
             EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories,
-            Consumer<ClientMsg> send,
-            Function<ServerMsg.GameResult, ScreenController> resultFactory,
-            SoundPlayer sounds) {
-        this.sounds = Objects.requireNonNull(sounds);
+            Consumer<ClientMsg> clientMessageSender,
+            Function<ServerMsg.GameResult, ScreenController> resultScreenFactory,
+            SoundPlayer soundPlayer) {
+        this.soundPlayer = Objects.requireNonNull(soundPlayer);
         this.loadingScreenFactory = Objects.requireNonNull(loadingScreenFactory, "로딩 화면 생성 함수가 필요합니다.");
         this.gameScreenFactories = new EnumMap<>(gameScreenFactories);
-        this.send = send;
-        this.resultFactory = Objects.requireNonNull(resultFactory);
+        this.clientMessageSender = clientMessageSender;
+        this.resultScreenFactory = Objects.requireNonNull(resultScreenFactory);
         requireAllGameScreens();
-        this.lobbyScreen = Objects.requireNonNull(lobbyScreen);
-        this.currentScreen = lobbyScreen;
+        this.lobbyScreenController = Objects.requireNonNull(lobbyScreenController);
+        this.currentScreenController = lobbyScreenController;
     }
 
     public void setScreenChangeListener(Consumer<ScreenController> listener) {
@@ -55,28 +55,28 @@ public final class ScreenRouter {
     }
 
     boolean isMuted() {
-        return sounds.isMuted();
+        return soundPlayer.isMuted();
     }
 
     void toggleMute() {
-        sounds.toggleMute();
+        soundPlayer.toggleMute();
     }
 
     public ScreenController currentScreen() {
-        return currentScreen;
+        return currentScreenController;
     }
 
     public void deactivateCurrentScreen() {
-        currentScreen.deactivate();
+        currentScreenController.deactivate();
     }
 
     public void routeServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
             case ServerMsg.Welcome welcome -> {
-                currentScreen.handleServerMessage(welcome);
+                currentScreenController.handleServerMessage(welcome);
                 if (routePhase == RoutePhase.LOBBY) {
                     localPlayerId = welcome.id();
-                    sounds.playMusic(Music.BLUE_HOUR_BAKERY);
+                    soundPlayer.playMusic(Music.BLUE_HOUR_BAKERY);
                 }
             }
             case ServerMsg.LoadGame request -> handleLoadGame(request);
@@ -85,19 +85,19 @@ public final class ScreenRouter {
             case ServerMsg.LobbyReturned returned -> showLobbyAfterResult(returned);
             case ServerMsg.LoadingCancelled cancelled -> handleLoadingCancelled(cancelled);
             case ServerMsg.Left departure -> handleDeparture(departure);
-            default -> currentScreen.handleServerMessage(serverMsg);
+            default -> currentScreenController.handleServerMessage(serverMsg);
         }
     }
 
     private void handleDeparture(ServerMsg.Left departure) {
         if (pendingLoad != null) pendingLoad.recordDeparture(departure);
-        if (isShowingGameOrResult()) lobbyScreen.handleServerMessage(departure);
-        currentScreen.handleServerMessage(departure);
+        if (isShowingGameOrResult()) lobbyScreenController.handleServerMessage(departure);
+        currentScreenController.handleServerMessage(departure);
     }
 
     public void updateFrame(Set<Direction> pressed, List<Direction> presses) {
-        if (shouldForwardKeyPresses(presses)) currentScreen.onKeyPresses(presses);
-        currentScreen.updateFrame(routePhase == RoutePhase.LOADING ? Set.of() : pressed);
+        if (shouldForwardKeyPresses(presses)) currentScreenController.onKeyPresses(presses);
+        currentScreenController.updateFrame(routePhase == RoutePhase.LOADING ? Set.of() : pressed);
     }
 
     private boolean shouldForwardKeyPresses(List<Direction> presses) {
@@ -106,7 +106,7 @@ public final class ScreenRouter {
 
     public void sendPendingInput(Set<Direction> pressed) {
         if (routePhase == RoutePhase.LOBBY || routePhase == RoutePhase.GAME) {
-            currentScreen.sendPendingInput(pressed);
+            currentScreenController.sendPendingInput(pressed);
         }
     }
 
@@ -120,14 +120,14 @@ public final class ScreenRouter {
             return;
         }
 
-        ScreenController resultScreen = Objects.requireNonNull(resultFactory.apply(result));
+        ScreenController resultScreen = Objects.requireNonNull(resultScreenFactory.apply(result));
         routePhase = RoutePhase.RESULT;
         replaceCurrentScreen(resultScreen);
         log.info(
                 "경기 결과 표시 gameType={} standingCount={}",
                 result.gameType(),
                 result.standings().size());
-        ResultAudio.onGameResult(sounds, result, localPlayerId);
+        ResultAudio.onGameResult(soundPlayer, result, localPlayerId);
     }
 
     private void showLobbyAfterResult(ServerMsg.LobbyReturned returned) {
@@ -136,15 +136,15 @@ public final class ScreenRouter {
             return;
         }
 
-        sounds.stopAll();
-        lobbyScreen.handleServerMessage(returned);
+        soundPlayer.stopAll();
+        lobbyScreenController.handleServerMessage(returned);
         showLobby();
     }
 
     private void showLobby() {
         routePhase = RoutePhase.LOBBY;
-        replaceCurrentScreen(lobbyScreen);
-        sounds.playMusic(Music.BLUE_HOUR_BAKERY);
+        replaceCurrentScreen(lobbyScreenController);
+        soundPlayer.playMusic(Music.BLUE_HOUR_BAKERY);
     }
 
     private void handleLoadGame(ServerMsg.LoadGame request) {
@@ -184,7 +184,7 @@ public final class ScreenRouter {
         latestLoadingId = request.loadingId();
         pendingLoad = new PendingLoad(request);
         routePhase = RoutePhase.LOADING;
-        sounds.stopAll();
+        soundPlayer.stopAll();
     }
 
     private void prepareGameScreen() {
@@ -192,7 +192,7 @@ public final class ScreenRouter {
     }
 
     private void sendLoadComplete(PendingLoad load) {
-        send.accept(new ClientMsg.LoadComplete(load.loadingId()));
+        clientMessageSender.accept(new ClientMsg.LoadComplete(load.loadingId()));
         log.info(
                 "경기 화면 준비 및 LOAD_COMPLETE 전송 요청 loadingId={} gameType={} elapsedMs={}",
                 load.loadingId(),
@@ -207,8 +207,8 @@ public final class ScreenRouter {
         }
 
         showPreparedGameScreen(start);
-        sounds.playMusic(Music.forGame(pendingLoad.gameType()));
-        sounds.play(Effect.START);
+        soundPlayer.playMusic(Music.forGame(pendingLoad.gameType()));
+        soundPlayer.play(Effect.START);
         log.info("경기 화면 시작 loadingId={} gameType={}", pendingLoad.loadingId(), pendingLoad.gameType());
         pendingLoad = null;
     }
@@ -245,14 +245,14 @@ public final class ScreenRouter {
     }
 
     private void deliverLoadingCancellation(List<ServerMsg.Left> departures, ServerMsg.LoadingCancelled cancelled) {
-        for (ServerMsg.Left departure : departures) lobbyScreen.handleServerMessage(departure);
-        lobbyScreen.handleServerMessage(cancelled);
+        for (ServerMsg.Left departure : departures) lobbyScreenController.handleServerMessage(departure);
+        lobbyScreenController.handleServerMessage(cancelled);
     }
 
     private void replaceCurrentScreen(ScreenController screen) {
-        if (currentScreen.equals(screen)) return;
-        currentScreen.deactivate();
-        currentScreen = screen;
+        if (currentScreenController.equals(screen)) return;
+        currentScreenController.deactivate();
+        currentScreenController = screen;
         log.info("화면 전환 phase={} controller={}", routePhase, screen.getClass().getSimpleName());
         screenChangeListener.accept(screen);
     }

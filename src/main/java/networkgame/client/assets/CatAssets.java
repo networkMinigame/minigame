@@ -14,11 +14,11 @@ public final class CatAssets {
     private static final int CAT_COUNT = 4;
     private static final int RUN_FRAMES = 16;
 
-    private final List<CatSprites> cats;
+    private final List<CatSprites> catSpritesByCharacter;
 
-    /** @param cats 고양이 번호({@code character}) 순서대로 */
-    CatAssets(List<CatSprites> cats) {
-        this.cats = List.copyOf(cats);
+    /** @param catSpritesByCharacter 고양이 번호({@code character}) 순서대로 */
+    CatAssets(List<CatSprites> catSpritesByCharacter) {
+        this.catSpritesByCharacter = List.copyOf(catSpritesByCharacter);
     }
 
     /**
@@ -40,7 +40,7 @@ public final class CatAssets {
      * @param character 고양이 번호. 0 이상, 고양이 수 미만
      */
     public BufferedImage sprite(int character, Direction direction, boolean walking, long tick) {
-        return cats.get(character).frame(direction, walking, tick);
+        return catSpritesByCharacter.get(character).frame(direction, walking, tick);
     }
 
     public BufferedImage idleSprite(int character, Direction direction) {

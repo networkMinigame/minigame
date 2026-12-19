@@ -12,12 +12,12 @@ import org.slf4j.LoggerFactory;
 /** 재접속은 작업 스레드에서 수행하고 결과와 화면 처리는 EDT에서 전달한다. */
 public final class ReconnectController {
     private static final Logger log = LoggerFactory.getLogger(ReconnectController.class);
-    private final JFrame window;
+    private final JFrame clientFrame;
     private final Client client;
     private final Function<Client, Boolean> startClient;
 
-    public ReconnectController(JFrame window, Client client, Function<Client, Boolean> startClient) {
-        this.window = window;
+    public ReconnectController(JFrame clientFrame, Client client, Function<Client, Boolean> startClient) {
+        this.clientFrame = clientFrame;
         this.client = client;
         this.startClient = startClient;
     }
@@ -25,7 +25,7 @@ public final class ReconnectController {
     public void showReconnectOptions(String message) {
         Object[] options = {"확인", "재연결 시도"};
         int selected = JOptionPane.showOptionDialog(
-                window,
+                clientFrame,
                 message,
                 "서버 연결",
                 JOptionPane.DEFAULT_OPTION,
@@ -33,10 +33,10 @@ public final class ReconnectController {
                 null,
                 options,
                 options[0]);
-        if (selected == 1 && window.isDisplayable()) {
+        if (selected == 1 && clientFrame.isDisplayable()) {
             reconnect();
         } else {
-            window.dispose();
+            clientFrame.dispose();
         }
     }
 
@@ -65,21 +65,21 @@ public final class ReconnectController {
     }
 
     private void startReconnectedClient(Client reconnected) {
-        if (!window.isDisplayable()) {
+        if (!clientFrame.isDisplayable()) {
             log.debug("재접속 중 창이 닫혀 새 연결 정리");
             reconnected.close();
             return;
         }
         if (!startClient.apply(reconnected)) {
-            if (window.isDisplayable()) showReconnectOptions("화면을 시작하지 못했습니다.");
+            if (clientFrame.isDisplayable()) showReconnectOptions("화면을 시작하지 못했습니다.");
             return;
         }
         log.info("재접속한 클라이언트 시작 완료");
-        window.dispose();
+        clientFrame.dispose();
     }
 
     private void showRetryIfWindowOpen() {
-        if (window.isDisplayable()) {
+        if (clientFrame.isDisplayable()) {
             showReconnectOptions("연결 실패");
         }
     }

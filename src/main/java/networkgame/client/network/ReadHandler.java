@@ -19,12 +19,12 @@ class ReadHandler implements Runnable {
     private final Client client;
     private final Socket socket;
     // 외부로부터 작업을 전달받아 단순히 값을 받고 읽습니다.
-    private final Consumer<ServerMsg> onMessage;
+    private final Consumer<ServerMsg> serverMessageHandler;
 
-    ReadHandler(Client client, Socket socket, Consumer<ServerMsg> onMessage) {
+    ReadHandler(Client client, Socket socket, Consumer<ServerMsg> serverMessageHandler) {
         this.client = client;
         this.socket = socket;
-        this.onMessage = onMessage;
+        this.serverMessageHandler = serverMessageHandler;
     }
 
     @Override
@@ -62,7 +62,7 @@ class ReadHandler implements Runnable {
             if (serverMsg instanceof ServerMsg.Ping(long t)) {
                 client.send(new ClientMsg.Pong(t));
             } else {
-                onMessage.accept(serverMsg);
+                serverMessageHandler.accept(serverMsg);
             }
         }
     }

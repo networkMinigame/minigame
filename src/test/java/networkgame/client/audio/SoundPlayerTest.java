@@ -63,20 +63,21 @@ class SoundPlayerTest {
     }
 
     private final List<Call> calls = new ArrayList<>();
-    private final Map<String, RecordingSound> sounds = new HashMap<>();
-    private SoundPlayer player;
+    private final Map<String, RecordingSound> recordingSounds = new HashMap<>();
+    private SoundPlayer soundPlayer;
 
     @BeforeEach
     void setUp() throws IOException {
-        player = SoundPlayer.loadWith(path -> sounds.computeIfAbsent(path, key -> new RecordingSound(key, calls)));
+        soundPlayer = SoundPlayer.loadWith(
+                path -> recordingSounds.computeIfAbsent(path, key -> new RecordingSound(key, calls)));
     }
 
     private List<String> effectCalls(Effect effect) {
-        return sounds.get(effect.path).actions();
+        return recordingSounds.get(effect.path).actions();
     }
 
     private List<String> musicCalls(Music music) {
-        return sounds.get(music.path).actions();
+        return recordingSounds.get(music.path).actions();
     }
 
     @Test
@@ -86,7 +87,7 @@ class SoundPlayerTest {
         int soundCount = Effect.values().length + Music.values().length;
 
         // when
-        int opened = sounds.size();
+        int opened = recordingSounds.size();
 
         // then
         assertThat(opened).isEqualTo(soundCount);
@@ -99,7 +100,7 @@ class SoundPlayerTest {
         Effect effect = Effect.READY;
 
         // when
-        player.play(effect);
+        soundPlayer.play(effect);
 
         // then
         assertThat(effectCalls(effect)).containsExactly("playFromStart");
@@ -109,10 +110,10 @@ class SoundPlayerTest {
     @DisplayName("음소거 중에는 효과음을 재생하지 않는다")
     void skipsEffectWhileMuted() {
         // given
-        player.toggleMute();
+        soundPlayer.toggleMute();
 
         // when
-        player.play(Effect.READY);
+        soundPlayer.play(Effect.READY);
 
         // then
         assertThat(effectCalls(Effect.READY)).isEmpty();
@@ -125,7 +126,7 @@ class SoundPlayerTest {
         Music music = Music.BLUE_HOUR_BAKERY;
 
         // when
-        player.playMusic(music);
+        soundPlayer.playMusic(music);
 
         // then
         assertThat(musicCalls(music)).containsExactly("rewind", "loop");
@@ -137,10 +138,10 @@ class SoundPlayerTest {
         // given
         Music lobby = Music.BLUE_HOUR_BAKERY;
         Music dodge = Music.ALLEY_CAT_SHUFFLE;
-        player.playMusic(lobby);
+        soundPlayer.playMusic(lobby);
 
         // when
-        player.playMusic(dodge);
+        soundPlayer.playMusic(dodge);
 
         // then
         assertThat(calls)
@@ -157,10 +158,10 @@ class SoundPlayerTest {
     void keepsSameMusicPlaying() {
         // given
         Music music = Music.BLUE_HOUR_BAKERY;
-        player.playMusic(music);
+        soundPlayer.playMusic(music);
 
         // when
-        player.playMusic(music);
+        soundPlayer.playMusic(music);
 
         // then
         assertThat(musicCalls(music)).containsExactly("rewind", "loop");
@@ -171,11 +172,11 @@ class SoundPlayerTest {
     void restartsMusicAfterStop() {
         // given
         Music music = Music.BLUE_HOUR_BAKERY;
-        player.playMusic(music);
-        player.stopMusic();
+        soundPlayer.playMusic(music);
+        soundPlayer.stopMusic();
 
         // when
-        player.playMusic(music);
+        soundPlayer.playMusic(music);
 
         // then
         assertThat(musicCalls(music)).containsExactly("rewind", "loop", "stop", "rewind", "loop");
@@ -186,15 +187,15 @@ class SoundPlayerTest {
     void muteTogglePausesAndResumesMusic() {
         // given
         Music music = Music.BLUE_HOUR_BAKERY;
-        player.playMusic(music);
+        soundPlayer.playMusic(music);
 
         // when
-        player.toggleMute();
-        player.toggleMute();
+        soundPlayer.toggleMute();
+        soundPlayer.toggleMute();
 
         // then
         assertThat(musicCalls(music)).containsExactly("rewind", "loop", "stop", "loop");
-        assertThat(player.isMuted()).isFalse();
+        assertThat(soundPlayer.isMuted()).isFalse();
     }
 
     @Test
@@ -202,11 +203,11 @@ class SoundPlayerTest {
     void startsMusicChosenWhileMutedOnUnmute() {
         // given
         Music music = Music.BLUE_HOUR_BAKERY;
-        player.toggleMute();
-        player.playMusic(music);
+        soundPlayer.toggleMute();
+        soundPlayer.playMusic(music);
 
         // when
-        player.toggleMute();
+        soundPlayer.toggleMute();
 
         // then
         assertThat(musicCalls(music)).containsExactly("rewind", "loop");
@@ -217,12 +218,12 @@ class SoundPlayerTest {
     void stoppedMusicStaysSilentAfterUnmute() {
         // given
         Music music = Music.BLUE_HOUR_BAKERY;
-        player.playMusic(music);
-        player.stopMusic();
-        player.toggleMute();
+        soundPlayer.playMusic(music);
+        soundPlayer.stopMusic();
+        soundPlayer.toggleMute();
 
         // when
-        player.toggleMute();
+        soundPlayer.toggleMute();
 
         // then
         assertThat(musicCalls(music)).containsExactly("rewind", "loop", "stop");
@@ -254,10 +255,10 @@ class SoundPlayerTest {
     @DisplayName("음소거하면 이미 재생 중이던 효과음도 멈춘다")
     void mutingStopsPlayingEffects() {
         // given
-        player.play(Effect.VICTORY);
+        soundPlayer.play(Effect.VICTORY);
 
         // when
-        player.toggleMute();
+        soundPlayer.toggleMute();
 
         // then
         assertThat(effectCalls(Effect.VICTORY)).containsExactly("playFromStart", "stop");
@@ -267,13 +268,13 @@ class SoundPlayerTest {
     @DisplayName("연결이 끊겨 전체 정리한 뒤에는 음소거를 풀어도 음악이 재개되지 않는다")
     void stopAllClearsMusicAndStopsEffects() {
         // given
-        player.playMusic(Music.DINING_CAR);
-        player.play(Effect.TRAIN_DOOR);
+        soundPlayer.playMusic(Music.DINING_CAR);
+        soundPlayer.play(Effect.TRAIN_DOOR);
 
         // when
-        player.stopAll();
-        player.toggleMute();
-        player.toggleMute();
+        soundPlayer.stopAll();
+        soundPlayer.toggleMute();
+        soundPlayer.toggleMute();
 
         // then
         assertThat(effectCalls(Effect.TRAIN_DOOR)).containsExactly("playFromStart", "stop");
@@ -347,10 +348,10 @@ class SoundPlayerTest {
     @DisplayName("닫으면 불러 둔 소리를 모두 닫는다")
     void closesEverySound() {
         // when
-        player.close();
+        soundPlayer.close();
 
         // then
-        assertThat(sounds.values())
+        assertThat(recordingSounds.values())
                 .allSatisfy(sound -> assertThat(sound.actions()).containsExactly("close"));
     }
 }

@@ -70,16 +70,16 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class DodgeScreenIntegrationTest {
-    private static ClientAssets assets;
+    private static ClientAssets clientAssets;
     private static final ServerMsg.Start START = new ServerMsg.Start(
             List.of(new GamePlayerInfo(0, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5)));
     private final List<Peer> peers = new ArrayList<>();
-    private ServerSocket listener;
+    private ServerSocket serverSocket;
 
     @BeforeAll
     static void loadAssets() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless(), "실제 TCP 연결과 Swing 창을 사용하는 테스트입니다.");
-        assets = new ClientAssets(
+        clientAssets = new ClientAssets(
                 CatAssets.load(),
                 LobbyAssetLoader.load(),
                 DodgeAssetLoader.load(),
@@ -94,65 +94,75 @@ class DodgeScreenIntegrationTest {
     // static 필드는 클래스가 끝나도 남아서, 큰 그림을 다음 테스트 클래스까지 들고 가지 않게 놓아 준다.
     @AfterAll
     static void releaseAssets() {
-        assets = null;
+        clientAssets = null;
     }
 
     @BeforeEach
     void connectTwoClients() throws Exception {
-        listener = new ServerSocket(0, 2, InetAddress.getLoopbackAddress());
+        serverSocket = new ServerSocket(0, 2, InetAddress.getLoopbackAddress());
         connectClient("Dong9");
         connectClient("박지호");
     }
 
     private void connectClient(String name) throws Exception {
-        Client client = new Client(listener.getInetAddress().getHostAddress(), listener.getLocalPort());
-        Socket socket = listener.accept();
+        Client client = new Client(serverSocket.getInetAddress().getHostAddress(), serverSocket.getLocalPort());
+        Socket socket = serverSocket.accept();
         socket.setSoTimeout(3000);
         JFrame[] window = new JFrame[1];
-        ScreenRouter[] routers = new ScreenRouter[1];
+        ScreenRouter[] screenRouters = new ScreenRouter[1];
         AtomicLong clock = new AtomicLong();
         RecordingAudio audio = new RecordingAudio();
         SwingUtilities.invokeAndWait(() -> {
             window[0] = new JFrame();
             LobbyController lobby = new LobbyController(
-                    assets.lobby(), assets.cats(), LobbyWalkArea.standard(), client::send, audio.player()::play);
+                    clientAssets.lobbyAssets(),
+                    clientAssets.catAssets(),
+                    LobbyWalkArea.standard(),
+                    client::send,
+                    audio.player()::play);
             EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
             gameFactories.put(
                     MiniGameType.DODGE,
                     () -> new DodgeController(
-                            assets.dodge(),
-                            (character, direction) -> assets.cats().sprite(character, direction, false, 0),
+                            clientAssets.dodgeAssets(),
+                            (character, direction) -> clientAssets.catAssets().sprite(character, direction, false, 0),
                             client::send,
                             lobby.localPlayerId(),
                             audio.player()::play));
             gameFactories.put(
                     MiniGameType.TRAIN,
                     () -> new TrainController(
-                            assets.train(),
-                            assets.cats()::sprite,
+                            clientAssets.trainAssets(),
+                            clientAssets.catAssets()::sprite,
                             lobby.localPlayerId(),
                             client::send,
                             audio.player()::play));
-            ScreenRouter router = new ScreenRouter(
+            ScreenRouter screenRouter = new ScreenRouter(
                     lobby,
-                    () -> new LoadingController(assets.loadingBackground(), assets.tutorials(), clock::get),
+                    () -> new LoadingController(
+                            clientAssets.loadingBackground(), clientAssets.tutorialImagesByGameType(), clock::get),
                     gameFactories,
                     client::send,
-                    result -> new ResultController(result, assets.cats()::frontFacingSprite),
+                    result -> new ResultController(result, clientAssets.catAssets()::frontFacingSprite),
                     audio.player());
-            routers[0] = router;
+            screenRouters[0] = screenRouter;
             new ClientFrontController(
-                            window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
+                            window[0],
+                            client,
+                            new ClientMsg.Join(name, 0),
+                            screenRouter,
+                            clientAssets.quitDialogAssets(),
+                            () -> {})
                     .start();
         });
         Peer peer = new Peer(
-                client, socket, new Utf8LineReader(socket.getInputStream()), window[0], audio, routers[0], clock);
+                client, socket, new Utf8LineReader(socket.getInputStream()), window[0], audio, screenRouters[0], clock);
         int id = peers.size();
         peers.add(peer);
-        assertThat(MessageCodec.decodeClient(peer.input().readLine())).isEqualTo(new ClientMsg.Join(name, 0));
+        assertThat(MessageCodec.decodeClient(peer.utf8LineReader().readLine())).isEqualTo(new ClientMsg.Join(name, 0));
         // 입장 후 첫 입력 타이머가 보내는 로비 좌표까지 읽은 뒤 경기 메시지를 검증한다.
         send(peer, new ServerMsg.Welcome(id, List.of(new PlayerInfo(id, name, 0, 836, 470, Direction.DOWN))));
-        assertThat(MessageCodec.decodeClient(peer.input().readLine()))
+        assertThat(MessageCodec.decodeClient(peer.utf8LineReader().readLine()))
                 .isEqualTo(new ClientMsg.Move(836, 470, Direction.DOWN));
     }
 
@@ -160,12 +170,12 @@ class DodgeScreenIntegrationTest {
     void closeClients() throws Exception {
         try {
             for (Peer peer : peers) {
-                SwingUtilities.invokeAndWait(peer.window()::dispose);
+                SwingUtilities.invokeAndWait(peer.clientFrame()::dispose);
                 peer.client().close();
                 peer.socket().close();
             }
         } finally {
-            if (listener != null) listener.close();
+            if (serverSocket != null) serverSocket.close();
         }
     }
 
@@ -190,14 +200,14 @@ class DodgeScreenIntegrationTest {
         }
 
         // then
-        assertThat(peers.getFirst().audio().events())
+        assertThat(peers.getFirst().recordingAudio().events())
                 .filteredOn(event -> event.startsWith("play "))
                 .containsExactly(
                         "play START", "play HIT", "play TRAIN_DOOR", "play START", "play TIME_UP", "play VICTORY");
-        assertThat(peers.getLast().audio().events())
+        assertThat(peers.getLast().recordingAudio().events())
                 .filteredOn(event -> event.startsWith("play "))
                 .containsExactly("play START", "play VICTORY", "play TRAIN_DOOR", "play START", "play TIME_UP");
-        for (Peer peer : peers) assertThat(peer.audio().events()).endsWith("loop BLUE_HOUR_BAKERY");
+        for (Peer peer : peers) assertThat(peer.recordingAudio().events()).endsWith("loop BLUE_HOUR_BAKERY");
     }
 
     @Test
@@ -214,18 +224,19 @@ class DodgeScreenIntegrationTest {
         Peer other = peers.getFirst().equals(active) ? peers.getLast() : peers.getFirst();
         ClientMsg message;
         do {
-            message = MessageCodec.decodeClient(active.input().readLine());
+            message = MessageCodec.decodeClient(active.utf8LineReader().readLine());
         } while (message instanceof ClientMsg.GameMoveInput);
-        SwingUtilities.invokeAndWait(other.audio().player()::toggleMute);
+        SwingUtilities.invokeAndWait(other.recordingAudio().player()::toggleMute);
         var result = new ServerMsg.GameResult(
                 MiniGameType.TRAIN, List.of(new GameStanding(0, "Dong9", 2, 1), new GameStanding(1, "박지호", 0, 2)));
         for (Peer peer : peers) deliver(peer, result);
 
         // then
         assertThat(message).isEqualTo(new ClientMsg.TrainCount(1));
-        assertThat(active.audio().events()).containsOnlyOnce("play TRAIN_COUNT_UP");
-        assertThat(active.audio().events()).containsOnlyOnce("play TIME_UP");
-        assertThat(other.audio().events()).doesNotContain("play TRAIN_COUNT_UP", "play TIME_UP", "play VICTORY");
+        assertThat(active.recordingAudio().events()).containsOnlyOnce("play TRAIN_COUNT_UP");
+        assertThat(active.recordingAudio().events()).containsOnlyOnce("play TIME_UP");
+        assertThat(other.recordingAudio().events())
+                .doesNotContain("play TRAIN_COUNT_UP", "play TIME_UP", "play VICTORY");
     }
 
     @ParameterizedTest
@@ -241,7 +252,7 @@ class DodgeScreenIntegrationTest {
         // then
         for (Peer peer : peers) {
             SwingUtilities.invokeAndWait(
-                    () -> assertThat(peer.window().getContentPane()).isInstanceOf(DodgeView.class));
+                    () -> assertThat(peer.clientFrame().getContentPane()).isInstanceOf(DodgeView.class));
         }
         assertThat(render(peers.get(0), width, height)).isEqualTo(render(peers.get(1), width, height));
     }
@@ -275,11 +286,11 @@ class DodgeScreenIntegrationTest {
                 .toList();
 
         // when
-        for (Peer peer : peers) SwingUtilities.invokeAndWait(peer.window()::dispose);
+        for (Peer peer : peers) SwingUtilities.invokeAndWait(peer.clientFrame()::dispose);
         for (Thread thread : networkThreads) thread.join(3000);
 
         // then
-        for (Peer peer : peers) assertThat(peer.input().readLine()).isNull();
+        for (Peer peer : peers) assertThat(peer.utf8LineReader().readLine()).isNull();
         assertThat(networkThreads).hasSize(4).allMatch(thread -> !thread.isAlive());
     }
 
@@ -293,14 +304,14 @@ class DodgeScreenIntegrationTest {
         // when
         Peer active = pressUpInFocusedWindow();
         Peer other = peers.getFirst().equals(active) ? peers.getLast() : peers.getFirst();
-        ClientMsg move = MessageCodec.decodeClient(active.input().readLine());
+        ClientMsg move = MessageCodec.decodeClient(active.utf8LineReader().readLine());
         SwingUtilities.invokeAndWait(() -> {
-            WindowEvent lost = new WindowEvent(active.window(), WindowEvent.WINDOW_LOST_FOCUS);
-            for (WindowFocusListener listener : active.window().getWindowFocusListeners()) {
+            WindowEvent lost = new WindowEvent(active.clientFrame(), WindowEvent.WINDOW_LOST_FOCUS);
+            for (WindowFocusListener listener : active.clientFrame().getWindowFocusListeners()) {
                 listener.windowLostFocus(lost);
             }
         });
-        ClientMsg stop = MessageCodec.decodeClient(active.input().readLine());
+        ClientMsg stop = MessageCodec.decodeClient(active.utf8LineReader().readLine());
         List<ClientMsg> otherMessages = deliver(other);
 
         // then
@@ -328,7 +339,7 @@ class DodgeScreenIntegrationTest {
         // when
         Peer active = pressUpInFocusedWindow();
         ClientMsg.GameMoveInput input = (ClientMsg.GameMoveInput)
-                MessageCodec.decodeClient(active.input().readLine());
+                MessageCodec.decodeClient(active.utf8LineReader().readLine());
         match.setPressedDirections(peers.indexOf(active), input.pressedDirections());
         match.updateGame(250);
         ServerMsg.GameMoveState movement = new ServerMsg.GameMoveState(match.playerMoveStates());
@@ -361,8 +372,8 @@ class DodgeScreenIntegrationTest {
                 () -> new DodgeView(
                         () -> players,
                         List::of,
-                        assets.dodge(),
-                        (character, direction) -> assets.cats().sprite(character, direction, false, 0)),
+                        clientAssets.dodgeAssets(),
+                        (character, direction) -> clientAssets.catAssets().sprite(character, direction, false, 0)),
                 1000,
                 650);
     }
@@ -370,12 +381,12 @@ class DodgeScreenIntegrationTest {
     private Peer pressUpInFocusedWindow() throws Exception {
         FutureTask<Peer> pressUp = new FutureTask<>(() -> {
             Peer active = peers.stream()
-                    .filter(peer -> peer.window().isFocused())
+                    .filter(peer -> peer.clientFrame().isFocused())
                     .findFirst()
                     .orElseThrow();
             KeyboardFocusManager.getCurrentKeyboardFocusManager()
                     .dispatchEvent(new KeyEvent(
-                            active.window(), KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
+                            active.clientFrame(), KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED));
             return active;
         });
         SwingUtilities.invokeAndWait(pressUp);
@@ -388,13 +399,14 @@ class DodgeScreenIntegrationTest {
                     .isEmpty();
             SwingUtilities.invokeAndWait(() -> {
                 peer.clock().addAndGet(TimeUnit.MILLISECONDS.toNanos(LoadingTiming.MIN_LOADING_MILLIS));
-                peer.router().updateFrame(Set.of(), List.of());
-                assertThat(peer.window().getContentPane().getComponents())
+                peer.screenRouter().updateFrame(Set.of(), List.of());
+                assertThat(peer.clientFrame().getContentPane().getComponents())
                         .anyMatch(view -> view instanceof TutorialView && view.isVisible());
                 peer.clock().addAndGet(TimeUnit.MILLISECONDS.toNanos(LoadingTiming.TUTORIAL_DISPLAY_MILLIS));
-                peer.router().updateFrame(Set.of(), List.of());
+                peer.screenRouter().updateFrame(Set.of(), List.of());
             });
-            assertThat(MessageCodec.decodeClient(peer.input().readLine())).isEqualTo(new ClientMsg.LoadComplete(1));
+            assertThat(MessageCodec.decodeClient(peer.utf8LineReader().readLine()))
+                    .isEqualTo(new ClientMsg.LoadComplete(1));
         }
     }
 
@@ -416,14 +428,14 @@ class DodgeScreenIntegrationTest {
     private static List<ClientMsg> readUntilPong(Peer peer) throws Exception {
         List<ClientMsg> replies = new ArrayList<>();
         while (true) {
-            ClientMsg reply = MessageCodec.decodeClient(peer.input().readLine());
+            ClientMsg reply = MessageCodec.decodeClient(peer.utf8LineReader().readLine());
             if (reply instanceof ClientMsg.Pong) return replies;
             replies.add(reply);
         }
     }
 
     private static int[] render(Peer peer, int width, int height) throws Exception {
-        return render(peer.window()::getContentPane, width, height);
+        return render(peer.clientFrame()::getContentPane, width, height);
     }
 
     private static int[] render(Supplier<Component> screen, int width, int height) throws Exception {
@@ -444,9 +456,9 @@ class DodgeScreenIntegrationTest {
     private record Peer(
             Client client,
             Socket socket,
-            Utf8LineReader input,
-            JFrame window,
-            RecordingAudio audio,
-            ScreenRouter router,
+            Utf8LineReader utf8LineReader,
+            JFrame clientFrame,
+            RecordingAudio recordingAudio,
+            ScreenRouter screenRouter,
             AtomicLong clock) {}
 }
