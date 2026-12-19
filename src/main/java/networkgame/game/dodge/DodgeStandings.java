@@ -55,7 +55,9 @@ final class DodgeStandings {
     // 우승자가 없으면 1위를 비운다. 같은 시각은 순위 계산에 포함하지 않는다.
     private static int rankOf(EliminatedPlayer player, List<EliminatedPlayer> eliminated) {
         return FIRST_ELIMINATED_RANK
-                + (int) eliminated.stream().filter(other -> other.time() > player.time()).count();
+                + (int) eliminated.stream()
+                        .filter(other -> other.time() > player.time())
+                        .count();
     }
 
     private static GameStanding standingOf(PlayerInfo player, int rank) {

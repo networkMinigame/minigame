@@ -165,7 +165,8 @@ public final class DispatcherLoop implements Runnable {
     private List<Long> resultRecipientSessionIds(List<GameStanding> standings) {
         Set<Integer> participantIds = resultParticipantIds(standings);
         return playerManager.sessionIds().stream()
-                .filter(sessionId -> participantIds.contains(playerManager.findBySessionId(sessionId).id()))
+                .filter(sessionId -> participantIds.contains(
+                        playerManager.findBySessionId(sessionId).id()))
                 .toList();
     }
 
