@@ -89,6 +89,7 @@ public class ClientMain {
     }
 
     private static String runOnEdt(Supplier<String> action) {
+        // invokeAndWait는 반환값이 없는 Runnable을 받으므로 EDT에서 얻은 결과를 여기에 담아 호출 스레드로 넘긴다.
         AtomicReference<String> result = new AtomicReference<>();
         try {
             SwingUtilities.invokeAndWait(() -> result.set(action.get()));
