@@ -31,7 +31,6 @@ import networkgame.client.screen.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.screen.result.controller.ResultController;
 import networkgame.client.screen.train.controller.TrainController;
 import networkgame.client.screen.train.view.assets.TrainAssets;
-import networkgame.client.view.MuteButton;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.MiniGameType;
@@ -152,7 +151,6 @@ public class ClientMain {
                 if (window.equals(activeWindow)) sounds.close();
             }
         });
-        MuteButton.install(window.getLayeredPane(), sounds.isMuted(), sounds::toggleMute);
     }
 
     // 대화상자도 Swing 화면이라 EDT에서 띄운다.

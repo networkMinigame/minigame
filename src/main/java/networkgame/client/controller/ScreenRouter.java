@@ -61,6 +61,14 @@ public final class ScreenRouter {
         screenChangeListener = Objects.requireNonNull(listener);
     }
 
+    boolean isMuted() {
+        return sounds.isMuted();
+    }
+
+    void toggleMute() {
+        sounds.toggleMute();
+    }
+
     public ScreenController currentScreen() {
         return currentScreen;
     }

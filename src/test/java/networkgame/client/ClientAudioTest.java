@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.awt.GraphicsEnvironment;
+import java.awt.event.KeyEvent;
 import java.awt.event.WindowEvent;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
-import javax.swing.JLayeredPane;
 import javax.swing.JToggleButton;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import networkgame.client.audio.RecordingAudio;
 import networkgame.client.audio.SoundPlayer;
@@ -22,10 +24,7 @@ class ClientAudioTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             SoundPlayer sounds = new RecordingAudio().player();
-            JLayeredPane layers = new JLayeredPane();
-            layers.setSize(800, 600);
-            MuteButton.install(layers, false, sounds::toggleMute);
-            JToggleButton button = (JToggleButton) layers.getComponent(0);
+            JToggleButton button = MuteButton.create(sounds.isMuted(), sounds::toggleMute);
 
             // when
             button.doClick(0);
@@ -34,6 +33,29 @@ class ClientAudioTest {
             assertThat(sounds.isMuted()).isTrue();
             assertThat(button.getAccessibleContext().getAccessibleName()).isEqualTo("소리 켜기");
             assertThat(button.isFocusable()).isFalse();
+        });
+    }
+
+    @Test
+    @DisplayName("화면에서 M으로 끈 소리를 Esc 창이 그대로 표시하고 M으로 다시 켠다")
+    void sharesShortcutAndMuteStateWithDialog() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            SoundPlayer sounds = new RecordingAudio().player();
+            JComponent screen = new javax.swing.JRootPane();
+            MuteButton.bindShortcut(screen, sounds::toggleMute);
+            KeyStroke key = KeyStroke.getKeyStroke(KeyEvent.VK_M, 0, true);
+
+            // when
+            screen.getActionForKeyStroke(key).actionPerformed(new java.awt.event.ActionEvent(screen, 0, "M"));
+            JToggleButton button = MuteButton.create(sounds.isMuted(), sounds::toggleMute);
+            boolean mutedAtOpen = button.isSelected();
+            button.getActionForKeyStroke(key).actionPerformed(new java.awt.event.ActionEvent(button, 0, "M"));
+
+            // then
+            assertThat(mutedAtOpen).isTrue();
+            assertThat(button.isSelected()).isFalse();
+            assertThat(sounds.isMuted()).isFalse();
         });
     }
 
