@@ -6,6 +6,7 @@ import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 
 public record ClientAssets(
+        CatAssets cats,
         LobbyAssets lobby,
         DodgeAssets dodge,
         TrainAssets train,

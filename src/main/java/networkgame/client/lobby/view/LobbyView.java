@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.JPanel;
+import networkgame.client.assets.CatAssets;
 import networkgame.client.lobby.model.Player;
 import networkgame.client.lobby.view.assets.LobbyAssets;
 
@@ -40,11 +41,13 @@ public final class LobbyView extends JPanel {
     // 그릴 때마다 부른다. 부를 때마다 그 시점의 목록 복사본을 돌려준다.
     private final Supplier<List<Player>> players;
     private final LobbyAssets assets;
+    private final CatAssets cats;
     private long animationTick;
 
-    public LobbyView(Supplier<List<Player>> players, LobbyAssets assets) {
+    public LobbyView(Supplier<List<Player>> players, LobbyAssets assets, CatAssets cats) {
         this.players = players;
         this.assets = assets;
+        this.cats = cats;
         setBackground(LobbyStyle.INK);
         setPreferredSize(PREFERRED_SIZE);
     }
@@ -97,7 +100,7 @@ public final class LobbyView extends JPanel {
         int x = (int) Math.round(player.x());
         int y = (int) Math.round(player.y());
         canvas.drawImage(
-                assets.sprite(
+                cats.sprite(
                         player.character(), player.direction(), player.walking(), animationTick / FRAMES_PER_SPRITE),
                 x - size / 2,
                 y - size,

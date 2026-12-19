@@ -3,7 +3,7 @@ package networkgame.client.minigame.train.view;
 import java.awt.image.BufferedImage;
 import networkgame.protocol.Direction;
 
-/** 참가자가 고른 고양이 그림 한 장을 고른다. 로비 에셋의 고양이 그림을 그대로 넘겨받는다. */
+/** 참가자가 고른 고양이 그림 한 장을 고른다. 공용 CatAssets의 고양이 그림을 그대로 넘겨받는다. */
 @FunctionalInterface
 public interface CatSpriteLookup {
 

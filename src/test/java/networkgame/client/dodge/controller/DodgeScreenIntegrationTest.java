@@ -25,6 +25,7 @@ import java.util.concurrent.FutureTask;
 import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
+import networkgame.client.assets.CatAssets;
 import networkgame.client.assets.ClientAssets;
 import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.assets.ResourceImages;
@@ -74,6 +75,7 @@ class DodgeScreenIntegrationTest {
         assumeFalse(GraphicsEnvironment.isHeadless(), "실제 TCP 연결과 Swing 창을 사용하는 테스트입니다.");
         LobbyAssets lobby = LobbyAssetLoader.load();
         assets = new ClientAssets(
+                CatAssets.load(),
                 lobby,
                 DodgeAssetLoader.load(lobby.arena()),
                 TrainAssets.load(),
@@ -95,7 +97,8 @@ class DodgeScreenIntegrationTest {
         JFrame[] window = new JFrame[1];
         SwingUtilities.invokeAndWait(() -> {
             window[0] = new JFrame();
-            LobbyController lobby = new LobbyController(assets.lobby(), LobbyWalkArea.standard(), client::send);
+            LobbyController lobby =
+                    new LobbyController(assets.lobby(), assets.cats(), LobbyWalkArea.standard(), client::send);
             Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
                     ScreenType.LOBBY, () -> lobby,
                     ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
@@ -104,12 +107,12 @@ class DodgeScreenIntegrationTest {
                     MiniGameType.DODGE,
                     () -> new DodgeController(
                             assets.dodge(),
-                            (character, direction) -> assets.lobby().sprite(character, direction, false, 0),
+                            (character, direction) -> assets.cats().sprite(character, direction, false, 0),
                             client::send));
             gameFactories.put(
                     MiniGameType.TRAIN,
                     () -> new TrainController(
-                            assets.train(), assets.lobby()::sprite, lobby.localPlayerId(), client::send));
+                            assets.train(), assets.cats()::sprite, lobby.localPlayerId(), client::send));
             ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
             new ClientFrontController(
                             window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
@@ -267,7 +270,7 @@ class DodgeScreenIntegrationTest {
                         () -> players,
                         List::of,
                         assets.dodge(),
-                        (character, direction) -> assets.lobby().sprite(character, direction, false, 0)),
+                        (character, direction) -> assets.cats().sprite(character, direction, false, 0)),
                 1000,
                 650);
     }

@@ -10,6 +10,7 @@ import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import networkgame.client.assets.CatAssets;
 import networkgame.client.assets.ClientAssets;
 import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.assets.ResourceImages;
@@ -66,6 +67,7 @@ public class ClientMain {
         try {
             LobbyAssets lobbyAssets = LobbyAssetLoader.load();
             assets = new ClientAssets(
+                    CatAssets.load(),
                     lobbyAssets,
                     DodgeAssetLoader.load(lobbyAssets.arena()),
                     TrainAssets.load(),
@@ -97,7 +99,7 @@ public class ClientMain {
         JFrame window = new JFrame();
         ReconnectController reconnect =
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
-        LobbyController lobby = new LobbyController(assets.lobby(), walkArea, client::send);
+        LobbyController lobby = new LobbyController(assets.lobby(), assets.cats(), walkArea, client::send);
         Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
                 ScreenType.LOBBY, () -> lobby,
                 ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
@@ -106,12 +108,12 @@ public class ClientMain {
                 MiniGameType.DODGE,
                 () -> new DodgeController(
                         assets.dodge(),
-                        (character, direction) -> assets.lobby().sprite(character, direction, false, 0),
+                        (character, direction) -> assets.cats().sprite(character, direction, false, 0),
                         client::send));
         // LOAD_GAME 때 만들어지므로 WELCOME으로 받은 내 ID가 이미 있다.
         gameScreenFactories.put(
                 MiniGameType.TRAIN,
-                () -> new TrainController(assets.train(), assets.lobby()::sprite, lobby.localPlayerId(), client::send));
+                () -> new TrainController(assets.train(), assets.cats()::sprite, lobby.localPlayerId(), client::send));
         ScreenRouter screenRouter = new ScreenRouter(screenFactories, gameScreenFactories, client::send);
         new ClientFrontController(
                         window,
