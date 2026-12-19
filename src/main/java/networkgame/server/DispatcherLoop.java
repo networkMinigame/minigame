@@ -116,6 +116,8 @@ public final class DispatcherLoop implements Runnable {
                 deliver(lobby.rejectDuringGame(sessionId));
             } else if (message instanceof ClientMsg.StartRequest) {
                 log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", sessionId, gameManager.phase());
+            } else if (message instanceof ClientMsg.TrainCount) {
+                log.debug("열차 답안 무시 sessionId={} reason=PHASE_NOT_PLAYING phase={}", sessionId, gameManager.phase());
             }
             return;
         }
