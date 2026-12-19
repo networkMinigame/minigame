@@ -14,7 +14,20 @@ public final class SoundPlayer implements AutoCloseable {
 
     /** 효과음 종류. */
     public enum Effect {
-        MEOW("audio/sfx/meow.wav");
+        WOOD_CLICK("audio/sfx/wood-click.wav"),
+        READY("audio/sfx/ready.wav"),
+        CANCEL_READY("audio/sfx/cancel-ready.wav"),
+        COUNTDOWN("audio/sfx/countdown.wav"),
+        START("audio/sfx/start.wav"),
+        DOG_WARNING("audio/sfx/dog-warning.wav"),
+        CHARGE("audio/sfx/charge.wav"),
+        HIT("audio/sfx/hit.wav"),
+        OUT("audio/sfx/out.wav"),
+        TRAIN_DOOR("audio/sfx/train-door.wav"),
+        TRAIN_COUNT_UP("audio/sfx/train-count-up.wav"),
+        TRAIN_COUNT_DOWN("audio/sfx/train-count-down.wav"),
+        TIME_UP("audio/sfx/time-up.wav"),
+        VICTORY("audio/sfx/victory.wav");
 
         final String path;
 
@@ -25,7 +38,9 @@ public final class SoundPlayer implements AutoCloseable {
 
     /** 배경음악 종류. */
     public enum Music {
-        FLOWERBED_FIELDS("audio/bgm/flowerbed-fields-loop.wav");
+        BLUE_HOUR_BAKERY("audio/bgm/blue-hour-bakery-loop.wav"),
+        ALLEY_CAT_SHUFFLE("audio/bgm/alley-cat-shuffle-loop.wav"),
+        DINING_CAR("audio/bgm/dining-car-loop.wav");
 
         final String path;
 
