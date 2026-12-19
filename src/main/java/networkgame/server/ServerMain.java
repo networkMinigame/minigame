@@ -6,7 +6,7 @@ public class ServerMain {
 
     private static final int PORT = 12345;
 
-    static void main() throws IOException {
+    public static void main(String[] args) throws IOException {
         Server server = new Server(PORT);
         Runtime.getRuntime().addShutdownHook(new Thread(server::close, "server-shutdown"));
         try {
