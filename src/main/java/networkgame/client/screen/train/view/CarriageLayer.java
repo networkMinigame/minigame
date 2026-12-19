@@ -5,6 +5,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import networkgame.client.screen.train.view.assets.TrainAssets;
 import networkgame.game.train.carriage.TrainCarriage;
 import networkgame.game.train.carriage.TrainPerspective;
@@ -13,11 +14,15 @@ import networkgame.protocol.PassengerState;
 /** 한 참가자의 객차와 고정 승객을 관리한다. 카메라가 멈추면 같은 위치의 배경을 재사용한다. */
 final class CarriageLayer {
 
+    // 이동 상태가 약 33ms마다 오므로 16ms 간격으로 같은 위치를 몇 번 그려도 이동 중일 수 있다.
+    private static final long CAMERA_SETTLE_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
+
     private final TrainAssets trainAssets;
     private List<PassengerState> passengers = List.of();
     private List<PassengerSprite> sprites = List.of();
     private double previousCameraX = Double.NaN;
     private AffineTransform previousTransform;
+    private long lastViewChangeNanos;
     private CachedBackground cachedBackground;
 
     CarriageLayer(TrainAssets trainAssets) {
@@ -32,33 +37,46 @@ final class CarriageLayer {
         cachedBackground = null;
     }
 
-    void prepareBackgroundCache(Graphics2D cell, double cameraX) {
+    void prepareBackgroundCache(Graphics2D cell, double cameraX, long nowNanos) {
         AffineTransform transform = cell.getTransform();
-        if (!canCacheBackground(cameraX, transform)) {
-            resetCache(cameraX, transform);
+        if (hasViewChanged(cameraX, transform)) {
+            resetCache(cameraX, transform, nowNanos);
             return;
         }
-        if (cachedBackground == null) {
+        if (shouldCreateBackgroundCache(transform, nowNanos)) {
             cachedBackground = createCachedBackground(cell, cameraX, transform);
         }
     }
 
+    boolean hasCachedBackground() {
+        return cachedBackground != null;
+    }
+
     void drawBackground(Graphics2D cell, Graphics2D scene) {
-        if (cachedBackground == null) {
+        if (!hasCachedBackground()) {
             drawCarriageAndPassengers(scene);
             return;
         }
         cachedBackground.drawOn(cell);
     }
 
-    private boolean canCacheBackground(double cameraX, AffineTransform transform) {
-        return cameraX == previousCameraX && transform.equals(previousTransform) && canReusePixels(transform);
+    private boolean hasViewChanged(double cameraX, AffineTransform transform) {
+        return cameraX != previousCameraX || !transform.equals(previousTransform);
     }
 
-    private void resetCache(double cameraX, AffineTransform transform) {
+    private void resetCache(double cameraX, AffineTransform transform, long nowNanos) {
         previousCameraX = cameraX;
         previousTransform = transform;
+        lastViewChangeNanos = nowNanos;
         cachedBackground = null;
+    }
+
+    private boolean shouldCreateBackgroundCache(AffineTransform transform, long nowNanos) {
+        return !hasCachedBackground() && hasViewSettled(nowNanos) && canReusePixels(transform);
+    }
+
+    private boolean hasViewSettled(long nowNanos) {
+        return nowNanos - lastViewChangeNanos >= CAMERA_SETTLE_NANOS;
     }
 
     private CachedBackground createCachedBackground(Graphics2D cell, double cameraX, AffineTransform transform) {

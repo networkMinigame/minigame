@@ -175,7 +175,7 @@ public final class TrainView extends JPanel {
     private CarriageLayer prepareCarriage(int playerId, Graphics2D cell, double cameraX) {
         CarriageLayer layer = carriages.computeIfAbsent(playerId, id -> new CarriageLayer(trainAssets));
         layer.updatePassengerLayoutIfChanged(passengersOfPlayer.apply(playerId));
-        layer.prepareBackgroundCache(cell, cameraX);
+        layer.prepareBackgroundCache(cell, cameraX, System.nanoTime());
         return layer;
     }
 
