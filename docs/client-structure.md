@@ -33,6 +33,12 @@ flowchart TD
 - **Model**은 Swing·AWT·View·Controller·network에 의존하지 않는다. **View**는 Controller가 전달한 조회 함수로 상태를 읽어 그리며 Model을 변경하지 않는다.
 - **network**는 화면과 Swing을 모른다. 실제 소켓 읽기·쓰기는 Reader·Writer가 담당한다.
 
+## 소리 재생
+
+ClientMain은 시작 스레드에서 [음원](audio-assets.md)을 한 번 읽는다. 재접속할 때는 재생을 멈추고 같은 재생기를 새 창에 넘긴다. 마지막 창을 닫을 때만 음원을 해제한다. Esc로 연 종료 확인 창에서 소리 상태를 확인하고 배경음악과 효과음을 함께 켜거나 끈다. M 키는 창을 열지 않고도 쓸 수 있다.
+
+ScreenRouter가 EDT에서 WELCOME을 처리하면 로비 곡을 재생한다. 로딩과 결과 화면으로 전환할 때는 이전 소리를 멈추고, START를 받아 실제 경기를 시작할 때 LOAD_GAME의 종류에 맞는 곡을 재생한다. 로딩 취소나 결과 후 로비 복귀 시에는 로비 곡을 다시 재생한다.
+
 ## 에셋과 화면 등록
 
 ClientMain은 이름 입력 뒤 CatAssets, LobbyAssetLoader, DodgeAssetLoader, TrainAssets와 로딩 배경으로 ClientAssets를 준비한다. 고양이 그림은 CatAssets 한 벌을 로비와 모든 경기 화면이 함께 쓴다. 재접속할 때도 같은 에셋 묶음을 사용한다.
@@ -48,7 +54,7 @@ ClientMain은 이름 입력 뒤 CatAssets, LobbyAssetLoader, DodgeAssetLoader, T
 - LOADING에서는 빈 키 입력으로 프레임을 갱신하고 입력 메시지 전송을 막는다. 로딩 중 LEFT는 로딩 화면에 전달하고 취소에 대비해 보관한다. 서버가 로딩 중 퇴장을 취소로 처리하고 경기 참가자는 START 명단으로 정하므로 준비한 경기 화면에는 전달하지 않는다.
 - 현재 loadingId의 LOADING_CANCELLED는 로비로 복귀하고 보관한 LEFT를 로비에 반영한 뒤 로비 입력을 재개한다.
 - 화면 생성 실패는 걸린 시간과 함께 ERROR로 기록하며 LOAD_COMPLETE를 보내지 않는다. 로딩 화면에 머물다 서버의 로딩 시간 초과 취소로 로비에 돌아간다. 중복·이전 LOAD_GAME, 준비 화면 없는 START, 다른 loadingId의 취소는 무시한다.
-- RoutePhase는 LOAD_GAME에서 LOBBY → LOADING, START에서 LOADING → GAME, 로딩 취소에서 LOADING → LOBBY로 바뀐다. GAME → LOBBY는 경기 종료 메시지를 정의하는 후속 이슈에서 연결한다.
+- RoutePhase는 LOAD_GAME에서 LOBBY → LOADING, START에서 LOADING → GAME, 로딩 취소에서 LOADING → LOBBY로 바뀐다. GAME_RESULT로 GAME → RESULT, LOBBY_RETURNED로 RESULT → LOBBY가 된다. 다음 경기가 이어지면 RESULT → LOADING으로 전환한다.
 - 경기 좌표 계산은 서버가 담당하고 클라이언트는 좌표나 playerId를 입력 메시지에 넣지 않는다.
 - START 이후 DodgeController와 TrainController는 공용 입력 전송 타이머가 전달한 방향 집합이 직전 전송과 다를 때만 GAME_MOVE_INPUT을 보낸다. 모든 방향키를 떼거나 창이 포커스를 잃으면 다음 전송 주기에 빈 집합을 보내고, 이동 중 화면이 비활성화되면 즉시 빈 집합을 전송 큐에 넣는다.
 - ScreenRouter는 GAME_MOVE_STATE를 다른 일반 메시지와 같이 현재 화면에 전달한다. 경기 화면 Controller가 이동 상태를 반영하고 로비와 로딩 화면은 이 메시지를 무시한다.

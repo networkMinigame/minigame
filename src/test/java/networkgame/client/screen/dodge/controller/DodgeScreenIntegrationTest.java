@@ -29,6 +29,7 @@ import networkgame.client.assets.CatAssets;
 import networkgame.client.assets.ClientAssets;
 import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.assets.ResourceImages;
+import networkgame.client.audio.RecordingAudio;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.controller.ScreenRouter;
@@ -123,7 +124,8 @@ class DodgeScreenIntegrationTest {
                     factories,
                     gameFactories,
                     client::send,
-                    result -> new ResultController(result, assets.cats()::frontFacingSprite));
+                    result -> new ResultController(result, assets.cats()::frontFacingSprite),
+                    new RecordingAudio().player());
             new ClientFrontController(
                             window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
                     .start();

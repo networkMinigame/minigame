@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import networkgame.client.audio.RecordingAudio;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GameStanding;
@@ -195,8 +196,12 @@ class ScreenRouterTest {
             EnumMap<MiniGameType, Supplier<ScreenController>> noGameScreens = new EnumMap<>(MiniGameType.class);
 
             // when / then
-            assertThatThrownBy(
-                            () -> new ScreenRouter(factories, noGameScreens, message -> {}, result -> new TestScreen()))
+            assertThatThrownBy(() -> new ScreenRouter(
+                            factories,
+                            noGameScreens,
+                            message -> {},
+                            result -> new TestScreen(),
+                            new RecordingAudio().player()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("DODGE");
         });
@@ -211,7 +216,11 @@ class ScreenRouterTest {
 
             // when / then
             assertThatThrownBy(() -> new ScreenRouter(
-                            factories, gameScreens(TestScreen::new), message -> {}, result -> new TestScreen()))
+                            factories,
+                            gameScreens(TestScreen::new),
+                            message -> {},
+                            result -> new TestScreen(),
+                            new RecordingAudio().player()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("LOADING");
         });
@@ -385,6 +394,73 @@ class ScreenRouterTest {
         });
     }
 
+    @Test
+    @DisplayName("입장 승인, 경기 시작, 결과와 로비 복귀에 맞춰 한 곡씩 재생한다")
+    void changesTracksOnlyOnAcceptedTransitions() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+
+            // when
+            fixture.router.routeServerMessage(new ServerMsg.Welcome(7, List.of()));
+            fixture.startGame();
+            fixture.router.routeServerMessage(new ServerMsg.Start(List.of()));
+            fixture.router.routeServerMessage(fixture.result);
+            fixture.router.routeServerMessage(new ServerMsg.LobbyReturned(List.of()));
+
+            // then
+            assertThat(fixture.audio.events())
+                    .containsExactly(
+                            "rewind BLUE_HOUR_BAKERY",
+                            "loop BLUE_HOUR_BAKERY",
+                            "stop BLUE_HOUR_BAKERY",
+                            "rewind ALLEY_CAT_SHUFFLE",
+                            "loop ALLEY_CAT_SHUFFLE",
+                            "stop ALLEY_CAT_SHUFFLE",
+                            "rewind BLUE_HOUR_BAKERY",
+                            "loop BLUE_HOUR_BAKERY");
+        });
+    }
+
+    @Test
+    @DisplayName("준비하던 경기를 취소하면 경기 음악 없이 로비 곡으로 돌아온다")
+    void restoresLobbyMusicOnlyForCurrentCancellation() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.startLoading();
+
+            // when
+            fixture.router.routeServerMessage(new ServerMsg.LoadingCancelled(2));
+            fixture.router.routeServerMessage(new ServerMsg.LoadingCancelled(1));
+            fixture.router.routeServerMessage(new ServerMsg.Start(List.of()));
+
+            // then
+            assertThat(fixture.audio.events()).containsExactly("rewind BLUE_HOUR_BAKERY", "loop BLUE_HOUR_BAKERY");
+        });
+    }
+
+    @Test
+    @DisplayName("음소거 중 열차 경기를 시작하면 해제할 때 열차 곡만 재생한다")
+    void unmutesOnlyTheCurrentGameTrack() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.audio.player().toggleMute();
+            fixture.router.routeServerMessage(new ServerMsg.Welcome(7, List.of()));
+
+            // when
+            fixture.router.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
+            fixture.router.routeServerMessage(new ServerMsg.Start(List.of()));
+            fixture.audio.player().toggleMute();
+
+            // then
+            assertThat(fixture.audio.events())
+                    .containsExactly(
+                            "rewind BLUE_HOUR_BAKERY", "stop BLUE_HOUR_BAKERY", "rewind DINING_CAR", "loop DINING_CAR");
+        });
+    }
+
     private static final class ResultFixture {
         private final TestScreen lobby = new TestScreen();
         private final TestScreen loading = new TestScreen();
@@ -394,6 +470,7 @@ class ScreenRouterTest {
         private final List<ClientMsg> sent = new ArrayList<>();
         private final ServerMsg.GameResult result =
                 new ServerMsg.GameResult(MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1)));
+        private final RecordingAudio audio = new RecordingAudio();
         private final ScreenRouter router = new ScreenRouter(
                 Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading),
                 gameScreens(() -> game),
@@ -401,7 +478,8 @@ class ScreenRouterTest {
                 result -> {
                     shown.add(result);
                     return resultScreen;
-                });
+                },
+                audio.player());
 
         private void startLoading() {
             router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
@@ -427,7 +505,8 @@ class ScreenRouterTest {
                 Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading),
                 gameScreens(gameFactory),
                 send,
-                result -> new TestScreen());
+                result -> new TestScreen(),
+                new RecordingAudio().player());
     }
 
     private static EnumMap<MiniGameType, Supplier<ScreenController>> gameScreens(

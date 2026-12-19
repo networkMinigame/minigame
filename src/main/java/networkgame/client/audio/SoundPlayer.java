@@ -2,8 +2,10 @@ package networkgame.client.audio;
 
 import java.io.IOException;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.Map;
 import javax.sound.sampled.AudioSystem;
+import networkgame.protocol.MiniGameType;
 
 /**
  * 효과음과 배경음악을 재생한다. 모든 소리는 {@link #load()}에서 미리 메모리에 올리고, 재생할 때는 파일을 읽지 않는다.
@@ -44,6 +46,13 @@ public final class SoundPlayer implements AutoCloseable {
 
         final String path;
 
+        public static Music forGame(MiniGameType type) {
+            return switch (type) {
+                case DODGE -> ALLEY_CAT_SHUFFLE;
+                case TRAIN -> DINING_CAR;
+            };
+        }
+
         Music(String path) {
             this.path = path;
         }
@@ -57,6 +66,7 @@ public final class SoundPlayer implements AutoCloseable {
 
     private final Map<Effect, Sound> effects;
     private final Map<Music, Sound> musics;
+    private final EnumSet<Effect> playedEffects = EnumSet.noneOf(Effect.class);
     private Music currentMusic;
     private boolean muted;
 
@@ -96,6 +106,7 @@ public final class SoundPlayer implements AutoCloseable {
     public void play(Effect effect) {
         if (!muted) {
             effects.get(effect).playFromStart();
+            playedEffects.add(effect);
         }
     }
 
@@ -120,9 +131,21 @@ public final class SoundPlayer implements AutoCloseable {
         }
     }
 
+    /** 화면을 떠날 때 이전 화면의 짧은 효과음까지 정리한다. */
+    public void stopAll() {
+        stopMusic();
+        stopEffects();
+    }
+
+    private void stopEffects() {
+        playedEffects.forEach(effect -> effects.get(effect).stop());
+        playedEffects.clear();
+    }
+
     /** 음소거를 켜고 끈다. 켜면 배경음악을 멈추고, 끄면 멈춘 자리부터 이어서 반복한다. */
     public void toggleMute() {
         muted = !muted;
+        if (muted) stopEffects();
         if (currentMusic == null) {
             return;
         }
