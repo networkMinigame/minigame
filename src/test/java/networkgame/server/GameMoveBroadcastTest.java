@@ -28,8 +28,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 class GameMoveBroadcastTest {
+    private static final Logger log = LoggerFactory.getLogger(GameMoveBroadcastTest.class);
     private static final long LOADING_START_MILLIS = -LoadingTiming.MIN_LOADING_MILLIS;
     private static final long EXPECTED_RESULT_DISPLAY_MILLIS = 5_000;
     private static final long DODGE_WAVE_INTERVAL_MILLIS = 3_000;
@@ -609,8 +612,12 @@ class GameMoveBroadcastTest {
                 ServerMsg.GameResult expected = new ServerMsg.GameResult(
                         MiniGameType.DODGE,
                         List.of(new GameStanding(0, "참가자0", 0, 2), new GameStanding(1, "참가자1", 1, 2)));
-                assertThat(readResultsBeforeNextGame(first)).containsExactly(expected);
-                assertThat(readResultsBeforeNextGame(second)).containsExactly(expected);
+                List<ServerMsg.GameResult> firstResults = readResultsBeforeNextGame(first);
+                List<ServerMsg.GameResult> secondResults = readResultsBeforeNextGame(second);
+                log.info("QA 클라이언트 결과 수신 sessionId=100 count={} results={}", firstResults.size(), firstResults);
+                log.info("QA 클라이언트 결과 수신 sessionId=101 count={} results={}", secondResults.size(), secondResults);
+                assertThat(firstResults).containsExactly(expected);
+                assertThat(secondResults).containsExactly(expected);
             } finally {
                 sessionManager.closeAll();
             }

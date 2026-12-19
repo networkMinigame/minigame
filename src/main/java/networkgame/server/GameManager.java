@@ -146,7 +146,9 @@ final class GameManager {
             return Optional.empty();
         }
 
-        if (finished.get().reason() == DodgeMatch.FinishReason.ALL_DEPARTED && noJoinedPlayers) {
+        DodgeMatch.FinishReason reason = finished.get().reason();
+        log.info("돌진 피하기 경기 종료 reason={}", reason);
+        if (reason == DodgeMatch.FinishReason.ALL_DEPARTED && noJoinedPlayers) {
             clearMatchAndReturnToLobby();
             return Optional.empty();
         }

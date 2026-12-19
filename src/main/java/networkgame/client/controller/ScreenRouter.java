@@ -94,11 +94,18 @@ public final class ScreenRouter {
     }
 
     private void showResultScreen(ServerMsg.GameResult result) {
-        if (routePhase != RoutePhase.GAME) return;
+        if (routePhase != RoutePhase.GAME) {
+            log.debug("경기 결과 무시 phase={} gameType={}", routePhase, result.gameType());
+            return;
+        }
 
         ScreenController resultScreen = Objects.requireNonNull(resultFactory.apply(result));
         routePhase = RoutePhase.RESULT;
         replaceCurrentScreen(resultScreen);
+        log.info(
+                "경기 결과 표시 gameType={} standingCount={}",
+                result.gameType(),
+                result.standings().size());
     }
 
     private void showLobbyAfterResult(ServerMsg.LobbyReturned returned) {

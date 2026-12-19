@@ -31,6 +31,16 @@ jobs:
       - name: 컴파일·Error Prone 검사·테스트
         run: ./gradlew build -x spotlessCheck
 
+      - name: 경기 결과 QA 로그 첨부
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: game-result-qa-logs
+          path: |
+            build/test-results/test/TEST-networkgame.server.GameMoveBroadcastTest.xml
+            build/test-results/test/TEST-networkgame.client.controller.ScreenRouterTest.xml
+          retention-days: 7
+
       - name: 실패한 테스트 보고서 첨부
         if: failure()
         uses: actions/upload-artifact@v7

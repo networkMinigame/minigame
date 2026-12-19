@@ -174,9 +174,15 @@ public final class DispatcherLoop implements Runnable {
     /** 연결된 참가자에게 동일한 순위 메시지를 전달한다. */
     private void broadcastDodgeResult(DodgeMatch match) {
         ServerMsg.GameResult result = new ServerMsg.GameResult(MiniGameType.DODGE, match.standings());
-        for (long sessionId : resultRecipientSessionIds(result.standings())) {
+        List<Long> recipientSessionIds = resultRecipientSessionIds(result.standings());
+        for (long sessionId : recipientSessionIds) {
             sessionManager.send(sessionId, result);
         }
+        log.info(
+                "경기 결과 전송 큐 등록 gameType={} recipientSessionIds={} standingCount={}",
+                result.gameType(),
+                recipientSessionIds,
+                result.standings().size());
     }
 
     private List<Long> resultRecipientSessionIds(List<GameStanding> standings) {
