@@ -156,12 +156,13 @@ public final class PlayerManager {
         throw new IllegalStateException("빈 플레이어 ID가 없습니다.");
     }
 
-    public Map<Long, PlayerInfo> drainMovedPlayers() {
-        Map<Long, PlayerInfo> moved = new LinkedHashMap<>();
+    /** 처음 움직인 순서대로 각 세션의 마지막 위치와 방향을 반환하고 이동 표시만 지운다. */
+    public Map<Long, PlayerInfo> takeMovementUpdates() {
+        Map<Long, PlayerInfo> movementUpdates = new LinkedHashMap<>();
         for (long sessionId : movedSessionIds) {
-            moved.put(sessionId, players.get(sessionId));
+            movementUpdates.put(sessionId, players.get(sessionId));
         }
         movedSessionIds.clear();
-        return moved;
+        return movementUpdates;
     }
 }

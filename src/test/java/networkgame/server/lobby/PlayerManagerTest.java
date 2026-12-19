@@ -86,7 +86,7 @@ class PlayerManagerTest {
         PlayerManager manager = new PlayerManager();
         manager.register(100, "모카");
         manager.move(100, 430, 590, Direction.DOWN);
-        manager.drainMovedPlayers();
+        manager.takeMovementUpdates();
         PlayerInfo destination = new PlayerInfo(0, "모카", 0, 310, 590, Direction.LEFT);
 
         // when
@@ -94,7 +94,7 @@ class PlayerManagerTest {
 
         // then
         assertThat(manager.players()).containsExactly(destination);
-        assertThat(manager.drainMovedPlayers()).containsEntry(100L, destination);
+        assertThat(manager.takeMovementUpdates()).containsEntry(100L, destination);
     }
 
     @ParameterizedTest

@@ -140,10 +140,10 @@ public final class Lobby {
         return new Outbound.Send(playerManager.sessionIds(), message);
     }
 
-    public List<Outbound> drainMoves() {
+    public List<Outbound> takeMovementNotifications() {
         List<Outbound> outbounds = new ArrayList<>();
         playerManager
-                .drainMovedPlayers()
+                .takeMovementUpdates()
                 .forEach((sessionId, player) -> outbounds.add(moveToOtherPlayers(sessionId, player)));
         return outbounds;
     }
