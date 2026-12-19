@@ -1,4 +1,4 @@
-package networkgame.client.lobby.view.assets;
+package networkgame.client.assets;
 
 import java.awt.image.BufferedImage;
 import java.util.List;

@@ -35,7 +35,7 @@ flowchart TD
 
 ## 에셋과 화면 등록
 
-ClientMain은 이름 입력 뒤 LobbyAssetLoader, DodgeAssetLoader, TrainAssets와 로딩 배경으로 ClientAssets를 준비한다. 경기장 이미지는 로비 에셋에서 읽은 객체를 공유한다. 재접속할 때도 같은 에셋 묶음을 사용한다.
+ClientMain은 이름 입력 뒤 CatAssets, LobbyAssetLoader, DodgeAssetLoader, TrainAssets와 로딩 배경으로 ClientAssets를 준비한다. 고양이 그림은 CatAssets 한 벌을 로비와 모든 경기 화면이 함께 쓴다. 재접속할 때도 같은 에셋 묶음을 사용한다.
 
 로비·로딩 화면은 Map<ScreenType, Supplier<ScreenController>>로, 경기 화면은 EnumMap<MiniGameType, Supplier<ScreenController>>로 등록한다. LOBBY·LOADING과 모든 MiniGameType의 경기 화면이 있어야 하며, 빠지면 Router 생성 때 실패한다. Router는 로비를 한 번 생성해 보관하고 로딩 취소 시 복귀한다. 로딩 화면과 경기 화면은 새 로딩마다 생성하여 이전 경기 상태를 재사용하지 않는다.
 
