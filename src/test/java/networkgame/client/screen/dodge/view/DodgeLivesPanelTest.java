@@ -15,10 +15,13 @@ class DodgeLivesPanelTest {
     @CsvSource({"0,false,false", "1,true,false", "2,false,true", "3,true,true"})
     @DisplayName("캐릭터 번호에 해당하는 모서리에 패널을 배치한다")
     void assignsCharacterToCorner(int character, boolean right, boolean bottom) {
-        Rectangle bounds = DodgeLivesPanel.layout(List.of(player(character)), 800, 480)
-                .getFirst()
-                .bounds();
+        // given
+        var players = List.of(player(character));
 
+        // when
+        Rectangle bounds = DodgeLivesPanel.layout(players, 800, 480).getFirst().bounds();
+
+        // then
         assertThat(bounds.getCenterX() > 400).isEqualTo(right);
         assertThat(bounds.getCenterY() > 240).isEqualTo(bottom);
     }
@@ -27,15 +30,24 @@ class DodgeLivesPanelTest {
     @CsvSource({"800,480", "480,800", "800,800", "320,180"})
     @DisplayName("창 크기가 바뀌어도 모든 패널을 창 안에 배치한다")
     void fitsAllPanelsInWindow(int width, int height) {
+        // given
         Rectangle window = new Rectangle(width, height);
-        assertThat(panelBounds(width, height)).hasSize(4).allMatch(window::contains);
+
+        // when
+        List<Rectangle> panels = panelBounds(width, height);
+
+        // then
+        assertThat(panels).hasSize(4).allMatch(window::contains);
     }
 
     @ParameterizedTest
     @CsvSource({"800,480", "480,800", "800,800", "320,180"})
     @DisplayName("창 크기가 바뀌어도 패널끼리 겹치지 않는다")
     void keepsPanelsApart(int width, int height) {
+        // when
         List<Rectangle> panels = panelBounds(width, height);
+
+        // then
         assertThat(panels).hasSize(4);
         for (int i = 0; i < panels.size(); i++) {
             Rectangle panel = panels.get(i);

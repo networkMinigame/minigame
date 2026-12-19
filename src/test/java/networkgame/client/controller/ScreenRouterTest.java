@@ -1,7 +1,7 @@
 package networkgame.client.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -259,15 +259,16 @@ class ScreenRouterTest {
                     Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, TestScreen::new);
             EnumMap<MiniGameType, Supplier<ScreenController>> noGameScreens = new EnumMap<>(MiniGameType.class);
 
-            // when / then
-            assertThatThrownBy(() -> new ScreenRouter(
-                            factories,
-                            noGameScreens,
-                            message -> {},
-                            result -> new TestScreen(),
-                            new RecordingAudio().player()))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("DODGE");
+            // when
+            Throwable failure = catchThrowable(() -> new ScreenRouter(
+                    factories,
+                    noGameScreens,
+                    message -> {},
+                    result -> new TestScreen(),
+                    new RecordingAudio().player()));
+
+            // then
+            assertThat(failure).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("DODGE");
         });
     }
 
@@ -278,15 +279,16 @@ class ScreenRouterTest {
             // given
             Map<ScreenType, Supplier<ScreenController>> factories = Map.of(ScreenType.LOBBY, TestScreen::new);
 
-            // when / then
-            assertThatThrownBy(() -> new ScreenRouter(
-                            factories,
-                            gameScreens(TestScreen::new),
-                            message -> {},
-                            result -> new TestScreen(),
-                            new RecordingAudio().player()))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("LOADING");
+            // when
+            Throwable failure = catchThrowable(() -> new ScreenRouter(
+                    factories,
+                    gameScreens(TestScreen::new),
+                    message -> {},
+                    result -> new TestScreen(),
+                    new RecordingAudio().player()));
+
+            // then
+            assertThat(failure).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("LOADING");
         });
     }
 
