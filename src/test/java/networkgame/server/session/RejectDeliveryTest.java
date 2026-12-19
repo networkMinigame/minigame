@@ -1,4 +1,4 @@
-package networkgame.server;
+package networkgame.server.session;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,8 +8,6 @@ import java.net.Socket;
 import networkgame.protocol.MessageCodec;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
-import networkgame.server.session.Session;
-import networkgame.server.session.SessionManager;
 import networkgame.util.Utf8LineReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,7 +28,7 @@ class RejectDeliveryTest {
                 Utf8LineReader input = new Utf8LineReader(client.getInputStream());
 
                 // when
-                manager.reject(100, RejectReason.FULL);
+                manager.deliver(new Outbound.Reject(100, RejectReason.FULL));
                 ServerMsg response = MessageCodec.decodeServer(input.readLine());
                 String nextLine = input.readLine();
 
