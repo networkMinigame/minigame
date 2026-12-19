@@ -17,10 +17,7 @@ public final class ResultController implements ScreenController {
 
     public ResultController(ServerMsg.GameResult result, IntFunction<BufferedImage> catSprite) {
         view = new ResultView(
-                result.standings().stream()
-                        .map(ResultController::toResultEntry)
-                        .toList(),
-                catSprite);
+                result.standings().stream().map(ResultController::toResultEntry).toList(), catSprite);
     }
 
     private static ResultEntry toResultEntry(GameStanding standing) {
