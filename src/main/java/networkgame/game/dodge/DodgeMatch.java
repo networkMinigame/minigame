@@ -17,6 +17,7 @@ import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.GameStanding;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
 import org.slf4j.Logger;
@@ -107,15 +108,21 @@ public final class DodgeMatch implements MiniGame {
         dogWaves.advance(elapsedMillis);
     }
 
-    /** 한 갱신의 피격과 퇴장을 모두 처리한 뒤 종료를 확정한다. 새로 종료된 경우에만 결과를 반환한다. */
-    public Optional<Outcome> tryFinish() {
-        if (outcome != null) return Optional.empty();
+    @Override
+    public Optional<ServerMsg.GameResult> resultIfReady() {
+        finishIfReady();
+        if (outcome == null) return Optional.empty();
+        return Optional.of(new ServerMsg.GameResult(MiniGameType.DODGE, standings()));
+    }
+
+    private void finishIfReady() {
+        if (outcome != null) return;
 
         List<Integer> survivors = participants.stream()
                 .map(Participant::playerId)
                 .filter(playerId -> !isEliminated(playerId))
                 .toList();
-        if (survivors.size() > 1) return Optional.empty();
+        if (survivors.size() > 1) return;
 
         if (!survivors.isEmpty()) {
             outcome = new Outcome(FinishReason.LAST_SURVIVOR, OptionalInt.of(survivors.getFirst()));
@@ -124,7 +131,7 @@ public final class DodgeMatch implements MiniGame {
             outcome = new Outcome(reason, OptionalInt.empty());
         }
         pressedDirectionsByPlayerId.clear();
-        return Optional.of(outcome);
+        log.info("돌진 피하기 경기 종료 reason={}", outcome.finishReason());
     }
 
     /** 확정된 종료 사유와 1위 참가자를 반환한다. */

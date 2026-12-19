@@ -1,6 +1,7 @@
 package networkgame.game;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
@@ -29,6 +30,9 @@ public interface MiniGame {
     default List<ServerMsg> periodicMessages() {
         return List.of();
     }
+
+    /** 이번 주기의 퇴장을 반영한 뒤 호출한다. 종료 조건을 충족하면 결과를 확정해 반환한다. */
+    Optional<ServerMsg.GameResult> resultIfReady();
 
     void participantLeftWhileLoading(int playerId);
 

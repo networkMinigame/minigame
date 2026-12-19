@@ -7,7 +7,9 @@ import java.util.Set;
 import java.util.SplittableRandom;
 import networkgame.game.train.carriage.TrainCarriage;
 import networkgame.protocol.Direction;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
+import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,23 +30,23 @@ class TrainTimeLimitTest {
     }
 
     @Test
-    @DisplayName("제한 시간 전에는 마감하지 않는다")
-    void notTimeUpBeforeLimit() {
+    @DisplayName("제한 시간 전에는 결과가 없다")
+    void hasNoResultBeforeLimit() {
         // when
         trainMatch.updateGame(TIME_LIMIT_MILLIS - 1);
 
         // then
-        assertThat(trainMatch.isTimeUp()).isFalse();
+        assertThat(trainMatch.resultIfReady()).isEmpty();
     }
 
     @Test
-    @DisplayName("제한 시간이 지나면 마감한다")
-    void timeUpAtLimit() {
+    @DisplayName("제한 시간에 도달하면 열차 결과가 나온다")
+    void hasTrainResultAtLimit() {
         // when
         trainMatch.updateGame(TIME_LIMIT_MILLIS);
 
         // then
-        assertThat(trainMatch.isTimeUp()).isTrue();
+        assertThat(trainMatch.resultIfReady().map(ServerMsg.GameResult::gameType)).contains(MiniGameType.TRAIN);
     }
 
     @Test
