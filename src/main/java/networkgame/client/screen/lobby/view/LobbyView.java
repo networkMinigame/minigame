@@ -4,6 +4,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -34,6 +35,7 @@ public final class LobbyView extends JPanel {
     private static final int LABEL_RISE = 27;
     private static final int LABEL_HEIGHT = 30;
     private static final int LABEL_PADDING_X = 12;
+    private static final int LABEL_TOTAL_PADDING_X = LABEL_PADDING_X * 2;
     private static final int LABEL_BASELINE = 23;
     private static final int LABEL_CORNER = 16;
     // INK에 투명도 225를 준 색.
@@ -143,24 +145,58 @@ public final class LobbyView extends JPanel {
     }
 
     private void drawNameLabel(Graphics2D canvas, Player player) {
-        int x = (int) Math.round(player.x());
-        int y = (int) Math.round(player.y());
-        int markWidth = player.ready() ? ReadyCheckMark.GAP_FROM_LABEL + ReadyCheckMark.CIRCLE_DIAMETER : 0;
-        int availableWidth = assets.map().getWidth() - markWidth;
-        var metrics = canvas.getFontMetrics();
-        String label =
-                BasicGraphicsUtils.getClippedString(this, metrics, player.name(), availableWidth - LABEL_PADDING_X * 2);
-        int width = metrics.stringWidth(label) + LABEL_PADDING_X * 2;
-        int left = Math.clamp(x - width / 2, 0, Math.max(0, availableWidth - width));
-        int top = y - Player.CAT_SIZE - LABEL_RISE;
+        NameLabel label = layoutNameLabel(player, canvas.getFontMetrics());
         canvas.setColor(LABEL_BACKGROUND);
-        canvas.fillRoundRect(left, top, width, LABEL_HEIGHT, LABEL_CORNER, LABEL_CORNER);
+        canvas.fillRoundRect(label.left(), label.top(), label.width(), LABEL_HEIGHT, LABEL_CORNER, LABEL_CORNER);
         canvas.setColor(LobbyStyle.PAPER);
-        canvas.drawString(label, left + LABEL_PADDING_X, top + LABEL_BASELINE);
-        if (!player.ready()) {
-            return;
+        canvas.drawString(label.text(), label.textX(), label.baselineY());
+        if (player.ready()) {
+            drawReadyCheck(canvas, label.readyCheck());
         }
-        drawReadyCheck(canvas, ReadyCheckMark.rightOfLabel(left, top, width, LABEL_HEIGHT));
+    }
+
+    private NameLabel layoutNameLabel(Player player, FontMetrics metrics) {
+        int availableWidth = availableLabelWidth(player.ready());
+        String text = fitNameToLabel(player.name(), metrics, availableWidth);
+        int width = metrics.stringWidth(text) + LABEL_TOTAL_PADDING_X;
+        int left = labelLeftWithinMap(player.x(), width, availableWidth);
+        int top = labelTopAbovePlayer(player.y());
+        return new NameLabel(text, left, top, width);
+    }
+
+    private int availableLabelWidth(boolean ready) {
+        int markWidth = ready ? ReadyCheckMark.GAP_FROM_LABEL + ReadyCheckMark.CIRCLE_DIAMETER : 0;
+        return assets.map().getWidth() - markWidth;
+    }
+
+    private String fitNameToLabel(String name, FontMetrics metrics, int availableWidth) {
+        int maxTextWidth = availableWidth - LABEL_TOTAL_PADDING_X;
+        return BasicGraphicsUtils.getClippedString(this, metrics, name, maxTextWidth);
+    }
+
+    private static int labelLeftWithinMap(double playerX, int width, int availableWidth) {
+        int centeredLeft = (int) Math.round(playerX) - width / 2;
+        int maxLeft = Math.max(0, availableWidth - width);
+        return Math.clamp(centeredLeft, 0, maxLeft);
+    }
+
+    private static int labelTopAbovePlayer(double playerY) {
+        int headY = (int) Math.round(playerY) - Player.CAT_SIZE;
+        return headY - LABEL_RISE;
+    }
+
+    private record NameLabel(String text, int left, int top, int width) {
+        int textX() {
+            return left + LABEL_PADDING_X;
+        }
+
+        int baselineY() {
+            return top + LABEL_BASELINE;
+        }
+
+        ReadyCheckMark readyCheck() {
+            return ReadyCheckMark.rightOfLabel(left, top, width, LABEL_HEIGHT);
+        }
     }
 
     // 지도 위에서도 보이도록 밝은 원을 깔고 그 위에 초록색 체크를 그린다.
