@@ -44,6 +44,10 @@ public sealed interface ClientMsg {
     @JsonTypeName("START_REQUEST")
     record StartRequest() implements ClientMsg {}
 
+    /** 결과 화면에서 이번 경기의 진행 동의 요청에 한 번 응답한다. */
+    @JsonTypeName("CONTINUE_VOTE")
+    record ContinueVote(long loadingId, boolean agree) implements ClientMsg {}
+
     @JsonTypeName("READY")
     record Ready(boolean ready) implements ClientMsg {}
 

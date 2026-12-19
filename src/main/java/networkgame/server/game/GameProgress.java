@@ -18,6 +18,10 @@ final class GameProgress {
         return phase;
     }
 
+    long lastLoadingId() {
+        return lastLoadingId;
+    }
+
     boolean acceptsClientMessage(ClientMsg message) {
         return phase.acceptsClientMessage(message);
     }

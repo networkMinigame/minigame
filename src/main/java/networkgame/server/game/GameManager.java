@@ -30,6 +30,8 @@ public final class GameManager {
     private Round currentMatch;
     private final Set<MiniGameType> playedGames = EnumSet.noneOf(MiniGameType.class);
     private long resultStartedMillis;
+    private int startingPlayerCount;
+    private ContinuePoll continuePoll;
 
     GameManager() {
         this(RandomGenerator.getDefault());
@@ -82,7 +84,9 @@ public final class GameManager {
         if (!progress.startIfLoaded(nowMillis)) {
             return Optional.empty();
         }
-        return Optional.of(new ServerMsg.Start(currentMatch.game().startingPlayers()));
+        ServerMsg.Start start = new ServerMsg.Start(currentMatch.game().startingPlayers());
+        startingPlayerCount = start.players().size();
+        return Optional.of(start);
     }
 
     public Optional<ServerMsg.LoadingCancelled> cancelLoadingIfParticipantMissing(
@@ -183,23 +187,34 @@ public final class GameManager {
         return phase() == GamePhase.RESULT && nowMillis - resultStartedMillis >= RESULT_DISPLAY_MILLIS;
     }
 
-    /** 결과 표시 시간이 지난 뒤 호출해 다음 경기를 준비하거나 로비로 복귀한다. */
-    public PostResultTransition advanceAfterResult(List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
-        Optional<MiniGameType> nextGame = chooseRemainingGame(players.size());
-        if (nextGame.isEmpty()) {
-            return returnPlayersToLobby(players);
-        }
-        return loadNextGame(nextGame.get(), players, sessionIds, nowMillis);
+    public void voteToContinue(long sessionId, ClientMsg.ContinueVote vote) {
+        if (continuePoll != null) continuePoll.vote(sessionId, vote);
     }
 
-    private Optional<MiniGameType> chooseRemainingGame(int playerCount) {
-        List<MiniGameType> remaining = startableTypes(playerCount).stream()
+    /** 경기 중에는 새 입장을 받지 않으므로 시작 명단보다 인원이 줄면 이탈이 발생한 것이다. */
+    public PostResultTransition advanceAfterResult(List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
+        if (continuePoll != null) {
+            ContinuePoll.Decision decision = continuePoll.decision(sessionIds, nowMillis);
+            if (decision == ContinuePoll.Decision.WAIT) return WaitingForVotes.INSTANCE;
+            continuePoll = null;
+            log.info("다음 경기 진행 투표 종료 loadingId={} decision={}", progress.lastLoadingId(), decision);
+            if (decision == ContinuePoll.Decision.RETURN_TO_LOBBY) return returnPlayersToLobby(players);
+        } else if (players.size() < startingPlayerCount
+                && !remainingGames(players.size()).isEmpty()) {
+            continuePoll = new ContinuePoll(progress.lastLoadingId(), sessionIds, nowMillis);
+            log.info("다음 경기 진행 동의 요청 loadingId={} playerCount={}", progress.lastLoadingId(), players.size());
+            return new AskToContinue(continuePoll.request());
+        }
+        List<MiniGameType> remaining = remainingGames(players.size());
+        if (remaining.isEmpty()) return returnPlayersToLobby(players);
+        MiniGameType next = remaining.get(random.nextInt(remaining.size()));
+        return loadNextGame(next, players, sessionIds, nowMillis);
+    }
+
+    private List<MiniGameType> remainingGames(int playerCount) {
+        return startableTypes(playerCount).stream()
                 .filter(type -> !playedGames.contains(type))
                 .toList();
-        if (remaining.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(remaining.get(random.nextInt(remaining.size())));
     }
 
     private ReturnToLobby returnPlayersToLobby(List<PlayerInfo> players) {
@@ -219,6 +234,7 @@ public final class GameManager {
     private void clearMatchAndReturnToLobby() {
         currentMatch = null;
         playedGames.clear();
+        continuePoll = null;
         progress.returnToLobbyAfterMatch();
     }
 
@@ -233,7 +249,13 @@ public final class GameManager {
         return currentMatch == null ? null : currentMatch.game();
     }
 
-    public sealed interface PostResultTransition permits LoadNextGame, ReturnToLobby {}
+    public sealed interface PostResultTransition permits LoadNextGame, ReturnToLobby, AskToContinue, WaitingForVotes {}
+
+    public record AskToContinue(ServerMsg.ContinueRequest message) implements PostResultTransition {}
+
+    public enum WaitingForVotes implements PostResultTransition {
+        INSTANCE
+    }
 
     public record LoadNextGame(ServerMsg.LoadGame message) implements PostResultTransition {}
 

@@ -66,6 +66,10 @@ public sealed interface ServerMsg {
         }
     }
 
+    /** 이탈이 있었던 경기의 결과 표시 후 남은 참가자에게 다음 경기 진행 여부를 묻는다. */
+    @JsonTypeName("CONTINUE_REQUEST")
+    record ContinueRequest(long loadingId, int timeoutSeconds) implements ServerMsg {}
+
     /** 결과 표시가 끝나면 현재 로비 참가자 명단과 함께 로비 복귀를 알린다. */
     @JsonTypeName("LOBBY_RETURNED")
     record LobbyReturned(List<PlayerInfo> players) implements ServerMsg {

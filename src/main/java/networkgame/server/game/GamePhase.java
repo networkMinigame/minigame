@@ -17,6 +17,7 @@ public enum GamePhase {
             case ClientMsg.TrainCount trainCount -> this == PLAYING;
             case ClientMsg.StartRequest startRequest -> this == LOBBY;
             case ClientMsg.Ready ready -> this == LOBBY;
+            case ClientMsg.ContinueVote vote -> this == RESULT;
             case ClientMsg.Chat chat -> false;
             case ClientMsg.LoadComplete loadComplete -> this == LOADING;
         };
