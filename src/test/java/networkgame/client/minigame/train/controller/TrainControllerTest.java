@@ -217,6 +217,32 @@ class TrainControllerTest {
         assertThat(topRightCellCenter(rendered[0])).isNotEqualTo(Color.BLACK);
     }
 
+    @Test
+    @DisplayName("한 프레임을 그릴 때 참가자마다 고른 고양이 번호를 START 순서대로 넘긴다")
+    void looksUpEachChosenCatInStartOrder() throws Exception {
+        // given: 순서가 뒤바뀌거나 한 번호로 고정되면 드러나도록 서로 다른 고양이를 START 순서와 다르게 고른다.
+        ServerMsg.Start startWithDistinctCats = new ServerMsg.Start(List.of(
+                new GamePlayerInfo(0, "모카", 2, 640, 676),
+                new GamePlayerInfo(1, "구름", 0, 640, 676),
+                new GamePlayerInfo(2, "강", 3, 640, 676)));
+        List<Integer> requestedCats = new ArrayList<>();
+        CatSpriteLookup recordingCats = (character, direction, walking, tick) -> {
+            requestedCats.add(character);
+            return solidCat();
+        };
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller =
+                    new TrainController(trainAssets, recordingCats, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(startWithDistinctCats);
+
+            // when
+            render(controller);
+        });
+
+        // then
+        assertThat(requestedCats).containsExactly(2, 0, 3);
+    }
+
     private static BufferedImage render(TrainController controller) {
         controller.view().setSize(VIEW_WIDTH, VIEW_HEIGHT);
         BufferedImage image = new BufferedImage(VIEW_WIDTH, VIEW_HEIGHT, BufferedImage.TYPE_INT_RGB);
