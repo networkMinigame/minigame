@@ -895,7 +895,10 @@ class DispatcherLoopTest {
         dispatcherLoop.tick(2_001);
 
         // then
-        assertThat(withoutReadyState(remaining)).containsExactly(new ServerMsg.Left(0));
+        assertThat(withoutReadyState(remaining))
+                .satisfiesExactly(
+                        message -> assertThat(message).isEqualTo(new ServerMsg.Left(0)),
+                        message -> assertThat(message).isInstanceOf(ServerMsg.GameMoveState.class));
         assertThat(dispatcherLoop.lastResponseMillis(100)).isNull();
     }
 

@@ -6,6 +6,7 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.DogState;
@@ -444,6 +445,82 @@ class GameMoveBroadcastTest {
 
     private static GamePlayerState playerAtStartPosition(GamePlayerInfo player, int lives, boolean invulnerable) {
         return new GamePlayerState(player.id(), player.x(), player.y(), Direction.DOWN, lives, invulnerable);
+    }
+
+    @Test
+    @DisplayName("경과 시간과 관계없이 두 명이면 계속 진행하고 한 명이 남으면 한 번만 종료한다")
+    void finishesWithOneSurvivorAfterMoreThanSixtySeconds() {
+        // given
+        List<List<ServerMsg>> responses = startGame(2);
+        sessionManager.receive(100, new ClientMsg.Pong(0));
+        sessionManager.receive(101, new ClientMsg.Pong(0));
+        dispatcherLoop.tick(61_000);
+        List<ServerMsg> remaining = responses.getFirst();
+        assertThat(dispatcherLoop.dodgeOutcome()).isEmpty();
+        assertThat(gameMoveStates(remaining)).hasSize(1);
+        remaining.clear();
+
+        // when
+        sessionManager.leave(101);
+        dispatcherLoop.tick(61_001);
+
+        // then
+        DodgeMatch.Outcome outcome = dispatcherLoop.dodgeOutcome().orElseThrow();
+        assertThat(outcome.reason()).isEqualTo(DodgeMatch.FinishReason.LAST_SURVIVOR);
+        assertThat(outcome.winnerId()).hasValue(0);
+        assertThat(gameMoveStates(remaining))
+                .singleElement()
+                .satisfies(state -> assertThat(state.players())
+                        .extracting(GamePlayerState::id)
+                        .containsExactly(0));
+
+        // 이후 입력과 갱신이 들어와도 최종 상태를 다시 전송하지 않는다.
+        remaining.clear();
+        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+        dispatcherLoop.tick(61_100);
+        assertThat(gameMoveStates(remaining)).isEmpty();
+        assertThat(dispatcherLoop.dodgeOutcome()).contains(outcome);
+    }
+
+    @Test
+    @DisplayName("같은 주기에 전원이 퇴장하면 경기 상태를 정리하고 새 참가자를 받는다")
+    void returnsToLobbyWhenEveryoneLeavesInOneTick() {
+        // given
+        startGame(2);
+        sessionManager.leave(100);
+        sessionManager.leave(101);
+
+        // when
+        dispatcherLoop.tick(33);
+
+        // then
+        assertThat(dispatcherLoop.dodgeOutcome()).isEmpty();
+        assertNewPlayerCanJoin(34);
+    }
+
+    @Test
+    @DisplayName("결과 단계에서 마지막 참가자가 나가도 경기 상태를 정리하고 새 참가자를 받는다")
+    void returnsToLobbyWhenWinnerLeavesResultPhase() {
+        // given
+        startGame(2);
+        sessionManager.leave(101);
+        dispatcherLoop.tick(33);
+        assertThat(dispatcherLoop.dodgeOutcome().orElseThrow().winnerId()).hasValue(0);
+
+        // when
+        sessionManager.leave(100);
+        dispatcherLoop.tick(66);
+
+        // then
+        assertThat(dispatcherLoop.dodgeOutcome()).isEmpty();
+        assertNewPlayerCanJoin(67);
+    }
+
+    private void assertNewPlayerCanJoin(long nowMillis) {
+        List<ServerMsg> newPlayer = registerSession(900);
+        sessionManager.receive(900, new ClientMsg.Join("새참가자", 0));
+        dispatcherLoop.tick(nowMillis);
+        assertThat(newPlayer).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
     }
 
     private List<List<ServerMsg>> startGame(int playerCount) {
