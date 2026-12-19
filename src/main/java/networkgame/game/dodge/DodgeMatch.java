@@ -1,9 +1,12 @@
 package networkgame.game.dodge;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SequencedMap;
 import java.util.Set;
 import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
@@ -36,7 +39,7 @@ public final class DodgeMatch implements MiniGame {
 
     private final DogWaves dogWaves;
     private List<Participant> participants;
-    private final Map<Integer, Long> eliminationMillisByPlayerId = new HashMap<>();
+    private final SequencedMap<Integer, Long> eliminationMillisByPlayerId = new LinkedHashMap<>();
     private final Map<Integer, Set<Direction>> pressedDirectionsByPlayerId = new HashMap<>();
 
     public DodgeMatch(List<PlayerInfo> lobbyPlayers) {
@@ -143,9 +146,9 @@ public final class DodgeMatch implements MiniGame {
         eliminationMillisByPlayerId.putIfAbsent(playerId, elapsedMillis);
     }
 
-    /** 참가자 ID별 최초 탈락 시각을 경기 시작 이후의 경과 밀리초로 반환한다. */
-    public Map<Integer, Long> eliminationTimes() {
-        return Map.copyOf(eliminationMillisByPlayerId);
+    /** 최초 탈락 시각을 기록 순서대로 반환한다. 공동 순위는 기록 순서와 무관하게 시각으로 판정한다. */
+    public SequencedMap<Integer, Long> eliminationTimes() {
+        return Collections.unmodifiableSequencedMap(new LinkedHashMap<>(eliminationMillisByPlayerId));
     }
 
     /** 참가자를 경기 명단에서 제거하고 입력을 정리한다. */

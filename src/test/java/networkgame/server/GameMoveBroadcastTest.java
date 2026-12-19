@@ -370,7 +370,9 @@ class GameMoveBroadcastTest {
                 .satisfies(serverMsg -> assertThat(serverMsg.players())
                         .extracting(GamePlayerState::id)
                         .containsExactly(0, 2));
-        assertThat(dispatcherLoop.dodgeEliminationTimes()).containsOnlyKeys(1).containsEntry(1, 33L);
+        assertThat(dispatcherLoop.eliminationTimesOfPlayingDodge())
+                .containsOnlyKeys(1)
+                .containsEntry(1, 33L);
     }
 
     @Test
@@ -409,7 +411,9 @@ class GameMoveBroadcastTest {
                         .extracting(GamePlayerState::id)
                         .containsExactly(0, 2));
         assertThat(gameMoveStates(responses.get(1))).isEmpty();
-        assertThat(dispatcherLoop.dodgeEliminationTimes()).containsOnlyKeys(1).containsEntry(1, 10_000L);
+        assertThat(dispatcherLoop.eliminationTimesOfPlayingDodge())
+                .containsOnlyKeys(1)
+                .containsEntry(1, 10_000L);
     }
 
     @Test
