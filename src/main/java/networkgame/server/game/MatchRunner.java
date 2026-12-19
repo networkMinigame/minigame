@@ -7,11 +7,9 @@ import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.Set;
 import networkgame.game.MiniGame;
-import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.GameStanding;
-import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Outbound;
@@ -75,14 +73,14 @@ public final class MatchRunner {
 
     public List<Outbound> finishIfReady(long nowMillis) {
         return gameManager
-                .finishDodgeRoundIfReady(joined.isEmpty(), nowMillis)
+                .finishRoundIfReady(joined.isEmpty(), nowMillis)
                 .map(this::finalMessages)
                 .orElseGet(List::of);
     }
 
-    private List<Outbound> finalMessages(DodgeMatch match) {
-        List<Outbound> messages = new ArrayList<>(gameMoveState(match));
-        messages.add(dodgeResult(match));
+    private List<Outbound> finalMessages(ServerMsg.GameResult result) {
+        List<Outbound> messages = new ArrayList<>(gameMoveState(gameManager.currentGame()));
+        messages.add(new Outbound.Send(resultRecipientSessionIds(result.standings()), result));
         return messages;
     }
 
@@ -127,12 +125,6 @@ public final class MatchRunner {
         return List.of(toJoinedPlayers(new ServerMsg.GameMoveState(playerMoveStates)));
     }
 
-    /** 연결된 참가자에게 동일한 순위 메시지를 전달한다. */
-    private Outbound dodgeResult(DodgeMatch match) {
-        ServerMsg.GameResult result = new ServerMsg.GameResult(MiniGameType.DODGE, match.standings());
-        return new Outbound.Send(resultRecipientSessionIds(result.standings()), result);
-    }
-
     private List<Long> resultRecipientSessionIds(List<GameStanding> standings) {
         Set<Integer> participantIds = resultParticipantIds(standings);
         return sessionIds().stream()
@@ -171,6 +163,12 @@ public final class MatchRunner {
         }
         lastGameUpdateMillis = nowMillis;
         currentGame.updateGame(elapsedMillis);
+    }
+
+    public void forwardTrainCount(long sessionId, int count) {
+        PlayerInfo player = joined.get(sessionId);
+        if (player == null) return;
+        gameManager.submitTrainCount(player.id(), count);
     }
 
     public void forwardMoveInputToGame(long sessionId, ClientMsg.GameMoveInput gameMoveInput) {

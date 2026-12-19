@@ -64,7 +64,7 @@ sequenceDiagram
         Note over D: ③ 메시지·퇴장 처리, 끝에 MOVED 전송
         Note over D: ④ 전원 로딩 완료이고 2초 지났으면 START, 열차 경기는 이어서 승객 배치
         Note over D: ⑤ 응답 10초 없는 연결 퇴장
-        Note over D: ⑥ 돌진 피하기 종료 시 최종 이동 상태와 결과 전송
+        Note over D: ⑥ 경기 종료 시 최종 이동 상태와 GAME_RESULT 전송
         Note over D: ⑦ 결과 표시 5초 후 다음 경기 로딩 또는 로비 복귀
         Note over D: ⑧ 33ms마다 경기 이동 상태 전송 후 돌진 피하기에서는 강아지 상태 전송
         Note over D: ⑨ 3초마다 PING
@@ -75,6 +75,7 @@ sequenceDiagram
 
 - 순서가 판정을 정한다. ①이 ③보다 앞이라 10초가 된 tick에 온 LOAD_COMPLETE로는 시작하지 않는다. ④가 ③ 뒤라서 2초가 지난 뒤 온 마지막 LOAD_COMPLETE에는 그 tick에 바로 START를 보내고, 같은 tick의 퇴장은 START보다 먼저 취소로 반영된다.
 - ②가 ③보다 앞이라 새 방향 입력을 지난 시간에 소급 적용하지 않는다.
+- 열차 경기는 ②에서 마감하므로 그 주기의 ③에서 읽은 답부터 무시한다. ⑤까지 퇴장을 반영한 뒤 연결된 경기 참가자에게만 GAME_RESULT를 한 번 보낸다. 경기나 결과 표시 중 전원이 퇴장하면 바로 로비로 돌아간다.
 
 ## 계약
 
@@ -88,6 +89,7 @@ sequenceDiagram
 | START_REQUEST | MOVED (직전에 승인한 이동) 다음 LOAD_GAME (전원) | 방장이 아니거나, 현재 인원으로 시작할 수 있는 미니게임이 없거나, 준비하지 않은 참가자가 있으면 무시하고 사유(`NOT_HOST` 등)를 INFO 로그로 남긴다. 이후는 [로딩](#로딩) |
 | LOAD_COMPLETE | 없음 | 그 회차의 준비만 표시한다. START는 ④가 보낸다 |
 | GAME_MOVE_INPUT | 없음 | 현재 경기에 세션의 playerId로 방향을 넘긴다 |
+| TRAIN_COUNT | 없음 | 진행 중인 열차 경기에서 세션의 playerId로 마지막 답을 저장한다. 음수는 무시한다. [순위 판정](../../minigames.md#11-키노피오-세기-참고-슈퍼-마리오-파티) |
 | PONG | 없음 | 마지막 응답 시각을 서버의 현재 시각으로 기록한다. PONG의 `t`는 쓰지 않는다 |
 | (연결 종료) | LEFT, READY_STATE (남은 입장자) | 로딩 참가자였으면 LOADING_CANCELLED도 보낸다 |
 
