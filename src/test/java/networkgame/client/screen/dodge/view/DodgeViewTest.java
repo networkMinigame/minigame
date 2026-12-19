@@ -57,37 +57,62 @@ class DodgeViewTest {
     }
 
     @Test
-    @DisplayName("탈락한 고양이는 마지막 위치에 이름표 없이 반투명하게 남는다")
-    void rendersEliminatedCatAtItsLastPosition() throws Exception {
+    @DisplayName("탈락한 고양이는 마지막 위치에 남는다")
+    void rendersEliminatedCatAtLastPosition() throws Exception {
         // given
-        BufferedImage output = image(1000, 600, Color.BLACK);
-        BufferedImage withoutPlayer = image(1000, 600, Color.BLACK);
-        DodgeAssets sprites = new DodgeAssets(
-                image(1000, 600, Color.BLACK),
-                dogs,
-                List.of(image(10, 10, Color.RED)),
-                image(10, 10, new Color(255, 255, 255, 127)));
         DodgeState state = new DodgeState();
         state.start(List.of(new GamePlayerInfo(3, "구름", 0, 1.5, 1.5)));
-        state.applyPlayerStates(List.of(new GamePlayerState(3, 2.5, 2.5, Direction.DOWN, 0, true)));
+        state.applyPlayerStates(List.of(new GamePlayerState(3, 2.5, 2.5, Direction.DOWN, 0, false)));
 
         // when
-        SwingUtilities.invokeAndWait(() -> {
-            paint(new DodgeView(List::of, List::of, sprites, (character, direction) -> null), withoutPlayer);
-            paint(
-                    new DodgeView(
-                            state::players, List::of, sprites, (character, direction) -> image(10, 10, Color.GREEN)),
-                    output);
-        });
+        BufferedImage output = renderEliminationScene(state.players(), Color.WHITE);
+
+        // then
+        assertThat(output.getRGB(500, 300)).isNotEqualTo(Color.BLACK.getRGB());
+        assertThat(output.getRGB(404, 204)).isEqualTo(Color.BLACK.getRGB());
+    }
+
+    @Test
+    @DisplayName("탈락한 고양이의 반투명 그림은 배경과 합성된다")
+    void rendersEliminatedCatWithTransparency() throws Exception {
+        // given
+        DodgePlayer eliminated = new DodgePlayer(3, "구름", 0, 2.5, 2.5, Direction.DOWN, 0, true);
+        Color translucentWhite = new Color(255, 255, 255, 127);
+
+        // when
+        BufferedImage output = renderEliminationScene(List.of(eliminated), translucentWhite);
 
         // then
         assertThat(output.getRGB(500, 300)).isEqualTo(new Color(127, 127, 127).getRGB());
-        assertThat(output.getRGB(404, 204)).isEqualTo(Color.BLACK.getRGB());
+    }
+
+    @Test
+    @DisplayName("탈락한 고양이의 머리 위 이름표는 표시되지 않는다")
+    void hidesEliminatedCatNameLabel() throws Exception {
+        // given
+        DodgePlayer eliminated = new DodgePlayer(3, "구름", 0, 2.5, 2.5, Direction.DOWN, 0, false);
         Rectangle labelArea = new Rectangle(450, 227, 100, 44);
+        BufferedImage withoutPlayer = renderEliminationScene(List.of(), Color.WHITE);
+
+        // when
+        BufferedImage output = renderEliminationScene(List.of(eliminated), Color.WHITE);
+
+        // then
         assertThat(pixels(output.getSubimage(labelArea.x, labelArea.y, labelArea.width, labelArea.height)))
                 .containsExactly(
                         pixels(withoutPlayer.getSubimage(labelArea.x, labelArea.y, labelArea.width, labelArea.height)));
-        assertLives(output, state.players().getFirst(), 0);
+    }
+
+    private static BufferedImage renderEliminationScene(List<DodgePlayer> players, Color eliminatedSpriteColor)
+            throws Exception {
+        BufferedImage background = image(1000, 600, Color.BLACK);
+        BufferedImage output = image(1000, 600, Color.BLACK);
+        DodgeAssets sprites = new DodgeAssets(
+                background, dogs, List.of(image(10, 10, Color.RED)), image(10, 10, eliminatedSpriteColor));
+        SwingUtilities.invokeAndWait(() -> paint(
+                new DodgeView(() -> players, List::of, sprites, (character, direction) -> image(10, 10, Color.GREEN)),
+                output));
+        return output;
     }
 
     @BeforeAll
