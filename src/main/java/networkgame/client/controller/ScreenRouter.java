@@ -105,7 +105,6 @@ public final class ScreenRouter {
         if (routePhase != RoutePhase.RESULT) return;
 
         lobbyScreen.handleServerMessage(returned);
-        roundGameType = null;
         routePhase = RoutePhase.LOBBY;
         replaceCurrentScreen(lobbyScreen);
     }
