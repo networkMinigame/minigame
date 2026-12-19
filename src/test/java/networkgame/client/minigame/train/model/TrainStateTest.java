@@ -163,4 +163,19 @@ class TrainStateTest {
         // then
         assertThat(passengers).isEmpty();
     }
+
+    @Test
+    @DisplayName("퇴장한 참가자의 승객 배치는 지운다")
+    void removesDepartedPlayersPassengers() {
+        // given
+        TrainState state = new TrainState();
+        PassengerState passenger = new PassengerState(0, 1, 665, 495, 585, Direction.RIGHT);
+        state.placePassengers(List.of(new PlayerPassengers(0, List.of(passenger))));
+
+        // when
+        state.removeByPlayerId(0);
+
+        // then
+        assertThat(state.passengersOf(0)).isEmpty();
+    }
 }

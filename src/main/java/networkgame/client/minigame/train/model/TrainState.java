@@ -48,6 +48,7 @@ public final class TrainState {
 
     public void removeByPlayerId(int playerId) {
         trainPlayers.remove(playerId);
+        passengersByPlayerId.remove(playerId);
     }
 
     public TrainPlayer findByPlayerId(int playerId) {
