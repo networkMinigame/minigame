@@ -15,6 +15,7 @@ import networkgame.game.MiniGame;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.GameStanding;
 import networkgame.protocol.PlayerInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +49,7 @@ public final class DodgeMatch implements MiniGame {
     public record Outcome(FinishReason reason, OptionalInt winnerId) {}
 
     private final DogWaves dogWaves;
+    private final List<PlayerInfo> playersAtStart;
     private Outcome outcome;
     private List<Participant> participants;
     private final SequencedMap<Integer, Long> eliminationMillisByPlayerId = new LinkedHashMap<>();
@@ -58,7 +60,7 @@ public final class DodgeMatch implements MiniGame {
     }
 
     public DodgeMatch(List<PlayerInfo> lobbyPlayers, RandomGenerator random) {
-        List<PlayerInfo> playersAtStart = List.copyOf(lobbyPlayers);
+        playersAtStart = List.copyOf(lobbyPlayers);
         List<DodgeArena.Position> startingPositions = DodgeArena.startingPositionsFor(playersAtStart.size());
         requireUniquePlayerIds(playersAtStart);
         List<Participant> participantsWithStartingPositions = new ArrayList<>();
@@ -126,6 +128,14 @@ public final class DodgeMatch implements MiniGame {
     /** 확정된 종료 사유와 1위 참가자를 반환한다. */
     public Optional<Outcome> outcome() {
         return Optional.ofNullable(outcome);
+    }
+
+    /** 퇴장자까지 포함한 시작 명단을 기준으로 확정된 경기의 순위를 반환한다. */
+    public List<GameStanding> standings() {
+        if (outcome == null) {
+            throw new IllegalStateException("경기가 끝난 뒤 순위를 조회할 수 있습니다.");
+        }
+        return DodgeStandings.calculate(playersAtStart, eliminationMillisByPlayerId, outcome.winnerId());
     }
 
     /** 예고 중이거나 돌진 중인 강아지들의 현재 상태를 변경 불가능한 목록으로 반환한다. */

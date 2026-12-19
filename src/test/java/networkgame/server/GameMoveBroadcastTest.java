@@ -12,6 +12,7 @@ import networkgame.protocol.Direction;
 import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.GameStanding;
 import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
@@ -23,6 +24,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class GameMoveBroadcastTest {
     private static final long LOADING_START_MILLIS = -LoadingTiming.MIN_LOADING_MILLIS;
+
+    private static final long RESULT_TICK_MILLIS = 33;
+    private static final long NEXT_RESULT_TICK_MILLIS = 66;
 
     private final SessionManager sessionManager = new SessionManager();
     private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
@@ -473,6 +477,15 @@ class GameMoveBroadcastTest {
                 .satisfies(state -> assertThat(state.players())
                         .extracting(GamePlayerState::id)
                         .containsExactly(0));
+        List<ServerMsg.GameResult> results = remaining.stream()
+                .filter(ServerMsg.GameResult.class::isInstance)
+                .map(ServerMsg.GameResult.class::cast)
+                .toList();
+        assertThat(results).hasSize(1);
+        assertThat(results.getFirst().standings())
+                .filteredOn(standing -> standing.rank() == 1)
+                .extracting(GameStanding::playerId)
+                .containsExactly(0);
 
         // 이후 입력과 갱신이 들어와도 최종 상태를 다시 전송하지 않는다.
         remaining.clear();
@@ -521,6 +534,46 @@ class GameMoveBroadcastTest {
         sessionManager.receive(900, new ClientMsg.Join("새참가자", 0));
         dispatcherLoop.tick(nowMillis);
         assertThat(newPlayer).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("경기가 종료된 뒤 서버 주기가 다시 돌아도 결과는 한 번만 전송한다")
+    void sendsFinalResultOnlyOnce() {
+        // given
+        List<List<ServerMsg>> responses = startGame(3);
+        queueTwoDepartures();
+
+        // when
+        dispatcherLoop.tick(RESULT_TICK_MILLIS);
+        dispatcherLoop.tick(NEXT_RESULT_TICK_MILLIS);
+
+        // then
+        assertThat(responses.getFirst())
+                .filteredOn(ServerMsg.GameResult.class::isInstance)
+                .hasSize(1);
+    }
+
+    @Test
+    @DisplayName("연결이 남은 참가자에게만 결과를 전송한다")
+    void sendsFinalResultOnlyToConnectedParticipant() {
+        // given
+        List<ServerMsg> unjoined = registerSession(900);
+        List<List<ServerMsg>> responses = startGame(3);
+        queueTwoDepartures();
+
+        // when
+        dispatcherLoop.tick(RESULT_TICK_MILLIS);
+
+        // then
+        assertThat(responses.getFirst()).anyMatch(ServerMsg.GameResult.class::isInstance);
+        assertThat(responses.get(1)).noneMatch(ServerMsg.GameResult.class::isInstance);
+        assertThat(responses.get(2)).noneMatch(ServerMsg.GameResult.class::isInstance);
+        assertThat(unjoined).noneMatch(ServerMsg.GameResult.class::isInstance);
+    }
+
+    private void queueTwoDepartures() {
+        sessionManager.leave(101);
+        sessionManager.leave(102);
     }
 
     private List<List<ServerMsg>> startGame(int playerCount) {

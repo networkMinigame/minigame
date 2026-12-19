@@ -14,6 +14,8 @@ import networkgame.game.train.TrainMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.GameStanding;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
@@ -88,7 +90,10 @@ public final class DispatcherLoop implements Runnable {
         disconnectTimedOut(nowMillis);
         gameManager
                 .finishDodgeRoundIfReady(playerManager.sessionIds().isEmpty())
-                .ifPresent(this::broadcastGameMoveState);
+                .ifPresent(match -> {
+                    broadcastGameMoveState(match);
+                    broadcastDodgeResult(match);
+                });
         sendGameStatesIfDue(nowMillis);
         sendPingIfDue(nowMillis);
     }
@@ -147,6 +152,30 @@ public final class DispatcherLoop implements Runnable {
         }
         sendToJoinedPlayers(new ServerMsg.GameMoveState(playerMoveStates));
         log.trace("경기 이동 상태 전송 playerCount={}", playerMoveStates.size());
+    }
+
+    /** 연결된 참가자에게 동일한 순위 메시지를 전달한다. */
+    private void broadcastDodgeResult(DodgeMatch match) {
+        ServerMsg.GameResult result = new ServerMsg.GameResult(MiniGameType.DODGE, match.standings());
+        for (long sessionId : resultRecipientSessionIds(result.standings())) {
+            sessionManager.send(sessionId, result);
+        }
+    }
+
+    private List<Long> resultRecipientSessionIds(List<GameStanding> standings) {
+        Set<Integer> participantIds = resultParticipantIds(standings);
+        return playerManager.sessionIds().stream()
+                .filter(sessionId -> participantIds.contains(
+                        playerManager.findBySessionId(sessionId).id()))
+                .toList();
+    }
+
+    private static Set<Integer> resultParticipantIds(List<GameStanding> standings) {
+        Set<Integer> participantIds = new HashSet<>();
+        for (GameStanding standing : standings) {
+            participantIds.add(standing.playerId());
+        }
+        return participantIds;
     }
 
     private List<GamePlayerState> joinedPlayerMoveStates(MiniGame game) {
