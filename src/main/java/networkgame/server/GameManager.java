@@ -119,6 +119,39 @@ final class GameManager {
         };
     }
 
+    /** 돌진 피하기의 종료를 처리하고 최종 상태를 전송할 때만 종료된 경기를 반환한다. */
+    Optional<DodgeMatch> finishDodgeRoundIfReady(boolean noJoinedPlayers) {
+        if (!(currentMatch instanceof DodgeMatch dodgeMatch)) {
+            return Optional.empty();
+        }
+
+        if (phase() == GamePhase.RESULT && noJoinedPlayers) {
+            clearDodgeMatchAndReturnToLobby();
+            return Optional.empty();
+        }
+
+        if (phase() != GamePhase.PLAYING) {
+            return Optional.empty();
+        }
+        Optional<DodgeMatch.Outcome> finished = dodgeMatch.tryFinish();
+        if (finished.isEmpty()) {
+            return Optional.empty();
+        }
+
+        if (finished.get().reason() == DodgeMatch.FinishReason.ALL_DEPARTED && noJoinedPlayers) {
+            clearDodgeMatchAndReturnToLobby();
+            return Optional.empty();
+        }
+
+        progress.enterResultPhase();
+        return Optional.of(dodgeMatch);
+    }
+
+    private void clearDodgeMatchAndReturnToLobby() {
+        currentMatch = null;
+        progress.returnToLobbyAfterMatch();
+    }
+
     MiniGame playingGame() {
         if (progress.phase() != GamePhase.PLAYING) {
             return null;

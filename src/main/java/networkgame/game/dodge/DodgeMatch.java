@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
@@ -34,7 +36,16 @@ public final class DodgeMatch implements MiniGame {
         }
     }
 
+    public enum FinishReason {
+        LAST_SURVIVOR,
+        ALL_DEPARTED,
+        NO_SURVIVORS
+    }
+
+    public record Outcome(FinishReason reason, OptionalInt winnerId) {}
+
     private final DogWaves dogWaves;
+    private Outcome outcome;
     private List<Participant> participants;
     private final Map<Integer, Long> eliminationMillisByPlayerId = new HashMap<>();
     private final Map<Integer, Set<Direction>> pressedDirectionsByPlayerId = new HashMap<>();
@@ -71,6 +82,7 @@ public final class DodgeMatch implements MiniGame {
 
     @Override
     public void setPressedDirections(int playerId, Set<Direction> pressedDirections) {
+        if (outcome != null) return;
         if (!hasParticipant(playerId)) {
             log.debug("경기 이동 입력 무시 playerId={} reason=NOT_PARTICIPANT", playerId);
             return;
@@ -83,8 +95,34 @@ public final class DodgeMatch implements MiniGame {
 
     @Override
     public void updateGame(long elapsedMillis) {
+        if (outcome != null) return;
         movePlayersAndApplyHits(elapsedMillis);
         dogWaves.advance(elapsedMillis);
+    }
+
+    /** 한 갱신의 피격과 퇴장을 모두 처리한 뒤 종료를 확정한다. 새로 종료된 경우에만 결과를 반환한다. */
+    public Optional<Outcome> tryFinish() {
+        if (outcome != null) return Optional.empty();
+
+        List<Integer> survivors = participants.stream()
+                .map(Participant::playerId)
+                .filter(playerId -> !isEliminated(playerId))
+                .toList();
+        if (survivors.size() > 1) return Optional.empty();
+
+        if (!survivors.isEmpty()) {
+            outcome = new Outcome(FinishReason.LAST_SURVIVOR, OptionalInt.of(survivors.getFirst()));
+        } else {
+            FinishReason reason = participants.isEmpty() ? FinishReason.ALL_DEPARTED : FinishReason.NO_SURVIVORS;
+            outcome = new Outcome(reason, OptionalInt.empty());
+        }
+        pressedDirectionsByPlayerId.clear();
+        return Optional.of(outcome);
+    }
+
+    /** 확정된 종료 사유와 1위 참가자를 반환한다. */
+    public Optional<Outcome> outcome() {
+        return Optional.ofNullable(outcome);
     }
 
     /** 예고 중이거나 돌진 중인 강아지들의 현재 상태를 변경 불가능한 목록으로 반환한다. */
@@ -132,7 +170,7 @@ public final class DodgeMatch implements MiniGame {
 
     /** 경기 중 퇴장을 탈락으로 기록하고 해당 참가자를 전송 목록에서 제거한다. */
     public void eliminateDepartingParticipant(int playerId) {
-        if (hasParticipant(playerId)) {
+        if (outcome == null && hasParticipant(playerId)) {
             recordElimination(playerId, dogWaves.gameMillis());
             removeParticipant(playerId);
         }
@@ -150,6 +188,7 @@ public final class DodgeMatch implements MiniGame {
 
     /** 참가자를 경기 명단에서 제거하고 입력을 정리한다. */
     public void removeParticipant(int playerId) {
+        if (outcome != null) return;
         participants = participants.stream()
                 .filter(participant -> participant.playerId() != playerId)
                 .toList();

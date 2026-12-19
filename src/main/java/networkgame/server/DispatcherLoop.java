@@ -85,6 +85,8 @@ public final class DispatcherLoop implements Runnable {
         processPendingEvents(nowMillis);
         startLoadedGame(nowMillis);
         disconnectTimedOut(nowMillis);
+        gameManager.finishDodgeRoundIfReady(playerManager.sessionIds().isEmpty())
+                .ifPresent(this::broadcastGameMoveState);
         sendGameStatesIfDue(nowMillis);
         sendPingIfDue(nowMillis);
     }
@@ -354,6 +356,14 @@ public final class DispatcherLoop implements Runnable {
                 gameMoveInput.pressedDirections());
     }
 
+    /** 돌진 피하기 경기에서 확정한 결과를 반환한다. */
+    Optional<DodgeMatch.Outcome> dodgeOutcome() {
+        if (gameManager.currentGame() instanceof DodgeMatch dodgeMatch) {
+            return dodgeMatch.outcome();
+        }
+        return Optional.empty();
+    }
+
     /** 현재 돌진 피하기 경기의 탈락 기록을 읽기 전용으로 반환한다. */
     Map<Integer, Long> dodgeEliminationTimes() {
         if (gameManager.playingGame() instanceof DodgeMatch dodgeMatch) {
@@ -367,7 +377,7 @@ public final class DispatcherLoop implements Runnable {
         if (currentGame instanceof DodgeMatch dodgeMatch) {
             if (gameManager.playingGame() == dodgeMatch) {
                 dodgeMatch.eliminateDepartingParticipant(playerId);
-            } else {
+            } else if (gameManager.phase() == GamePhase.LOADING) {
                 dodgeMatch.removeParticipant(playerId);
             }
         } else if (currentGame != null) {

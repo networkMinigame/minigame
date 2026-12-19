@@ -51,6 +51,20 @@ final class GameProgress {
         return true;
     }
 
+    /** 진행 중인 경기를 종료하고 결과 단계로 전환한다. */
+    void enterResultPhase() {
+        if (phase == GamePhase.PLAYING) {
+            phase = GamePhase.RESULT;
+            log.info("단계 전환 PLAYING -> RESULT loadingId={}", lastLoadingId);
+        }
+    }
+
+    /** 퇴장으로 비어 있는 경기나 결과 단계를 마치고 다음 입장을 허용한다. */
+    void returnToLobbyAfterMatch() {
+        log.info("단계 전환 {} -> LOBBY loadingId={}", phase, lastLoadingId);
+        phase = GamePhase.LOBBY;
+    }
+
     /** START 직전에 참가자가 입장자 목록에서 빠졌으면 취소한다. 로딩을 마치기 전에는 확인하지 않는다. */
     LoadingRound cancelLoadingIfParticipantMissing(long nowMillis, Collection<Long> joinedSessionIds) {
         if (!isLoadingDone(nowMillis)) {
