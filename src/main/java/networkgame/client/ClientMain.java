@@ -111,10 +111,14 @@ public class ClientMain {
 
     private boolean startClient(Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
         boolean started = startWindow(client, window -> startFrontController(window, client, assets, walkArea, join));
-        if (!started && activeWindow == null) {
+        if (isInitialStartupFailure(started)) {
             JOptionPane.showMessageDialog(null, "화면을 시작하지 못했습니다.", "화면 오류", JOptionPane.ERROR_MESSAGE);
         }
         return started;
+    }
+
+    private boolean isInitialStartupFailure(boolean started) {
+        return !started && activeWindow == null;
     }
 
     boolean startWindow(Client client, Consumer<JFrame> start) {
