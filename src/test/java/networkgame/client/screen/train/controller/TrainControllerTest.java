@@ -133,6 +133,79 @@ class TrainControllerTest {
     }
 
     @Test
+    @DisplayName("센 수가 바뀔 때마다 새 값을 보낸다")
+    void sendsChangedCounts() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+
+            // when
+            controller.updateFrame(Set.of(Direction.UP));
+            controller.updateFrame(Set.of(Direction.DOWN));
+        });
+
+        // then
+        assertThat(sent).containsExactly(new ClientMsg.TrainCount(1), new ClientMsg.TrainCount(0));
+    }
+
+    @Test
+    @DisplayName("키를 누르고 있어도 같은 수를 다시 보내지 않는다")
+    void skipsUnchangedCounts() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+            controller.updateFrame(Set.of(Direction.UP));
+
+            // when
+            controller.updateFrame(Set.of(Direction.UP));
+        });
+
+        // then
+        assertThat(sent).containsExactly(new ClientMsg.TrainCount(1));
+    }
+
+    @Test
+    @DisplayName("0에서 아래 키를 눌러도 답을 보내지 않는다")
+    void skipsCountAtLowerBound() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+
+            // when
+            controller.updateFrame(Set.of(Direction.DOWN));
+        });
+
+        // then
+        assertThat(sent).isEmpty();
+    }
+
+    @Test
+    @DisplayName("열차 화면이 비활성화되면 더 이상 답을 보내지 않는다")
+    void stopsSendingCountsOnDeactivation() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+            controller.deactivate();
+
+            // when
+            controller.updateFrame(Set.of(Direction.UP));
+        });
+
+        // then
+        assertThat(sent).isEmpty();
+    }
+
+    private static TrainController startedController(List<ClientMsg> sent) {
+        TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
+        controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+        return controller;
+    }
+
+    @Test
     @DisplayName("경기 중 위 키를 누르고 있으면 한 번만 센다")
     void countsHeldUpKeyOnce() throws Exception {
         // given

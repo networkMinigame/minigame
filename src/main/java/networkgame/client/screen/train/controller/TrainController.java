@@ -83,7 +83,11 @@ public final class TrainController implements ScreenController {
 
     @Override
     public void updateFrame(Set<Direction> pressed) {
+        int previousCount = state.localCount();
         countNewlyPressed(pressed);
+        if (state.localCount() != previousCount) {
+            send.accept(new ClientMsg.TrainCount(state.localCount()));
+        }
         view.repaint();
     }
 
