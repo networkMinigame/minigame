@@ -8,9 +8,11 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Objects;
 import javax.swing.JPanel;
+import networkgame.client.view.StaticBackground;
 
 /** 게시판 배경과 하단의 로딩 진행 바를 그린다. */
 public final class LoadingView extends JPanel {
+    private final StaticBackground background = new StaticBackground();
     private static final Color BAR_BORDER = new Color(138, 156, 122);
     private static final Color BAR_TRACK = new Color(17, 45, 40);
     private static final Color BAR_FILL = new Color(255, 224, 102);
@@ -36,7 +38,6 @@ public final class LoadingView extends JPanel {
 
     @Override
     protected void paintComponent(Graphics graphics) {
-        super.paintComponent(graphics);
         if (!hasPaintableSize()) {
             return;
         }
@@ -49,7 +50,7 @@ public final class LoadingView extends JPanel {
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
             canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            canvas.drawImage(loadingBackground, x, y, width, height, null);
+            background.paint(canvas, this, base -> base.drawImage(loadingBackground, x, y, width, height, null));
             drawProgressBar(canvas, layout);
         } finally {
             canvas.dispose();
