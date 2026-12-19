@@ -6,6 +6,8 @@ import java.util.List;
 import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class HeartbeatTest {
     private final Heartbeat heartbeat = new Heartbeat();
@@ -98,32 +100,35 @@ class HeartbeatTest {
         assertThat(outbounds).containsExactly(Outbound.Send.to(200, new ServerMsg.Ping(3_000)));
     }
 
-    @Test
-    @DisplayName("입장한 시각부터 첫 응답을 기다린다")
-    void startsResponseWaitOnWatch() {
+    @ParameterizedTest
+    @CsvSource({"9999, false", "10000, true"})
+    @DisplayName("입장한 시각부터 10초가 지나면 처음으로 응답 시간이 만료된다")
+    void startsResponseWaitOnWatch(long elapsedMillis, boolean expired) {
         // given
-        heartbeat.watch(100, 1_000);
+        long joinedAt = 1_000;
+        heartbeat.watch(100, joinedAt);
 
         // when
-        List<Long> timedOut = heartbeat.timedOutSessionIds(10_999);
+        List<Long> timedOut = heartbeat.timedOutSessionIds(joinedAt + elapsedMillis);
 
         // then
-        assertThat(timedOut).isEmpty();
-        assertThat(heartbeat.timedOutSessionIds(11_000)).containsExactly(100L);
+        assertThat(timedOut).isEqualTo(expired ? List.of(100L) : List.of());
     }
 
-    @Test
-    @DisplayName("PONG을 처리한 서버 시각을 응답 시각으로 기록한다")
-    void recordsPongProcessingTime() {
+    @ParameterizedTest
+    @CsvSource({"9999, false", "10000, true"})
+    @DisplayName("PONG을 처리한 시각부터 10초가 지나면 응답 시간이 만료된다")
+    void recordsPongProcessingTime(long elapsedMillis, boolean expired) {
         // given
+        long pongAt = 3_100;
         heartbeat.watch(100, 0);
+        heartbeat.recordPong(100, pongAt);
 
         // when
-        heartbeat.recordPong(100, 3_100);
+        List<Long> timedOut = heartbeat.timedOutSessionIds(pongAt + elapsedMillis);
 
         // then
-        assertThat(heartbeat.timedOutSessionIds(13_099)).isEmpty();
-        assertThat(heartbeat.timedOutSessionIds(13_100)).containsExactly(100L);
+        assertThat(timedOut).isEqualTo(expired ? List.of(100L) : List.of());
     }
 
     @Test
@@ -133,21 +138,26 @@ class HeartbeatTest {
         heartbeat.watch(100, 0);
         heartbeat.watch(200, 0);
 
-        // when
         heartbeat.recordPong(100, 3_100);
 
+        // when
+        List<Long> timedOut = heartbeat.timedOutSessionIds(10_000);
+
         // then
-        assertThat(heartbeat.timedOutSessionIds(10_000)).containsExactly(200L);
+        assertThat(timedOut).containsExactly(200L);
     }
 
     @Test
     @DisplayName("입장 전 PONG은 응답 기록을 만들지 않는다")
     void ignoresPongBeforeWatch() {
-        // when
+        // given
         heartbeat.recordPong(100, 1_000);
 
+        // when
+        List<Long> timedOut = heartbeat.timedOutSessionIds(14_000);
+
         // then
-        assertThat(heartbeat.timedOutSessionIds(14_000)).isEmpty();
+        assertThat(timedOut).isEmpty();
     }
 
     @Test
@@ -156,11 +166,13 @@ class HeartbeatTest {
         // given
         heartbeat.watch(100, 0);
 
-        // when
         heartbeat.forget(100);
 
+        // when
+        List<Long> timedOut = heartbeat.timedOutSessionIds(14_000);
+
         // then
-        assertThat(heartbeat.timedOutSessionIds(14_000)).isEmpty();
+        assertThat(timedOut).isEmpty();
     }
 
     @Test
@@ -170,11 +182,13 @@ class HeartbeatTest {
         heartbeat.watch(100, 0);
         heartbeat.forget(100);
 
-        // when
         heartbeat.recordPong(100, 3_200);
 
+        // when
+        List<Long> timedOut = heartbeat.timedOutSessionIds(14_000);
+
         // then
-        assertThat(heartbeat.timedOutSessionIds(14_000)).isEmpty();
+        assertThat(timedOut).isEmpty();
     }
 
     @Test

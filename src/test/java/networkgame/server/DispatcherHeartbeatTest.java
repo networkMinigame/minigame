@@ -16,6 +16,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class DispatcherHeartbeatTest {
+    private static final long PING_INTERVAL_MILLIS = 3_000;
+    private static final long RESPONSE_TIMEOUT_MILLIS = 10_000;
     private final SessionManager sessionManager = new SessionManager();
     private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
 
@@ -28,7 +30,7 @@ class DispatcherHeartbeatTest {
         join(100, "모카", 0);
 
         // when
-        dispatcherLoop.tick(10_000);
+        dispatcherLoop.tick(RESPONSE_TIMEOUT_MILLIS);
 
         // then
         assertThat(closed.get()).isTrue();
@@ -43,13 +45,14 @@ class DispatcherHeartbeatTest {
         List<ServerMsg> remaining = connect(200);
         join(200, "구름", 1);
         sessionManager.receive(200, new ClientMsg.Pong(0));
-        dispatcherLoop.tick(9_000);
+        dispatcherLoop.tick(RESPONSE_TIMEOUT_MILLIS - 1_000);
         remaining.clear();
 
-        // when
-        dispatcherLoop.tick(10_000);
+        dispatcherLoop.tick(RESPONSE_TIMEOUT_MILLIS);
         sessionManager.leave(100);
-        dispatcherLoop.tick(10_001);
+
+        // when
+        dispatcherLoop.tick(RESPONSE_TIMEOUT_MILLIS + 1);
 
         // then
         assertThat(withoutReadyState(remaining)).containsExactly(new ServerMsg.Left(0));
@@ -75,11 +78,11 @@ class DispatcherHeartbeatTest {
         List<ServerMsg> observer = connect(300);
         join(300, "보리", 2);
         sessionManager.receive(300, new ClientMsg.Pong(0));
-        dispatcherLoop.tick(9_000);
+        dispatcherLoop.tick(RESPONSE_TIMEOUT_MILLIS - 1_000);
         observer.clear();
 
         // when
-        dispatcherLoop.tick(10_000);
+        dispatcherLoop.tick(RESPONSE_TIMEOUT_MILLIS);
 
         // then
         assertThat(closed.get()).isTrue();
@@ -87,12 +90,37 @@ class DispatcherHeartbeatTest {
     }
 
     @Test
-    @DisplayName("경기 시작 뒤에도 PONG을 처리하고 PING을 전송한다")
-    void maintainsHeartbeatWhilePlaying() {
+    @DisplayName("경기 중에도 PING을 보낸다")
+    void pingsDuringGame() {
         // given
+        List<ServerMsg> responses = startGame(new AtomicBoolean());
+
+        // when
+        dispatcherLoop.tick(PING_INTERVAL_MILLIS);
+
+        // then
+        assertThat(responses).contains(new ServerMsg.Ping(PING_INTERVAL_MILLIS));
+    }
+
+    @Test
+    @DisplayName("경기 중 PONG을 받은 참가자의 연결을 유지한다")
+    void acceptsPongDuringGame() {
+        // given
+        AtomicBoolean closed = new AtomicBoolean();
+        startGame(closed);
+        sessionManager.receive(100, new ClientMsg.Pong(0));
+        dispatcherLoop.tick(PING_INTERVAL_MILLIS);
+
+        // when
+        dispatcherLoop.tick(RESPONSE_TIMEOUT_MILLIS);
+
+        // then
+        assertThat(closed.get()).isFalse();
+    }
+
+    private List<ServerMsg> startGame(AtomicBoolean closed) {
         connect(300);
         join(300, "추가참가자", 2);
-        AtomicBoolean closed = new AtomicBoolean();
         List<ServerMsg> responses = connect(100, closed);
         join(100, "모카", 0);
         ready(100, true);
@@ -100,15 +128,7 @@ class DispatcherHeartbeatTest {
         completeLoading(100, loadingId);
         completeLoading(300, loadingId);
         responses.clear();
-        sessionManager.receive(100, new ClientMsg.Pong(0));
-        dispatcherLoop.tick(3_000);
-
-        // when
-        dispatcherLoop.tick(10_000);
-
-        // then
-        assertThat(responses).contains(new ServerMsg.Ping(3_000));
-        assertThat(closed.get()).isFalse();
+        return responses;
     }
 
     private List<ServerMsg> connect(long sessionId) {
