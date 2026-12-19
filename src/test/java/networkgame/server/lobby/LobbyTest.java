@@ -12,6 +12,7 @@ import networkgame.server.session.Outbound;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class LobbyTest {
@@ -218,20 +219,18 @@ class LobbyTest {
         assertThat(messages).containsExactly(Outbound.Send.to(200, new ServerMsg.Moved(0, 836, 840, Direction.DOWN)));
     }
 
-    @Test
-    @DisplayName("입장한 방장만 전원 준비를 마친 뒤 시작할 수 있다")
-    void allowsOnlyHostWithReadyGuests() {
+    @ParameterizedTest
+    @CsvSource({"100, false, false", "100, true, true", "200, true, false", "900, true, false"})
+    @DisplayName("전원 준비 후 입장한 방장에게만 시작을 허용한다")
+    void checksStartRequest(long requester, boolean guestReady, boolean expected) {
         // given
-        lobby.join(100, first);
-        lobby.join(200, second);
-        assertThat(lobby.canStart(100)).isFalse();
+        joinHostAndGuest();
+        lobby.changeReady(200, guestReady);
 
         // when
-        lobby.changeReady(200, true);
+        boolean allowed = lobby.canStart(requester);
 
         // then
-        assertThat(lobby.canStart(100)).isTrue();
-        assertThat(lobby.canStart(200)).isFalse();
-        assertThat(lobby.canStart(900)).isFalse();
+        assertThat(allowed).isEqualTo(expected);
     }
 }

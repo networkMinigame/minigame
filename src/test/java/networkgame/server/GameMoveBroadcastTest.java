@@ -34,24 +34,31 @@ class GameMoveBroadcastTest {
         startGame(2);
 
         // when
-        dispatcherLoop.tick(33);
+        dispatcherLoop.tick(RESULT_TICK_MILLIS);
 
         // then
         assertThat(unjoined).isEmpty();
     }
 
-    @Test
-    @DisplayName("타임아웃된 참가자를 이동·강아지 상태 전송 전에 제외한다")
-    void recordsTimeoutAndExcludesPlayerBeforeBroadcast() {
-        // given
+    private static final long TIMEOUT_TICK = 10_000;
+
+    private List<List<ServerMsg>> prepareTimeout() {
         List<List<ServerMsg>> responses = startGame(3);
         sessionManager.receive(100, new ClientMsg.Pong(0));
         sessionManager.receive(102, new ClientMsg.Pong(0));
-        dispatcherLoop.tick(9_000);
+        dispatcherLoop.tick(TIMEOUT_TICK - 1_000);
         responses.forEach(List::clear);
+        return responses;
+    }
+
+    @Test
+    @DisplayName("응답 시간이 초과된 참가자를 이동 상태에서 제외한다")
+    void excludesTimedOutPlayerFromMoves() {
+        // given
+        List<List<ServerMsg>> responses = prepareTimeout();
 
         // when
-        dispatcherLoop.tick(10_000);
+        dispatcherLoop.tick(TIMEOUT_TICK);
 
         // then
         assertThat(gameMoveStates(responses.getFirst()))
@@ -60,6 +67,18 @@ class GameMoveBroadcastTest {
                         .extracting(GamePlayerState::id)
                         .containsExactly(0, 2));
         assertThat(gameMoveStates(responses.get(1))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("응답 시간이 초과된 참가자를 강아지 상태 수신자에서 제외한다")
+    void excludesTimedOutPlayerFromDogWaves() {
+        // given
+        List<List<ServerMsg>> responses = prepareTimeout();
+
+        // when
+        dispatcherLoop.tick(TIMEOUT_TICK);
+
+        // then
         assertThat(responses.get(1)).noneMatch(ServerMsg.DogWaveState.class::isInstance);
         assertThat(responses.getFirst()).anyMatch(ServerMsg.DogWaveState.class::isInstance);
     }
@@ -72,11 +91,13 @@ class GameMoveBroadcastTest {
         sessionManager.leave(100);
         sessionManager.leave(101);
 
+        dispatcherLoop.tick(RESULT_TICK_MILLIS);
+
         // when
-        dispatcherLoop.tick(33);
+        List<ServerMsg> received = joinNewPlayer(RESULT_TICK_MILLIS + 1);
 
         // then
-        assertNewPlayerCanJoin(34);
+        assertThat(received).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
     }
 
     @Test
@@ -85,21 +106,23 @@ class GameMoveBroadcastTest {
         // given
         startGame(2);
         sessionManager.leave(101);
-        dispatcherLoop.tick(33);
+        dispatcherLoop.tick(RESULT_TICK_MILLIS);
+
+        sessionManager.leave(100);
+        dispatcherLoop.tick(2 * RESULT_TICK_MILLIS);
 
         // when
-        sessionManager.leave(100);
-        dispatcherLoop.tick(66);
+        List<ServerMsg> received = joinNewPlayer(2 * RESULT_TICK_MILLIS + 1);
 
         // then
-        assertNewPlayerCanJoin(67);
+        assertThat(received).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
     }
 
-    private void assertNewPlayerCanJoin(long nowMillis) {
+    private List<ServerMsg> joinNewPlayer(long nowMillis) {
         List<ServerMsg> newPlayer = registerSession(900);
         sessionManager.receive(900, new ClientMsg.Join("새참가자", 0));
         dispatcherLoop.tick(nowMillis);
-        assertThat(newPlayer).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
+        return newPlayer;
     }
 
     @Test
@@ -121,8 +144,8 @@ class GameMoveBroadcastTest {
     }
 
     @Test
-    @DisplayName("결과 뒤 로비로 복귀하면 새 참가자가 입장할 수 있다")
-    void acceptsNewPlayerAfterReturningToLobby() {
+    @DisplayName("결과 뒤 로비에 복귀하면 명단 다음에 준비 상태를 보낸다")
+    void announcesRosterBeforeReadyState() {
         // given
         List<ServerMsg> remaining = finishDodgeAfterGuestLeaves();
 
@@ -134,7 +157,20 @@ class GameMoveBroadcastTest {
                 .startsWith(
                         new ServerMsg.LobbyReturned(List.of(new PlayerInfo(0, "참가자0", 0, 836, 470, Direction.DOWN))),
                         new ServerMsg.ReadyState(0, List.of(0)));
-        assertNewPlayerCanJoin(RESULT_DISPLAY_END_AFTER_DEPARTURE + 1);
+    }
+
+    @Test
+    @DisplayName("결과 뒤 로비로 복귀하면 새 참가자가 입장할 수 있다")
+    void acceptsNewPlayerAfterReturningToLobby() {
+        // given
+        finishDodgeAfterGuestLeaves();
+        dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_DEPARTURE);
+
+        // when
+        List<ServerMsg> received = joinNewPlayer(RESULT_DISPLAY_END_AFTER_DEPARTURE + 1);
+
+        // then
+        assertThat(received).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
     }
 
     private List<ServerMsg> finishDodgeAfterGuestLeaves() {
