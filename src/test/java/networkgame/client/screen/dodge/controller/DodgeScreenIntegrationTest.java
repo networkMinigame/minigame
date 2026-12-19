@@ -27,10 +27,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
-import networkgame.client.assets.CatAssets;
-import networkgame.client.assets.ClientAssets;
-import networkgame.client.assets.QuitDialogAssets;
-import networkgame.client.assets.ResourceImages;
+import networkgame.client.ClientAssets;
 import networkgame.client.audio.RecordingAudio;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ScreenController;
@@ -38,14 +35,11 @@ import networkgame.client.controller.ScreenRouter;
 import networkgame.client.network.Client;
 import networkgame.client.screen.dodge.model.DodgePlayer;
 import networkgame.client.screen.dodge.view.DodgeView;
-import networkgame.client.screen.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.screen.loading.controller.LoadingController;
 import networkgame.client.screen.loading.view.TutorialView;
 import networkgame.client.screen.lobby.controller.LobbyController;
-import networkgame.client.screen.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.screen.result.controller.ResultController;
 import networkgame.client.screen.train.controller.TrainController;
-import networkgame.client.screen.train.view.assets.TrainAssets;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
@@ -79,16 +73,7 @@ class DodgeScreenIntegrationTest {
     @BeforeAll
     static void loadAssets() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless(), "실제 TCP 연결과 Swing 창을 사용하는 테스트입니다.");
-        clientAssets = new ClientAssets(
-                CatAssets.load(),
-                LobbyAssetLoader.load(),
-                DodgeAssetLoader.load(),
-                TrainAssets.load(),
-                QuitDialogAssets.load(),
-                ResourceImages.read("map/loading-noticeboard.png"),
-                Map.of(
-                        MiniGameType.DODGE, ResourceImages.read("tutorial/dodge-tutorial.png"),
-                        MiniGameType.TRAIN, ResourceImages.read("tutorial/train-tutorial.png")));
+        clientAssets = ClientAssets.load();
     }
 
     // static 필드는 클래스가 끝나도 남아서, 큰 그림을 다음 테스트 클래스까지 들고 가지 않게 놓아 준다.
