@@ -22,7 +22,11 @@ public abstract class SessionHandler implements Runnable {
             handle();
         } catch (IOException e) {
             if (!socket.isClosed()) {
-                log.warn("연결 끊김", e);
+                log.warn(
+                        "연결 끊김 sessionId={} handler={}",
+                        session.getSessionId(),
+                        getClass().getSimpleName(),
+                        e);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

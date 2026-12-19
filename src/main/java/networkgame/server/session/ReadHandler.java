@@ -41,7 +41,8 @@ public class ReadHandler extends SessionHandler {
                 }
                 try {
                     ClientMsg message = MessageCodec.decodeClient(line);
-                    log.atLevel(MessageLog.logLevelFor(message)).log("수신 {}", line);
+                    log.atLevel(MessageLog.logLevelFor(message))
+                            .log("수신 sessionId={} {}", session.getSessionId(), line);
                     session.receive(message);
                 } catch (JacksonException e) {
                     log.warn(
@@ -51,7 +52,7 @@ public class ReadHandler extends SessionHandler {
                     log.debug("클라이언트 메시지 해석 실패 sessionId={}", session.getSessionId(), e);
                 }
             }
-            log.debug("클라이언트가 연결을 닫음");
+            log.debug("클라이언트가 연결을 닫음 sessionId={}", session.getSessionId());
         } finally {
             // 같은 Reader가 마지막 메시지 뒤에 LEAVE를 넣어 순서를 보장한다.
             session.readerFinished();
