@@ -50,16 +50,33 @@ public final class SessionManager {
         sessions.remove(sessionId);
     }
 
-    /** 지정한 연결을 닫는다. 이미 제거된 연결이면 아무 작업도 하지 않는다. */
-    public void closeSession(long sessionId) {
-        Session session = sessions.get(sessionId);
-        if (session != null) {
-            session.close();
+    /** 등록된 세션에만 전달하고 이미 제거된 연결은 건너뛴다. 연결 종료가 실패해도 기록만 하고 다음 전달을 막지 않는다. */
+    public void deliver(Outbound outbound) {
+        switch (outbound) {
+            case Outbound.Send(List<Long> sessionIds, ServerMsg message) -> {
+                for (long sessionId : sessionIds) {
+                    send(sessionId, message);
+                }
+            }
+            case Outbound.Reject(long sessionId, RejectReason reason) -> reject(sessionId, reason);
+            case Outbound.Close(long sessionId) -> closeSession(sessionId);
         }
     }
 
-    /** 거절 응답을 Writer에 맡긴다. 전체 종료를 위해 연결 등록은 유지한다. Writer는 전송 후 연결을 닫는다. */
-    public void reject(long sessionId, RejectReason reason) {
+    private void closeSession(long sessionId) {
+        Session session = sessions.get(sessionId);
+        if (session == null) {
+            return;
+        }
+        try {
+            session.close();
+        } catch (RuntimeException e) {
+            log.warn("세션 종료 실패 sessionId={}", sessionId, e);
+        }
+    }
+
+    /** 전체 종료를 위해 연결 등록은 유지한다. Writer는 거절 응답을 보낸 뒤 연결을 닫는다. */
+    private void reject(long sessionId, RejectReason reason) {
         Session session = sessions.get(sessionId);
         if (session != null) {
             log.info("입장 거절 sessionId={} reason={}", sessionId, reason);
@@ -72,8 +89,7 @@ public final class SessionManager {
         return sessions.containsKey(sessionId);
     }
 
-    /** 등록된 세션의 전송 큐에 응답을 넣는다. */
-    public void send(long sessionId, ServerMsg message) {
+    private void send(long sessionId, ServerMsg message) {
         Session session = sessions.get(sessionId);
         if (session != null) {
             session.send(message);

@@ -218,6 +218,26 @@ class DispatcherJoinTest {
     }
 
     @Test
+    @DisplayName("같은 tick에 퇴장 다음으로 입장한 참가자는 앞선 퇴장 알림을 받지 않는다")
+    void skipsNewcomerJoinedAfterLeaveInSameTick() {
+        // given
+        connect(100);
+        join(100, "모카", 0);
+        List<ServerMsg> remaining = connect(200);
+        join(200, "구름", 1);
+        List<ServerMsg> newcomer = connect(300);
+
+        // when
+        sessionManager.leave(100);
+        sessionManager.receive(300, new ClientMsg.Join("보리", 2));
+        dispatcherLoop.tick(0);
+
+        // then
+        assertThat(remaining).contains(new ServerMsg.Left(0));
+        assertThat(newcomer).doesNotContain(new ServerMsg.Left(0));
+    }
+
+    @Test
     @DisplayName("퇴장한 연결에는 자신의 퇴장 알림을 보내지 않는다")
     void skipsDepartedConnectionWhenNotifyingLeave() {
         // given

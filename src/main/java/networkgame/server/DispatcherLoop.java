@@ -1,5 +1,6 @@
 package networkgame.server;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -23,6 +24,7 @@ import networkgame.server.game.GameManager;
 import networkgame.server.game.GamePhase;
 import networkgame.server.lobby.LobbyHostAndReady;
 import networkgame.server.lobby.PlayerManager;
+import networkgame.server.session.Outbound;
 import networkgame.server.session.SessionManager;
 import networkgame.server.session.SessionManager.Event;
 import org.slf4j.Logger;
@@ -88,65 +90,79 @@ public final class DispatcherLoop implements Runnable {
      * @param nowMillis 단조 증가 시계의 밀리초 값. 테스트에서는 대기 없이 시각을 전달한다
      */
     void tick(long nowMillis) {
-        cancelTimedOutLoading(nowMillis);
+        deliver(cancelTimedOutLoading(nowMillis));
         updateCurrentGame(nowMillis);
         processPendingEvents(nowMillis);
-        startLoadedGame(nowMillis);
+        deliver(startLoadedGame(nowMillis));
         disconnectTimedOut(nowMillis);
         gameManager
                 .finishDodgeRoundIfReady(playerManager.sessionIds().isEmpty(), nowMillis)
                 .ifPresent(match -> {
-                    broadcastGameMoveState(match);
-                    broadcastDodgeResult(match);
+                    deliver(gameMoveState(match));
+                    deliver(List.of(dodgeResult(match)));
                 });
-        advanceAfterResultIfDue(nowMillis);
-        sendGameStatesIfDue(nowMillis);
-        sendPingIfDue(nowMillis);
+        deliver(advanceAfterResultIfDue(nowMillis));
+        deliver(gameStatesIfDue(nowMillis));
+        deliver(pingIfDue(nowMillis));
     }
 
-    private void advanceAfterResultIfDue(long nowMillis) {
+    /** 반환받은 즉시 보낸다. 받는 사람은 만들 때 정했으므로 이후 입장·퇴장의 영향을 받지 않는다. */
+    private void deliver(List<Outbound> outbounds) {
+        for (Outbound outbound : outbounds) {
+            sessionManager.deliver(outbound);
+        }
+    }
+
+    private Outbound toJoinedPlayers(ServerMsg message) {
+        return new Outbound.Send(playerManager.sessionIds(), message);
+    }
+
+    private List<Outbound> advanceAfterResultIfDue(long nowMillis) {
         if (!gameManager.hasResultDisplayEnded(nowMillis)) {
-            return;
+            return List.of();
         }
-        switch (gameManager.advanceAfterResult(playerManager.players(), playerManager.sessionIds(), nowMillis)) {
-            case GameManager.LoadNextGame next -> sendToJoinedPlayers(next.message());
+        return switch (gameManager.advanceAfterResult(playerManager.players(), playerManager.sessionIds(), nowMillis)) {
+            case GameManager.LoadNextGame next -> List.of(toJoinedPlayers(next.message()));
             case GameManager.ReturnToLobby returned -> returnJoinedPlayersToLobby(returned.message());
-        }
+        };
     }
 
-    private void returnJoinedPlayersToLobby(ServerMsg.LobbyReturned returned) {
-        sendToJoinedPlayers(returned);
+    private List<Outbound> returnJoinedPlayersToLobby(ServerMsg.LobbyReturned returned) {
+        List<Outbound> outbounds = new ArrayList<>();
+        outbounds.add(toJoinedPlayers(returned));
         hostAndReady.resetGuestsToNotReady();
-        sendReadyState();
+        outbounds.addAll(readyState());
+        return outbounds;
     }
 
     /** 경기 시작 후 첫 주기를 기준으로 33ms마다 상태를 전송한다. 밀린 전송을 몰아서 보내지 않는다. */
-    private void sendGameStatesIfDue(long nowMillis) {
+    private List<Outbound> gameStatesIfDue(long nowMillis) {
         MiniGame game = gameManager.playingGame();
         if (game == null) {
             lastGameStateSentMillis = null;
-            return;
+            return List.of();
         }
         if (lastGameStateSentMillis == null) {
             lastGameStateSentMillis = nowMillis;
-            return;
+            return List.of();
         }
         if (!hasGameStateIntervalElapsed(nowMillis)) {
-            return;
+            return List.of();
         }
 
         lastGameStateSentMillis = nowMillis;
-        broadcastGameMoveState(game);
+        List<Outbound> outbounds = new ArrayList<>(gameMoveState(game));
         if (game instanceof DodgeMatch dodgeMatch) {
-            broadcastDogWaveState(dodgeMatch);
+            outbounds.add(dogWaveState(dodgeMatch));
         }
+        return outbounds;
     }
 
-    private void broadcastDogWaveState(DodgeMatch match) {
+    private Outbound dogWaveState(DodgeMatch match) {
         List<DogState> dogs =
                 match.dogCharges().stream().map(DispatcherLoop::dogStateOf).toList();
-        sendToJoinedPlayers(new ServerMsg.DogWaveState(dogs));
         log.trace("강아지 웨이브 상태 전송 dogCount={}", dogs.size());
+        return toJoinedPlayers(new ServerMsg.DogWaveState(dogs));
     }
 
     private static DogState dogStateOf(DogCharge dog) {
@@ -167,21 +183,19 @@ public final class DispatcherLoop implements Runnable {
         return nowMillis - lastGameStateSentMillis >= GAME_STATE_SEND_INTERVAL_MILLIS;
     }
 
-    private void broadcastGameMoveState(MiniGame game) {
+    private List<Outbound> gameMoveState(MiniGame game) {
         List<GamePlayerState> playerMoveStates = joinedPlayerMoveStates(game);
         if (playerMoveStates.isEmpty()) {
-            return;
+            return List.of();
         }
-        sendToJoinedPlayers(new ServerMsg.GameMoveState(playerMoveStates));
         log.trace("경기 이동 상태 전송 playerCount={}", playerMoveStates.size());
+        return List.of(toJoinedPlayers(new ServerMsg.GameMoveState(playerMoveStates)));
     }
 
     /** 연결된 참가자에게 동일한 순위 메시지를 전달한다. */
-    private void broadcastDodgeResult(DodgeMatch match) {
+    private Outbound dodgeResult(DodgeMatch match) {
         ServerMsg.GameResult result = new ServerMsg.GameResult(MiniGameType.DODGE, match.standings());
-        for (long sessionId : resultRecipientSessionIds(result.standings())) {
-            sessionManager.send(sessionId, result);
-        }
+        return new Outbound.Send(resultRecipientSessionIds(result.standings()), result);
     }
 
     private List<Long> resultRecipientSessionIds(List<GameStanding> standings) {
@@ -239,32 +253,24 @@ public final class DispatcherLoop implements Runnable {
             long lastResponse = lastResponseMillisBySession.get(sessionId);
             if (nowMillis - lastResponse >= RESPONSE_TIMEOUT_MILLIS) {
                 log.warn("응답 시간 초과 sessionId={}", sessionId);
-                try {
-                    sessionManager.closeSession(sessionId);
-                } catch (RuntimeException error) {
-                    log.warn("타임아웃 세션 종료 실패 sessionId={}", sessionId, error);
-                } finally {
-                    leave(sessionId);
-                }
+                deliver(List.of(new Outbound.Close(sessionId)));
+                deliver(leave(sessionId));
             }
         }
     }
 
     /** 첫 주기를 기준으로 3초마다 입장자에게 PING을 보낸다. 지연된 주기를 몰아서 보내지 않는다. */
-    private void sendPingIfDue(long nowMillis) {
+    private List<Outbound> pingIfDue(long nowMillis) {
         if (lastPingMillis == null) {
             lastPingMillis = nowMillis;
-            return;
+            return List.of();
         }
         if (nowMillis - lastPingMillis < PING_INTERVAL_MILLIS) {
-            return;
+            return List.of();
         }
 
         lastPingMillis = nowMillis;
-        ServerMsg.Ping ping = new ServerMsg.Ping(nowMillis);
-        for (long sessionId : playerManager.sessionIds()) {
-            sessionManager.send(sessionId, ping);
-        }
+        return List.of(toJoinedPlayers(new ServerMsg.Ping(nowMillis)));
     }
 
     /** 수신 큐가 빌 때까지 메시지와 연결 종료 이벤트를 등록된 순서대로 처리한다. */
@@ -273,59 +279,64 @@ public final class DispatcherLoop implements Runnable {
         while ((event = sessionManager.pollEvent()) != null) {
             switch (event) {
                 case Event.Received(long sessionId, ClientMsg message) ->
-                    processClientMessage(sessionId, message, nowMillis);
-                case Event.Leave(long sessionId) -> leave(sessionId);
+                    deliver(processClientMessage(sessionId, message, nowMillis));
+                case Event.Leave(long sessionId) -> deliver(leave(sessionId));
             }
         }
-        broadcastMoves();
+        deliver(moved());
     }
 
     /**
      * 퇴장한 연결과 플레이어를 제거하고 남은 입장자에게 LEFT를 보낸다.
      * 이미 처리했거나 JOIN하지 않은 연결의 종료에는 알림을 보내지 않는다.
      */
-    private void leave(long sessionId) {
+    private List<Outbound> leave(long sessionId) {
         rejectedSessions.remove(sessionId);
         lastResponseMillisBySession.remove(sessionId);
         PlayerInfo departed = playerManager.remove(sessionId);
         sessionManager.remove(sessionId);
         if (departed == null) {
-            return;
+            return List.of();
         }
 
         handleGameDeparture(departed.id());
         log.info("로비 퇴장 sessionId={} playerId={}", sessionId, departed.id());
-        ServerMsg.Left left = new ServerMsg.Left(departed.id());
-        for (long recipient : playerManager.sessionIds()) {
-            sessionManager.send(recipient, left);
-        }
+        List<Outbound> outbounds = new ArrayList<>();
+        outbounds.add(toJoinedPlayers(new ServerMsg.Left(departed.id())));
         hostAndReady.leave(departed.id());
-        gameManager.cancelLoadingIfParticipantLeft(sessionId).ifPresent(this::returnToLobby);
-        sendReadyState();
+        gameManager
+                .cancelLoadingIfParticipantLeft(sessionId)
+                .ifPresent(cancelled -> outbounds.addAll(returnToLobby(cancelled)));
+        outbounds.addAll(readyState());
+        return outbounds;
     }
 
-    private void cancelTimedOutLoading(long nowMillis) {
+    private List<Outbound> cancelTimedOutLoading(long nowMillis) {
+        List<Outbound> outbounds = new ArrayList<>();
         gameManager.cancelLoadingIfTimedOut(nowMillis).ifPresent(cancelled -> {
-            returnToLobby(cancelled);
-            sendReadyState();
+            outbounds.addAll(returnToLobby(cancelled));
+            outbounds.addAll(readyState());
         });
+        return outbounds;
     }
 
     /** 로딩 취소를 알리고, 방장을 뺀 참가자를 준비하지 않은 상태로 되돌린다. */
-    private void returnToLobby(ServerMsg.LoadingCancelled cancelled) {
-        sendToJoinedPlayers(cancelled);
+    private List<Outbound> returnToLobby(ServerMsg.LoadingCancelled cancelled) {
+        Outbound notice = toJoinedPlayers(cancelled);
         hostAndReady.resetGuestsToNotReady();
+        return List.of(notice);
     }
 
     /** 준비 상태가 바뀐 참가자가 있으면 로비 전원에게 알린다. */
-    private void changeReady(long sessionId, boolean ready) {
+    private List<Outbound> changeReady(long sessionId, boolean ready) {
         PlayerInfo player = playerManager.findBySessionId(sessionId);
         if (player == null) {
-            return;
+            return List.of();
         }
         if (readyChanged(player, ready)) {
-            sendReadyState();
+            return readyState();
         }
+        return List.of();
     }
 
     /** 준비 상태를 바꾸고 실제로 바뀌었는지 돌려준다. 방장의 요청이거나 이미 같은 상태면 {@code false} */
@@ -334,34 +345,33 @@ public final class DispatcherLoop implements Runnable {
     }
 
     /** 현재 방장과 준비 목록을 입장자 전원에게 보낸다. 입장자가 없으면 보내지 않는다. */
-    private void sendReadyState() {
-        hostAndReady
-                .hostId()
-                .ifPresent(hostId -> sendToJoinedPlayers(
-                        new ServerMsg.ReadyState(hostId, hostAndReady.readyOrHostIdsInEntryOrder())));
+    private List<Outbound> readyState() {
+        return hostAndReady.hostId().stream()
+                .mapToObj(hostId ->
+                        toJoinedPlayers(new ServerMsg.ReadyState(hostId, hostAndReady.readyOrHostIdsInEntryOrder())))
+                .toList();
     }
 
-    private void processClientMessage(long sessionId, ClientMsg message, long nowMillis) {
+    private List<Outbound> processClientMessage(long sessionId, ClientMsg message, long nowMillis) {
         if (rejectedSessions.contains(sessionId) || !sessionManager.contains(sessionId)) {
-            return;
+            return List.of();
         }
         if (canProcess(message)) {
-            dispatchClientMessage(sessionId, message, nowMillis);
-            return;
+            return dispatchClientMessage(sessionId, message, nowMillis);
         }
         if (message instanceof ClientMsg.StartRequest) {
             log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", sessionId, gameManager.phase());
-            return;
+            return List.of();
         }
         if (!isJoinMessage(message)) {
-            return;
+            return List.of();
         }
         if (hasJoined(sessionId)) {
-            return;
+            return List.of();
         }
 
         rejectedSessions.add(sessionId);
-        sessionManager.reject(sessionId, RejectReason.GAME_STARTED);
+        return List.of(new Outbound.Reject(sessionId, RejectReason.GAME_STARTED));
     }
 
     private boolean canProcess(ClientMsg message) {
@@ -376,18 +386,29 @@ public final class DispatcherLoop implements Runnable {
         return playerManager.sessionIds().contains(sessionId);
     }
 
-    private void dispatchClientMessage(long sessionId, ClientMsg message, long nowMillis) {
-        switch (message) {
+    private List<Outbound> dispatchClientMessage(long sessionId, ClientMsg message, long nowMillis) {
+        return switch (message) {
             case ClientMsg.Join join -> join(sessionId, join, nowMillis);
-            case ClientMsg.Move move -> playerManager.move(sessionId, move.x(), move.y(), move.direction());
-            case ClientMsg.GameMoveInput gameMoveInput -> forwardMoveInputToGame(sessionId, gameMoveInput);
+            case ClientMsg.Move move -> {
+                playerManager.move(sessionId, move.x(), move.y(), move.direction());
+                yield List.of();
+            }
+            case ClientMsg.GameMoveInput gameMoveInput -> {
+                forwardMoveInputToGame(sessionId, gameMoveInput);
+                yield List.of();
+            }
             case ClientMsg.StartRequest ignored -> tryStartGame(sessionId, nowMillis);
             case ClientMsg.Ready ready -> changeReady(sessionId, ready.ready());
-            case ClientMsg.Chat ignored -> {}
-            case ClientMsg.LoadComplete loadComplete ->
+            case ClientMsg.Chat ignored -> List.of();
+            case ClientMsg.LoadComplete loadComplete -> {
                 gameManager.completeLoading(sessionId, loadComplete.loadingId());
-            case ClientMsg.Pong ignored -> recordPong(sessionId, nowMillis);
-        }
+                yield List.of();
+            }
+            case ClientMsg.Pong ignored -> {
+                recordPong(sessionId, nowMillis);
+                yield List.of();
+            }
+        };
     }
 
     private void forwardMoveInputToGame(long sessionId, ClientMsg.GameMoveInput gameMoveInput) {
@@ -453,110 +474,110 @@ public final class DispatcherLoop implements Runnable {
     }
 
     /** 입장에 성공하면 본인에게 전체 목록을 보내고 기존 입장자에게 새 플레이어를 알린다. */
-    private void join(long sessionId, ClientMsg.Join message, long nowMillis) {
+    private List<Outbound> join(long sessionId, ClientMsg.Join message, long nowMillis) {
         if (playerManager.sessionIds().contains(sessionId)) {
-            return;
+            return List.of();
         }
         RejectReason reason = playerManager.rejectionReason(message.name());
         if (reason != null) {
             rejectedSessions.add(sessionId);
-            sessionManager.reject(sessionId, reason);
-            return;
+            return List.of(new Outbound.Reject(sessionId, reason));
         }
         PlayerInfo player = playerManager.register(sessionId, message.name());
         if (player == null) {
-            return;
+            return List.of();
         }
 
         log.info("로비 입장 sessionId={} playerId={}", sessionId, player.id());
         lastResponseMillisBySession.put(sessionId, nowMillis);
-        sessionManager.send(sessionId, new ServerMsg.Welcome(player.id(), playerManager.players()));
-        var joined = new ServerMsg.Joined(player);
-        for (long recipient : playerManager.sessionIds()) {
-            if (recipient != sessionId) {
-                sessionManager.send(recipient, joined);
-            }
-        }
+        List<Outbound> outbounds = new ArrayList<>();
+        outbounds.add(Outbound.Send.to(sessionId, new ServerMsg.Welcome(player.id(), playerManager.players())));
+        outbounds.add(new Outbound.Send(otherSessionIds(sessionId), new ServerMsg.Joined(player)));
         hostAndReady.joinNotReady(player.id());
-        sendReadyState();
+        outbounds.addAll(readyState());
+        return outbounds;
+    }
+
+    private List<Long> otherSessionIds(long sessionId) {
+        return playerManager.sessionIds().stream()
+                .filter(recipient -> recipient != sessionId)
+                .toList();
     }
 
     /** 시작 요청을 승인하면 경기 명단을 만들고 참가자에게 LOAD_GAME을 보낸다. 직전에 승인한 이동을 먼저 보낸다. */
-    private void tryStartGame(long sessionId, long nowMillis) {
+    private List<Outbound> tryStartGame(long sessionId, long nowMillis) {
         PlayerInfo requester = playerManager.findBySessionId(sessionId);
         if (requester == null) {
             log.info("게임 시작 거절 sessionId={} reason=NOT_JOINED", sessionId);
-            return;
+            return List.of();
         }
         LobbyHostAndReady.StartCheck check = hostAndReady.checkStartRequestFrom(requester.id());
         if (check != LobbyHostAndReady.StartCheck.ALLOWED) {
             log.info("게임 시작 거절 sessionId={} playerId={} reason={}", sessionId, requester.id(), check);
-            return;
+            return List.of();
         }
+        List<Outbound> outbounds = new ArrayList<>();
         gameManager
                 .tryStartGame(sessionId, playerManager.players(), playerManager.sessionIds(), nowMillis)
                 .ifPresent(loadGame -> {
-                    broadcastMoves();
-                    sendToJoinedPlayers(loadGame);
+                    outbounds.addAll(moved());
+                    outbounds.add(toJoinedPlayers(loadGame));
                 });
+        return outbounds;
     }
 
     /** 전원 준비와 최소 로딩 시간을 채운 tick에 START를 보낸다. 그 직전에 참가자가 빠졌으면 START 없이 취소한다. */
-    private void startLoadedGame(long nowMillis) {
-        cancelLoadingIfParticipantMissing(nowMillis);
+    private List<Outbound> startLoadedGame(long nowMillis) {
+        List<Outbound> outbounds = new ArrayList<>(cancelLoadingIfParticipantMissing(nowMillis));
         gameManager.startLoadedGame(nowMillis).ifPresent(start -> {
             lastGameUpdateMillis = nowMillis;
-            sendStartMessages(start);
+            outbounds.addAll(startMessages(start));
         });
+        return outbounds;
     }
 
-    private void sendStartMessages(ServerMsg.Start start) {
+    private List<Outbound> startMessages(ServerMsg.Start start) {
         log.info("로딩 완료 START 전송");
-        sendToJoinedPlayers(start);
+        List<Outbound> outbounds = new ArrayList<>();
+        outbounds.add(toJoinedPlayers(start));
         // 로딩 중에는 로딩 화면이 메시지를 받으므로 경기 화면에 줄 승객 배치는 START 뒤에 보낸다.
         if (gameManager.playingGame() instanceof TrainMatch trainMatch) {
-            sendTrainPassengers(trainMatch);
+            outbounds.add(trainPassengers(trainMatch));
         }
+        return outbounds;
     }
 
-    private void sendTrainPassengers(TrainMatch match) {
+    private Outbound trainPassengers(TrainMatch match) {
         ServerMsg.TrainPassengers trainPassengers = new ServerMsg.TrainPassengers(match.playerPassengers());
-        sendToJoinedPlayers(trainPassengers);
         log.info(
                 "열차 승객 배치 전송 participants={} passengerCount={}",
                 trainPassengers.players().size(),
                 match.passengerCount());
+        return toJoinedPlayers(trainPassengers);
     }
 
-    private void cancelLoadingIfParticipantMissing(long nowMillis) {
+    private List<Outbound> cancelLoadingIfParticipantMissing(long nowMillis) {
         Optional<ServerMsg.LoadingCancelled> cancelled =
                 gameManager.cancelLoadingIfParticipantMissing(nowMillis, playerManager.sessionIds());
         if (cancelled.isEmpty()) {
-            return;
+            return List.of();
         }
-        returnToLobby(cancelled.get());
-        sendReadyState();
+        List<Outbound> outbounds = new ArrayList<>(returnToLobby(cancelled.get()));
+        outbounds.addAll(readyState());
+        return outbounds;
     }
 
-    private void sendToJoinedPlayers(ServerMsg serverMsg) {
-        for (long joinedSessionId : playerManager.sessionIds()) {
-            sessionManager.send(joinedSessionId, serverMsg);
-        }
-    }
-
-    private void broadcastMoves() {
+    /** 이번 주기에 움직인 입장자의 위치를 본인을 뺀 입장자에게 보낸다. */
+    private List<Outbound> moved() {
+        List<Outbound> outbounds = new ArrayList<>();
         Map<Long, PlayerInfo> movedPlayerInfos = playerManager.movedPlayerInfos();
-
         for (long sessionId : movedPlayerInfos.keySet()) {
             PlayerInfo playerInfo = movedPlayerInfos.get(sessionId);
             ServerMsg.Moved moved =
                     new ServerMsg.Moved(playerInfo.id(), playerInfo.x(), playerInfo.y(), playerInfo.direction());
-            for (Long receiveSessionId : playerManager.sessionIds()) {
-                if (receiveSessionId != sessionId) {
-                    sessionManager.send(receiveSessionId, moved);
-                }
-            }
+            outbounds.add(new Outbound.Send(otherSessionIds(sessionId), moved));
         }
         playerManager.clearMoved();
+        return outbounds;
     }
 }
