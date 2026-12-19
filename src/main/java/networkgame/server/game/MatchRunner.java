@@ -181,7 +181,7 @@ public final class MatchRunner {
         currentGame.updateGame(elapsedMillis);
     }
 
-    public void forwardTrainCount(long sessionId, ClientMsg.TrainCount answer) {
+    public void forwardTrainAnswer(long sessionId, ClientMsg.TrainCount answer) {
         PlayerInfo player = joinedPlayers.get(sessionId);
         if (player == null) {
             log.debug("열차 답안 무시 sessionId={} reason=NOT_JOINED", sessionId);

@@ -13,7 +13,11 @@ import networkgame.protocol.ServerMsg;
 public interface MiniGame {
     void setPressedDirections(int playerId, Set<Direction> pressedDirections);
 
-    /** 이 경기에서 지원하는 전용 입력 메시지라면 처리하고 true를 반환한다. */
+    /**
+     * 이 경기가 지원하는 전용 입력이면 처리한다.
+     *
+     * @return 메시지 종류를 지원하면 실제 반영 여부와 관계없이 true, 지원하지 않으면 false
+     */
     default boolean handleGameSpecificInput(int playerId, ClientMsg message) {
         return false;
     }
