@@ -28,7 +28,7 @@ flowchart TD
 
 - **ClientMain**은 main 스레드에서 로비·경기 에셋을 읽고 서버에 연결한다. EDT에서는 화면 생성 함수를 Map에 등록하고 Router와 Front를 연결해 실행한다. 로비 화면은 먼저 하나 만들어 로비 생성 함수가 그 인스턴스를 돌려주게 하고, 열차 화면 생성 함수는 그 로비에서 WELCOME으로 받은 내 playerId를 읽는다. 실제 화면 생성 함수는 사전 로딩한 에셋을 사용하므로 파일을 다시 읽지 않는다.
 - **ClientFrontController**는 Client의 메시지·종료 콜백을 등록하고 EDT로 넘긴다. 창·키 수집·공용 타이머·JOIN 전송·거절 안내·연결 종료를 관리한다. 화면별 요청은 Router에 전달하고 화면 변경 알림을 받으면 창 내용을 교체한다. 재접속 작업은 ReconnectController에 맡긴다.
-- **ScreenRouter**는 주입받은 Map에서 화면 생성 함수를 찾아 현재 화면을 선택하고 RoutePhase를 관리한다. 메시지·프레임·입력은 현재 ScreenController 한 곳에만 넘긴다. Client·JFrame·Timer에 직접 의존하지 않는다.
+- **ScreenRouter**는 주입받은 Map에서 화면 생성 함수를 찾아 현재 화면을 선택하고 RoutePhase를 관리한다. 메시지·프레임·입력은 현재 ScreenController에 넘긴다. 경기와 결과 화면에서 받은 LEFT는 로비 명단에도 반영한다. Client·JFrame·Timer에 직접 의존하지 않는다.
 - **화면 Controller**는 ScreenController를 구현하며 자기 화면의 상태·입력·View만 관리한다. 교체·종료 시 deactivate로 입력 UI를 비활성화한다.
 - **Model**은 Swing·AWT·View·Controller·network에 의존하지 않는다. **View**는 Controller가 전달한 조회 함수로 상태를 읽어 그리며 Model을 변경하지 않는다.
 - **network**는 화면과 Swing을 모른다. 실제 소켓 읽기·쓰기는 Reader·Writer가 담당한다.
@@ -53,7 +53,9 @@ ClientMain은 이름 입력 뒤 CatAssets, LobbyAssetLoader, DodgeAssetLoader, T
 - START 이후 DodgeController와 TrainController는 공용 입력 전송 타이머가 전달한 방향 집합이 직전 전송과 다를 때만 GAME_MOVE_INPUT을 보낸다. 모든 방향키를 떼거나 창이 포커스를 잃으면 다음 전송 주기에 빈 집합을 보내고, 이동 중 화면이 비활성화되면 즉시 빈 집합을 전송 큐에 넣는다.
 - ScreenRouter는 GAME_MOVE_STATE를 다른 일반 메시지와 같이 현재 화면에 전달한다. 경기 화면 Controller가 이동 상태를 반영하고 로비와 로딩 화면은 이 메시지를 무시한다.
 - DodgeState는 START의 참가자 ID·이름·색상과 시작 위치를 저장한다. 처음에는 아래를 보고, 이후에는 EDT에서 본인을 포함한 각 참가자의 좌표와 방향을 서버 값으로 갱신한다. LEFT를 받으면 해당 참가자를 명단에서 제거하고, 이동 상태는 명단에 있는 ID에만 반영한다. DodgeView는 매 프레임 최신 위치와 방향에 맞는 고양이 그림을 표시한다.
-- TrainState는 START의 참가자 ID·고른 고양이·시작 위치·명단 순서를 오른쪽을 보는 상태로 저장하고, 이후 서버 좌표가 직전과 다르면 걷는 중으로 표시한다. LEFT와 이동 상태 반영 규칙은 DodgeState와 같다. TrainView는 2×2 칸에 참가자마다 START 순서(왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래)로 그 참가자를 따라가는 객차를 그리고, 참가자 고양이는 DodgeView처럼 ClientMain이 넘긴 로비 고양이 그림으로 그린다. 발밑 원은 내 playerId의 칸에만 그린다. 나간 참가자의 칸과 START 전 화면은 배경만 그린다. TrainState는 [TRAIN_PASSENGERS](thread-diagram/v2/server.md#열차-승객-배치)의 참가자별 승객을 담고, TrainView는 칸마다 그 참가자의 승객을 깊이 y가 작은 것부터 그린다. 승객 배치를 받기 전에는 승객 없이 그린다. START 이후 TrainController는 프레임마다 직전 프레임에 없던 ↑·↓만 골라 TrainState의 센 수를 올리고 내리며(0 아래로는 내려가지 않는다), TrainView는 그 수를 카메라와 상관없이 내 칸 오른쪽 위에 화살표와 함께 그린다. 센 수는 아직 서버에 보내지 않는다.
+- TrainState는 START의 참가자 ID·고른 고양이·시작 위치·명단 순서를 오른쪽을 보는 상태로 저장하고, 이후 서버 좌표가 직전과 다르면 걷는 중으로 표시한다. LEFT와 이동 상태 반영 규칙은 DodgeState와 같다. TrainView는 2×2 칸에 참가자마다 START 순서(왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래)로 그 참가자를 따라가는 객차를 그리고, 참가자 고양이는 DodgeView처럼 ClientMain이 넘긴 로비 고양이 그림으로 그린다. 발밑 원은 내 playerId의 칸에만 그린다. 나간 참가자의 칸과 START 전 화면은 배경만 그린다. TrainState는 [TRAIN_PASSENGERS](thread-diagram/v2/server.md#열차-승객-배치)의 참가자별 승객을 담고, TrainView는 칸마다 그 참가자의 승객을 깊이 y가 작은 것부터 그린다. 승객 배치를 받기 전에는 승객 없이 그린다.
+- START 이후 TrainController는 프레임마다 새로 누른 ↑·↓로 승객 수를 조절한다. 0 아래로 내려가지 않으며 값이 바뀐 프레임에만 [TRAIN_COUNT](thread-diagram/v2/server.md#계약)를 보낸다. TrainView는 내 칸 오른쪽 위에 센 수를, 화면 위쪽 가운데에 남은 시간을 표시한다.
+- 열차 경기의 GAME_RESULT도 ScreenRouter가 기존 ResultController에 넘겨 공통 단상에 표시한다.
 - DodgeViewport는 배경 비율을 유지하고 중앙 정사각형에 5×5 경기 좌표를 변환한다. View는 파일·소켓을 다루지 않는다.
 - ScreenRouter는 [DOG_WAVE_STATE](thread-diagram/v2/server.md#돌진-피하기-강아지-상태)를 공통 경로로 현재 화면에 전달한다. 로비와 로딩 화면은 이 메시지를 무시한다. DodgeController는 EDT에서 현재 경기의 강아지 목록을 통째로 교체한다. DodgeView는 경기장 배경 위에 서버와 같은 칸 좌표로 5×5 격자를 그린다. DogWaveRenderer는 대기 중에는 출발선에 강아지만 표시하고 돌진 중에는 서버 좌표에 달리는 강아지를 그린다. 고양이는 강아지 위에 그린다. 새 경기 화면은 빈 목록으로 시작한다.
 
