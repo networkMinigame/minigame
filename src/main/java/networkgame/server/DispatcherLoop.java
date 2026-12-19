@@ -24,7 +24,7 @@ public final class DispatcherLoop implements Runnable {
     private final Lobby lobby = new Lobby();
     private final Heartbeat heartbeat = new Heartbeat();
     private final GameManager gameManager;
-    private final MatchRunner match;
+    private final MatchRunner matchRunner;
 
     DispatcherLoop(SessionManager sessionManager) {
         this(sessionManager, RandomGenerator.getDefault());
@@ -33,7 +33,7 @@ public final class DispatcherLoop implements Runnable {
     DispatcherLoop(SessionManager sessionManager, RandomGenerator random) {
         this.sessionManager = sessionManager;
         this.gameManager = new GameManager(random);
-        this.match = new MatchRunner(gameManager, lobby.joinedPlayers());
+        this.matchRunner = new MatchRunner(gameManager, lobby.joinedPlayers());
     }
 
     @Override
@@ -52,14 +52,14 @@ public final class DispatcherLoop implements Runnable {
     }
 
     void tick(long nowMillis) {
-        handleMatchTransition(match.cancelTimedOutLoading(nowMillis));
-        match.updateCurrentGame(nowMillis);
+        handleMatchTransition(matchRunner.cancelTimedOutLoading(nowMillis));
+        matchRunner.updateCurrentGame(nowMillis);
         processPendingEvents(nowMillis);
-        handleMatchTransition(match.startLoadedGame(nowMillis));
+        handleMatchTransition(matchRunner.startLoadedGame(nowMillis));
         disconnectTimedOut(nowMillis);
-        deliver(match.finishIfReady(nowMillis));
-        handleMatchTransition(match.advanceAfterResultIfDue(nowMillis));
-        deliver(match.gameStatesIfDue(nowMillis));
+        deliver(matchRunner.finishIfReady(nowMillis));
+        handleMatchTransition(matchRunner.advanceAfterResultIfDue(nowMillis));
+        deliver(matchRunner.gameStatesIfDue(nowMillis));
         deliver(heartbeat.pingIfDue(nowMillis));
     }
 
@@ -108,7 +108,7 @@ public final class DispatcherLoop implements Runnable {
         PlayerInfo departed = lobby.player(sessionId);
         deliver(lobby.leave(sessionId));
         if (departed != null) {
-            List<Outbound> cancelled = match.participantLeft(sessionId, departed.id());
+            List<Outbound> cancelled = matchRunner.participantLeft(sessionId, departed.id());
             deliver(cancelled);
             deliver(cancelled.isEmpty() ? lobby.readyState() : lobby.resetReadyState());
         }
@@ -143,8 +143,8 @@ public final class DispatcherLoop implements Runnable {
                 deliver(messages);
             }
             case ClientMsg.Move move -> lobby.move(sessionId, move);
-            case ClientMsg.GameMoveInput input -> match.forwardMoveInputToGame(sessionId, input);
-            case ClientMsg.TrainCount(int count) -> match.forwardTrainCount(sessionId, count);
+            case ClientMsg.GameMoveInput input -> matchRunner.forwardMoveInputToGame(sessionId, input);
+            case ClientMsg.TrainCount(int count) -> matchRunner.forwardTrainCount(sessionId, count);
             case ClientMsg.StartRequest ignored -> tryStartGame(sessionId, nowMillis);
             case ClientMsg.Ready ready -> deliver(lobby.changeReady(sessionId, ready.ready()));
             case ClientMsg.Chat ignored -> {}
@@ -154,7 +154,8 @@ public final class DispatcherLoop implements Runnable {
     }
 
     private void tryStartGame(long sessionId, long nowMillis) {
-        List<Outbound> load = lobby.canRequestStart(sessionId) ? match.tryStartGame(sessionId, nowMillis) : List.of();
+        List<Outbound> load =
+                lobby.canRequestStart(sessionId) ? matchRunner.tryStartGame(sessionId, nowMillis) : List.of();
         if (!load.isEmpty()) {
             // 같은 주기의 마지막 로비 이동은 화면이 바뀌기 전에 먼저 전달한다.
             deliverLobbyMovementNotifications("BEFORE_LOAD_GAME");

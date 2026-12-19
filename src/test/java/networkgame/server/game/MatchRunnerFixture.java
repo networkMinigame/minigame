@@ -13,17 +13,17 @@ import networkgame.server.session.Outbound;
 final class MatchRunnerFixture {
     static final long LOADING_DEADLINE = LoadingTiming.LOADING_TIMEOUT_MILLIS - LoadingTiming.MIN_LOADING_MILLIS;
     static final long SEND_INTERVAL = 33;
-    final SequencedMap<Long, PlayerInfo> joined = new LinkedHashMap<>();
-    final GameManager manager;
-    final MatchRunner match;
+    final SequencedMap<Long, PlayerInfo> joinedPlayers = new LinkedHashMap<>();
+    final GameManager gameManager;
+    final MatchRunner matchRunner;
 
     MatchRunnerFixture() {
         this(FixedIndexRandom.pickingDodge());
     }
 
     MatchRunnerFixture(FixedIndexRandom random) {
-        manager = new GameManager(random);
-        match = new MatchRunner(manager, joined);
+        gameManager = new GameManager(random);
+        matchRunner = new MatchRunner(gameManager, joinedPlayers);
     }
 
     static List<Long> recipients(Outbound outbound) {
@@ -31,33 +31,33 @@ final class MatchRunnerFixture {
     }
 
     List<Long> sessions() {
-        return List.copyOf(joined.keySet());
+        return List.copyOf(joinedPlayers.keySet());
     }
 
     List<Outbound> load(int count) {
         for (int id = 0; id < count; id++) {
-            joined.put(100L + id, new PlayerInfo(id, "참가자" + id, id, 836, 470, Direction.DOWN));
+            joinedPlayers.put(100L + id, new PlayerInfo(id, "참가자" + id, id, 836, 470, Direction.DOWN));
         }
-        return match.tryStartGame(100, -LoadingTiming.MIN_LOADING_MILLIS);
+        return matchRunner.tryStartGame(100, -LoadingTiming.MIN_LOADING_MILLIS);
     }
 
     void completeLoading(int count) {
         load(count);
-        sessions().forEach(id -> manager.completeLoading(id, 1));
+        sessions().forEach(id -> gameManager.completeLoading(id, 1));
     }
 
     List<Outbound> start(int count) {
         completeLoading(count);
-        return match.startLoadedGame(0);
+        return matchRunner.startLoadedGame(0);
     }
 
     List<Outbound> statesAt(long nowMillis) {
-        match.updateCurrentGame(nowMillis);
-        return match.gameStatesIfDue(nowMillis);
+        matchRunner.updateCurrentGame(nowMillis);
+        return matchRunner.gameStatesIfDue(nowMillis);
     }
 
     static ServerMsg message(Outbound outbound) {
-        return ((Outbound.Send) outbound).message();
+        return ((Outbound.Send) outbound).serverMsg();
     }
 
     List<GamePlayerState> playersAt(long nowMillis) {

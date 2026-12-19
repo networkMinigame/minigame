@@ -13,7 +13,7 @@ class LobbyLoggingTest {
     private final Lobby lobby = new Lobby();
 
     @AutoClose
-    private final LogCapture logs = new LogCapture(Lobby.class, Level.INFO);
+    private final LogCapture logCapture = new LogCapture(Lobby.class, Level.INFO);
 
     @Test
     @DisplayName("입장하지 않은 연결의 시작 거절 사유를 기록한다")
@@ -22,7 +22,7 @@ class LobbyLoggingTest {
         lobby.canRequestStart(100);
 
         // then
-        assertThat(logs.events()).anySatisfy(event -> {
+        assertThat(logCapture.events()).anySatisfy(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.INFO);
             assertThat(event.getFormattedMessage()).contains("게임 시작 거절", "sessionId=100", "reason=NOT_JOINED");
         });
@@ -38,7 +38,7 @@ class LobbyLoggingTest {
         lobby.canRequestStart(100);
 
         // then
-        assertThat(logs.events()).anySatisfy(event -> {
+        assertThat(logCapture.events()).anySatisfy(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.INFO);
             assertThat(event.getFormattedMessage()).contains("게임 시작 거절", "sessionId=100", "reason=NOT_ENOUGH_PLAYERS");
         });
@@ -55,7 +55,7 @@ class LobbyLoggingTest {
         lobby.canRequestStart(200);
 
         // then
-        assertThat(logs.events()).anySatisfy(event -> {
+        assertThat(logCapture.events()).anySatisfy(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.INFO);
             assertThat(event.getFormattedMessage())
                     .contains("게임 시작 거절", "sessionId=200", "playerId=1", "reason=NOT_HOST");

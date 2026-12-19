@@ -15,20 +15,20 @@ class DispatcherGameStateTest {
     private static final long STATE_INTERVAL_MILLIS = 33;
 
     @AutoClose
-    private final DispatcherFixture fixture = new DispatcherFixture();
+    private final DispatcherFixture dispatcherFixture = new DispatcherFixture();
 
     @Test
     @DisplayName("JOIN하지 않은 연결에는 경기 이동 상태를 보내지 않는다")
     void excludesUnjoinedConnection() {
         // given
-        List<ServerMsg> unjoined = fixture.connect(900);
-        fixture.startGameAtZero(100, 200);
+        List<ServerMsg> unjoined = dispatcherFixture.connect(900);
+        dispatcherFixture.startGameAtZero(100, 200);
 
         // when
-        fixture.loop.tick(STATE_INTERVAL_MILLIS);
+        dispatcherFixture.dispatcherLoop.tick(STATE_INTERVAL_MILLIS);
 
         // then
-        assertThat(fixture.messages(100)).anyMatch(ServerMsg.GameMoveState.class::isInstance);
+        assertThat(dispatcherFixture.messages(100)).anyMatch(ServerMsg.GameMoveState.class::isInstance);
         assertThat(unjoined).isEmpty();
     }
 
@@ -39,17 +39,17 @@ class DispatcherGameStateTest {
         prepareTimeout();
 
         // when
-        fixture.loop.tick(TIMEOUT_TICK);
+        dispatcherFixture.dispatcherLoop.tick(TIMEOUT_TICK);
 
         // then
-        assertThat(fixture.messages(100))
+        assertThat(dispatcherFixture.messages(100))
                 .filteredOn(ServerMsg.GameMoveState.class::isInstance)
                 .map(ServerMsg.GameMoveState.class::cast)
                 .singleElement()
                 .satisfies(serverMsg -> assertThat(serverMsg.players())
                         .extracting(GamePlayerState::id)
                         .containsExactly(0, 2));
-        assertThat(fixture.messages(200)).noneMatch(ServerMsg.GameMoveState.class::isInstance);
+        assertThat(dispatcherFixture.messages(200)).noneMatch(ServerMsg.GameMoveState.class::isInstance);
     }
 
     @Test
@@ -59,19 +59,19 @@ class DispatcherGameStateTest {
         prepareTimeout();
 
         // when
-        fixture.loop.tick(TIMEOUT_TICK);
+        dispatcherFixture.dispatcherLoop.tick(TIMEOUT_TICK);
 
         // then
-        assertThat(fixture.messages(200)).noneMatch(ServerMsg.DogWaveState.class::isInstance);
-        assertThat(fixture.messages(100)).anyMatch(ServerMsg.DogWaveState.class::isInstance);
+        assertThat(dispatcherFixture.messages(200)).noneMatch(ServerMsg.DogWaveState.class::isInstance);
+        assertThat(dispatcherFixture.messages(100)).anyMatch(ServerMsg.DogWaveState.class::isInstance);
     }
 
     private void prepareTimeout() {
-        fixture.startGameAtZero(100, 200, 300);
-        fixture.sessions.receive(100, new ClientMsg.Pong(0));
-        fixture.sessions.receive(300, new ClientMsg.Pong(0));
-        fixture.loop.tick(TIMEOUT_TICK - 1_000);
-        fixture.messages(100).clear();
-        fixture.messages(200).clear();
+        dispatcherFixture.startGameAtZero(100, 200, 300);
+        dispatcherFixture.sessionManager.receive(100, new ClientMsg.Pong(0));
+        dispatcherFixture.sessionManager.receive(300, new ClientMsg.Pong(0));
+        dispatcherFixture.dispatcherLoop.tick(TIMEOUT_TICK - 1_000);
+        dispatcherFixture.messages(100).clear();
+        dispatcherFixture.messages(200).clear();
     }
 }

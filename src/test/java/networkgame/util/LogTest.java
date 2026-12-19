@@ -19,17 +19,17 @@ import org.slf4j.LoggerFactory;
 
 class LogTest {
     private static final Logger log = LoggerFactory.getLogger(LogTest.class);
-    private final PrintStream originalOut = System.out;
-    private final ByteArrayOutputStream captured = new ByteArrayOutputStream();
+    private final PrintStream originalPrintStream = System.out;
+    private final ByteArrayOutputStream capturedOutputStream = new ByteArrayOutputStream();
 
     @BeforeEach
     void captureOut() {
-        System.setOut(new PrintStream(captured, true));
+        System.setOut(new PrintStream(capturedOutputStream, true));
     }
 
     @AfterEach
     void restoreOut() {
-        System.setOut(originalOut);
+        System.setOut(originalPrintStream);
     }
 
     @Test
@@ -45,7 +45,8 @@ class LogTest {
         LocalTime after = LocalTime.now(ZoneId.systemDefault());
 
         // then
-        String line = captured.toString(StandardCharsets.UTF_8)
+        String line = capturedOutputStream
+                .toString(StandardCharsets.UTF_8)
                 .replaceAll("\\x1b\\[[0-9;]*m", "")
                 .strip();
         Matcher m = Pattern.compile(

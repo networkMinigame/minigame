@@ -16,7 +16,7 @@ public final class SessionManager {
 
     /** 수신 메시지와 연결 종료를 동일한 큐에 담는 서버 내부 이벤트다. */
     public sealed interface Event {
-        record Received(long sessionId, ClientMsg message) implements Event {}
+        record Received(long sessionId, ClientMsg clientMsg) implements Event {}
 
         record Leave(long sessionId) implements Event {}
     }

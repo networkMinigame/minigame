@@ -17,12 +17,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class LobbyTest {
     private final Lobby lobby = new Lobby();
-    private final ClientMsg.Join first = new ClientMsg.Join("모카", 0);
-    private final ClientMsg.Join second = new ClientMsg.Join("구름", 1);
+    private final ClientMsg.Join firstJoin = new ClientMsg.Join("모카", 0);
+    private final ClientMsg.Join secondJoin = new ClientMsg.Join("구름", 1);
 
     private void joinHostAndGuest() {
-        lobby.join(100, first);
-        lobby.join(200, second);
+        lobby.join(100, firstJoin);
+        lobby.join(200, secondJoin);
     }
 
     @Test
@@ -32,7 +32,7 @@ class LobbyTest {
         PlayerInfo host = new PlayerInfo(0, "모카", 0, 836, 470, Direction.DOWN);
 
         // when
-        List<Outbound> initial = lobby.join(100, first);
+        List<Outbound> initial = lobby.join(100, firstJoin);
 
         // then
         assertThat(initial).startsWith(Outbound.Send.to(100, new ServerMsg.Welcome(0, List.of(host))));
@@ -42,11 +42,11 @@ class LobbyTest {
     @DisplayName("두 번째 입장 때 WELCOME, JOINED, READY_STATE의 대상과 순서를 정한다")
     void notifiesOnGuestJoin() {
         // given
-        lobby.join(100, first);
+        lobby.join(100, firstJoin);
         PlayerInfo guest = new PlayerInfo(1, "구름", 1, 956, 470, Direction.DOWN);
 
         // when
-        List<Outbound> joined = lobby.join(200, second);
+        List<Outbound> joined = lobby.join(200, secondJoin);
 
         // then
         assertThat(joined)
@@ -121,10 +121,10 @@ class LobbyTest {
     @DisplayName("중복 이름으로 거절된 세션에는 REJECT만 보낸다")
     void rejectsOnlyApplicant() {
         // given
-        lobby.join(100, first);
+        lobby.join(100, firstJoin);
 
         // when
-        List<Outbound> rejected = lobby.join(200, first);
+        List<Outbound> rejected = lobby.join(200, firstJoin);
 
         // then
         assertThat(rejected).containsExactly(new Outbound.Reject(200, RejectReason.NAME_TAKEN));
@@ -189,8 +189,8 @@ class LobbyTest {
     @DisplayName("큰 세션 ID도 본인을 빼고 마지막 이동만 한 번 알린다")
     void sendsLastMoveToOthers() {
         // given
-        lobby.join(500, first);
-        lobby.join(200, second);
+        lobby.join(500, firstJoin);
+        lobby.join(200, secondJoin);
         lobby.move(500, new ClientMsg.Move(829, 463, Direction.LEFT));
         lobby.move(500, new ClientMsg.Move(839, 463, Direction.RIGHT));
 

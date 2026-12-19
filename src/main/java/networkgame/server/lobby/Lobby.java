@@ -18,8 +18,8 @@ import org.slf4j.LoggerFactory;
 public final class Lobby {
     private static final Logger log = LoggerFactory.getLogger(Lobby.class);
     private final PlayerManager playerManager = new PlayerManager();
-    private final LobbyHostAndReady hostAndReady = new LobbyHostAndReady();
-    private final Set<Long> rejectedSessions = new HashSet<>();
+    private final LobbyHostAndReady lobbyHostAndReady = new LobbyHostAndReady();
+    private final Set<Long> rejectedSessionIds = new HashSet<>();
 
     public List<Long> sessionIds() {
         return playerManager.sessionIds();
@@ -35,7 +35,7 @@ public final class Lobby {
     }
 
     public boolean wasRejected(long sessionId) {
-        return rejectedSessions.contains(sessionId);
+        return rejectedSessionIds.contains(sessionId);
     }
 
     public List<Outbound> rejectDuringGame(long sessionId) {
@@ -46,7 +46,7 @@ public final class Lobby {
     }
 
     private List<Outbound> reject(long sessionId, RejectReason reason) {
-        rejectedSessions.add(sessionId);
+        rejectedSessionIds.add(sessionId);
         return List.of(new Outbound.Reject(sessionId, reason));
     }
 
@@ -65,7 +65,7 @@ public final class Lobby {
         }
 
         log.info("로비 입장 sessionId={} playerId={} assignedCharacter={}", sessionId, player.id(), player.character());
-        hostAndReady.joinNotReady(player.id());
+        lobbyHostAndReady.joinNotReady(player.id());
         return joinMessages(sessionId, player);
     }
 
@@ -84,12 +84,12 @@ public final class Lobby {
     }
 
     public List<Outbound> leave(long sessionId) {
-        rejectedSessions.remove(sessionId);
+        rejectedSessionIds.remove(sessionId);
         PlayerInfo departed = playerManager.remove(sessionId);
         if (departed == null) {
             return List.of();
         }
-        hostAndReady.leave(departed.id());
+        lobbyHostAndReady.leave(departed.id());
         log.info("로비 퇴장 sessionId={} playerId={}", sessionId, departed.id());
         return List.of(toJoinedPlayers(new ServerMsg.Left(departed.id())));
     }
@@ -100,7 +100,7 @@ public final class Lobby {
             log.info("게임 시작 거절 sessionId={} reason=NOT_JOINED", sessionId);
             return false;
         }
-        LobbyHostAndReady.StartCheck check = hostAndReady.checkStartRequestFrom(requester.id());
+        LobbyHostAndReady.StartCheck check = lobbyHostAndReady.checkStartRequestFrom(requester.id());
         if (check != LobbyHostAndReady.StartCheck.ALLOWED) {
             log.info("게임 시작 거절 sessionId={} playerId={} reason={}", sessionId, requester.id(), check);
             return false;
@@ -109,7 +109,7 @@ public final class Lobby {
     }
 
     public List<Outbound> resetReadyState() {
-        hostAndReady.resetGuestsToNotReady();
+        lobbyHostAndReady.resetGuestsToNotReady();
         return readyState();
     }
 
@@ -129,15 +129,15 @@ public final class Lobby {
     private ReadyChange applyReadyRequest(long sessionId, boolean ready) {
         PlayerInfo player = playerManager.findBySessionId(sessionId);
         ReadyChange change =
-                player == null ? ReadyChange.NOT_JOINED : hostAndReady.changeGuestReady(player.id(), ready);
+                player == null ? ReadyChange.NOT_JOINED : lobbyHostAndReady.changeGuestReady(player.id(), ready);
         return change;
     }
 
     /** 현재 방장과 준비 목록을 입장자 전원에게 보낸다. 입장자가 없으면 보내지 않는다. */
     public List<Outbound> readyState() {
-        return hostAndReady.hostId().stream()
-                .mapToObj(hostId ->
-                        toJoinedPlayers(new ServerMsg.ReadyState(hostId, hostAndReady.readyOrHostIdsInEntryOrder())))
+        return lobbyHostAndReady.hostId().stream()
+                .mapToObj(hostId -> toJoinedPlayers(
+                        new ServerMsg.ReadyState(hostId, lobbyHostAndReady.readyOrHostIdsInEntryOrder())))
                 .toList();
     }
 

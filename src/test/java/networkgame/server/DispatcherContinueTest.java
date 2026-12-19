@@ -24,25 +24,25 @@ class DispatcherContinueTest {
     private static final long RESULT_END = TRAIN_END + 5_000;
 
     @AutoClose
-    private final DispatcherFixture fixture = new DispatcherFixture(FixedIndexRandom.pickingTrain());
+    private final DispatcherFixture dispatcherFixture = new DispatcherFixture(FixedIndexRandom.pickingTrain());
 
     @Test
     @DisplayName("경기 중 응답이 끊긴 세션을 기록하고 남은 참가자에게 퇴장과 결과를 순서대로 알린다")
     void recordsTimeoutBeforeResult() {
         // given
-        fixture.startGameAtZero(HOST, GUEST, DEPARTED);
-        fixture.sessions.receive(HOST, new ClientMsg.Pong(0));
-        fixture.sessions.receive(GUEST, new ClientMsg.Pong(0));
+        dispatcherFixture.startGameAtZero(HOST, GUEST, DEPARTED);
+        dispatcherFixture.sessionManager.receive(HOST, new ClientMsg.Pong(0));
+        dispatcherFixture.sessionManager.receive(GUEST, new ClientMsg.Pong(0));
         try (var log = new LogCapture(MatchRunner.class, Level.INFO)) {
             // when
-            fixture.loop.tick(TRAIN_END);
+            dispatcherFixture.dispatcherLoop.tick(TRAIN_END);
 
             // then
             assertThat(log.events())
                     .anyMatch(event -> event.getFormattedMessage().contains("phase=PLAYING sessionId=300"));
-            assertThat(fixture.isClosed(DEPARTED)).isTrue();
+            assertThat(dispatcherFixture.isClosed(DEPARTED)).isTrue();
             for (long id : List.of(HOST, GUEST)) {
-                assertThat(fixture.messages(id))
+                assertThat(dispatcherFixture.messages(id))
                         .filteredOn(msg -> msg instanceof ServerMsg.Left || msg instanceof ServerMsg.GameResult)
                         .hasExactlyElementsOfTypes(ServerMsg.Left.class, ServerMsg.GameResult.class);
             }
@@ -56,14 +56,14 @@ class DispatcherContinueTest {
         finishTrainAfterDeparture();
 
         // when
-        fixture.loop.tick(RESULT_END);
+        dispatcherFixture.dispatcherLoop.tick(RESULT_END);
 
         // then
         for (long id : List.of(HOST, GUEST)) {
-            assertThat(fixture.messages(id)).containsOnlyOnce(new ServerMsg.LoadGame(2, MiniGameType.DODGE));
+            assertThat(dispatcherFixture.messages(id)).containsOnlyOnce(new ServerMsg.LoadGame(2, MiniGameType.DODGE));
         }
-        fixture.completeLoading(2, RESULT_END + LoadingTiming.MIN_LOADING_MILLIS, HOST, GUEST);
-        assertThat(fixture.firstMessage(HOST, ServerMsg.Start.class).players())
+        dispatcherFixture.completeLoading(2, RESULT_END + LoadingTiming.MIN_LOADING_MILLIS, HOST, GUEST);
+        assertThat(dispatcherFixture.firstMessage(HOST, ServerMsg.Start.class).players())
                 .extracting(GamePlayerInfo::id)
                 .containsExactly(0, 1);
     }
@@ -73,25 +73,27 @@ class DispatcherContinueTest {
     void returnsToLobbyWithOnePlayer() {
         // given
         finishTrainAfterDeparture();
-        fixture.sessions.leave(GUEST);
+        dispatcherFixture.sessionManager.leave(GUEST);
 
         // when
-        fixture.loop.tick(RESULT_END);
+        dispatcherFixture.dispatcherLoop.tick(RESULT_END);
 
         // then
-        assertThat(fixture.messages(HOST)).noneMatch(ServerMsg.LoadGame.class::isInstance);
-        assertThat(fixture.firstMessage(HOST, ServerMsg.LobbyReturned.class).players())
+        assertThat(dispatcherFixture.messages(HOST)).noneMatch(ServerMsg.LoadGame.class::isInstance);
+        assertThat(dispatcherFixture
+                        .firstMessage(HOST, ServerMsg.LobbyReturned.class)
+                        .players())
                 .extracting(PlayerInfo::id)
                 .containsExactly(0);
     }
 
     private void finishTrainAfterDeparture() {
-        fixture.startGameAtZero(HOST, GUEST, DEPARTED);
-        fixture.sessions.leave(DEPARTED);
-        fixture.sessions.receive(HOST, new ClientMsg.Pong(0));
-        fixture.sessions.receive(GUEST, new ClientMsg.Pong(0));
-        fixture.loop.tick(TRAIN_END);
-        fixture.messages(HOST).clear();
-        fixture.messages(GUEST).clear();
+        dispatcherFixture.startGameAtZero(HOST, GUEST, DEPARTED);
+        dispatcherFixture.sessionManager.leave(DEPARTED);
+        dispatcherFixture.sessionManager.receive(HOST, new ClientMsg.Pong(0));
+        dispatcherFixture.sessionManager.receive(GUEST, new ClientMsg.Pong(0));
+        dispatcherFixture.dispatcherLoop.tick(TRAIN_END);
+        dispatcherFixture.messages(HOST).clear();
+        dispatcherFixture.messages(GUEST).clear();
     }
 }

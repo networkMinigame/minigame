@@ -19,7 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class MatchRunnerMovementTest {
-    private final MatchRunnerFixture fixture = new MatchRunnerFixture();
+    private final MatchRunnerFixture matchRunnerFixture = new MatchRunnerFixture();
     private static final long ONE_CELL_MILLIS = 500;
 
     @ParameterizedTest
@@ -27,13 +27,14 @@ class MatchRunnerMovementTest {
     @DisplayName("세션 ID에 해당하는 참가자만 움직인다")
     void routesMovement(int count) {
         // given
-        fixture.start(count);
-        List<GamePlayerState> before = fixture.manager.playingGame().playerMoveStates();
-        fixture.match.forwardMoveInputToGame(
-                fixture.sessions().getLast(), new ClientMsg.GameMoveInput(Set.of(Direction.UP)));
+        matchRunnerFixture.start(count);
+        List<GamePlayerState> before =
+                matchRunnerFixture.gameManager.playingGame().playerMoveStates();
+        matchRunnerFixture.matchRunner.forwardMoveInputToGame(
+                matchRunnerFixture.sessions().getLast(), new ClientMsg.GameMoveInput(Set.of(Direction.UP)));
 
         // when
-        List<GamePlayerState> after = fixture.playersAt(ONE_CELL_MILLIS);
+        List<GamePlayerState> after = matchRunnerFixture.playersAt(ONE_CELL_MILLIS);
 
         // then
         assertThat(after.subList(0, count - 1)).isEqualTo(before.subList(0, count - 1));
@@ -44,12 +45,14 @@ class MatchRunnerMovementTest {
     @DisplayName("미입장자의 이동 입력을 무시한다")
     void ignoresUnjoinedInput() {
         // given
-        fixture.start(2);
-        List<GamePlayerState> before = fixture.manager.playingGame().playerMoveStates();
-        fixture.match.forwardMoveInputToGame(900, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+        matchRunnerFixture.start(2);
+        List<GamePlayerState> before =
+                matchRunnerFixture.gameManager.playingGame().playerMoveStates();
+        matchRunnerFixture.matchRunner.forwardMoveInputToGame(
+                900, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
 
         // when
-        List<GamePlayerState> after = fixture.playersAt(ONE_CELL_MILLIS);
+        List<GamePlayerState> after = matchRunnerFixture.playersAt(ONE_CELL_MILLIS);
 
         // then
         assertThat(after).isEqualTo(before);
@@ -59,31 +62,38 @@ class MatchRunnerMovementTest {
     @DisplayName("같은 시각으로 다시 갱신해도 이동하지 않는다")
     void doesNotAdvanceTwice() {
         // given
-        fixture.start(2);
+        matchRunnerFixture.start(2);
         moveRight();
-        fixture.match.updateCurrentGame(ONE_CELL_MILLIS);
-        List<GamePlayerState> before = fixture.manager.playingGame().playerMoveStates();
+        matchRunnerFixture.matchRunner.updateCurrentGame(ONE_CELL_MILLIS);
+        List<GamePlayerState> before =
+                matchRunnerFixture.gameManager.playingGame().playerMoveStates();
 
         // when
-        fixture.match.updateCurrentGame(ONE_CELL_MILLIS);
+        matchRunnerFixture.matchRunner.updateCurrentGame(ONE_CELL_MILLIS);
 
         // then
-        assertThat(fixture.manager.playingGame().playerMoveStates()).isEqualTo(before);
+        assertThat(matchRunnerFixture.gameManager.playingGame().playerMoveStates())
+                .isEqualTo(before);
     }
 
     @Test
     @DisplayName("첫 이동에 로딩 대기 시간을 포함하지 않는다")
     void startsClockOnStart() {
         // given
-        fixture.completeLoading(2);
+        matchRunnerFixture.completeLoading(2);
         long startedAt = 4_000;
-        fixture.match.startLoadedGame(startedAt);
-        double startX =
-                fixture.manager.playingGame().playerMoveStates().getFirst().x();
+        matchRunnerFixture.matchRunner.startLoadedGame(startedAt);
+        double startX = matchRunnerFixture
+                .gameManager
+                .playingGame()
+                .playerMoveStates()
+                .getFirst()
+                .x();
         moveRight();
 
         // when
-        GamePlayerState player = fixture.playersAt(startedAt + ONE_CELL_MILLIS).getFirst();
+        GamePlayerState player =
+                matchRunnerFixture.playersAt(startedAt + ONE_CELL_MILLIS).getFirst();
 
         // then
         assertThat(player.x()).isEqualTo(startX + 1);
@@ -93,13 +103,15 @@ class MatchRunnerMovementTest {
     @DisplayName("방향키를 놓으면 이동을 멈춘다")
     void stopsOnRelease() {
         // given
-        fixture.start(2);
+        matchRunnerFixture.start(2);
         moveRight();
-        double previousX = fixture.playersAt(ONE_CELL_MILLIS).getFirst().x();
-        fixture.match.forwardMoveInputToGame(100, new ClientMsg.GameMoveInput(Set.of()));
+        double previousX =
+                matchRunnerFixture.playersAt(ONE_CELL_MILLIS).getFirst().x();
+        matchRunnerFixture.matchRunner.forwardMoveInputToGame(100, new ClientMsg.GameMoveInput(Set.of()));
 
         // when
-        GamePlayerState player = fixture.playersAt(2 * ONE_CELL_MILLIS).getFirst();
+        GamePlayerState player =
+                matchRunnerFixture.playersAt(2 * ONE_CELL_MILLIS).getFirst();
 
         // then
         assertThat(player.x()).isEqualTo(previousX);
@@ -110,15 +122,15 @@ class MatchRunnerMovementTest {
     @DisplayName("퇴장 시각을 탈락 기록에 남긴다")
     void recordsDeparture(long nowMillis) {
         // given
-        fixture.start(3);
-        fixture.match.updateCurrentGame(nowMillis);
-        fixture.joined.remove(101L);
+        matchRunnerFixture.start(3);
+        matchRunnerFixture.matchRunner.updateCurrentGame(nowMillis);
+        matchRunnerFixture.joinedPlayers.remove(101L);
 
         // when
-        fixture.match.participantLeft(101, 1);
+        matchRunnerFixture.matchRunner.participantLeft(101, 1);
 
         // then
-        DodgeMatch dodge = (DodgeMatch) fixture.manager.playingGame();
+        DodgeMatch dodge = (DodgeMatch) matchRunnerFixture.gameManager.playingGame();
         assertThat(dodge.eliminationTimes()).containsOnlyKeys(1).containsEntry(1, nowMillis);
     }
 
@@ -129,7 +141,7 @@ class MatchRunnerMovementTest {
         departDuringThreePlayerGame();
 
         // when
-        List<Outbound> states = fixture.match.gameStatesIfDue(SEND_INTERVAL);
+        List<Outbound> states = matchRunnerFixture.matchRunner.gameStatesIfDue(SEND_INTERVAL);
 
         // then
         assertThat(states)
@@ -144,7 +156,7 @@ class MatchRunnerMovementTest {
         departDuringThreePlayerGame();
 
         // when
-        List<Outbound> states = fixture.match.gameStatesIfDue(SEND_INTERVAL);
+        List<Outbound> states = matchRunnerFixture.matchRunner.gameStatesIfDue(SEND_INTERVAL);
 
         // then
         ServerMsg.GameMoveState moves = (ServerMsg.GameMoveState) message(states.getFirst());
@@ -152,13 +164,14 @@ class MatchRunnerMovementTest {
     }
 
     private void moveRight() {
-        fixture.match.forwardMoveInputToGame(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
+        matchRunnerFixture.matchRunner.forwardMoveInputToGame(
+                100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
     }
 
     private void departDuringThreePlayerGame() {
-        fixture.start(3);
-        fixture.match.updateCurrentGame(SEND_INTERVAL);
-        fixture.joined.remove(101L);
-        fixture.match.participantLeft(101, 1);
+        matchRunnerFixture.start(3);
+        matchRunnerFixture.matchRunner.updateCurrentGame(SEND_INTERVAL);
+        matchRunnerFixture.joinedPlayers.remove(101L);
+        matchRunnerFixture.matchRunner.participantLeft(101, 1);
     }
 }

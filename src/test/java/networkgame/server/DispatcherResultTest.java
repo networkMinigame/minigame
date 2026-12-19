@@ -30,19 +30,19 @@ class DispatcherResultTest {
     private static final int WAVES_UNTIL_BOTH_PLAYERS_FALL = 3;
 
     @AutoClose
-    private final DispatcherFixture fixture = new DispatcherFixture();
+    private final DispatcherFixture dispatcherFixture = new DispatcherFixture();
 
     @Test
     @DisplayName("같은 주기에 전원이 퇴장하면 경기 상태를 정리하고 새 참가자를 받는다")
     void returnsToLobbyWhenEveryoneLeavesInOneTick() {
         // given
-        fixture.startGameAtZero(100, 200);
-        fixture.sessions.leave(100);
-        fixture.sessions.leave(200);
-        fixture.loop.tick(RESULT_TICK_MILLIS);
+        dispatcherFixture.startGameAtZero(100, 200);
+        dispatcherFixture.sessionManager.leave(100);
+        dispatcherFixture.sessionManager.leave(200);
+        dispatcherFixture.dispatcherLoop.tick(RESULT_TICK_MILLIS);
 
         // when
-        List<ServerMsg> received = fixture.joinAt(900, "새참가자", 0, RESULT_TICK_MILLIS + 1);
+        List<ServerMsg> received = dispatcherFixture.joinAt(900, "새참가자", 0, RESULT_TICK_MILLIS + 1);
 
         // then
         assertThat(received).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
@@ -52,15 +52,15 @@ class DispatcherResultTest {
     @DisplayName("결과 단계에서 마지막 참가자가 나가도 경기 상태를 정리하고 새 참가자를 받는다")
     void returnsToLobbyWhenWinnerLeavesResultPhase() {
         // given
-        fixture.startGameAtZero(100, 200);
-        fixture.sessions.leave(200);
-        fixture.loop.tick(RESULT_TICK_MILLIS);
+        dispatcherFixture.startGameAtZero(100, 200);
+        dispatcherFixture.sessionManager.leave(200);
+        dispatcherFixture.dispatcherLoop.tick(RESULT_TICK_MILLIS);
 
-        fixture.sessions.leave(100);
-        fixture.loop.tick(2 * RESULT_TICK_MILLIS);
+        dispatcherFixture.sessionManager.leave(100);
+        dispatcherFixture.dispatcherLoop.tick(2 * RESULT_TICK_MILLIS);
 
         // when
-        List<ServerMsg> received = fixture.joinAt(900, "새참가자", 0, 2 * RESULT_TICK_MILLIS + 1);
+        List<ServerMsg> received = dispatcherFixture.joinAt(900, "새참가자", 0, 2 * RESULT_TICK_MILLIS + 1);
 
         // then
         assertThat(received).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
@@ -70,18 +70,18 @@ class DispatcherResultTest {
     @DisplayName("연결이 남은 참가자에게만 결과를 전송한다")
     void sendsFinalResultOnlyToConnectedParticipant() {
         // given
-        List<ServerMsg> unjoined = fixture.connect(900);
-        fixture.startGameAtZero(100, 200, 300);
-        fixture.sessions.leave(200);
-        fixture.sessions.leave(300);
+        List<ServerMsg> unjoined = dispatcherFixture.connect(900);
+        dispatcherFixture.startGameAtZero(100, 200, 300);
+        dispatcherFixture.sessionManager.leave(200);
+        dispatcherFixture.sessionManager.leave(300);
 
         // when
-        fixture.loop.tick(RESULT_TICK_MILLIS);
+        dispatcherFixture.dispatcherLoop.tick(RESULT_TICK_MILLIS);
 
         // then
-        assertThat(fixture.messages(100)).anyMatch(ServerMsg.GameResult.class::isInstance);
-        assertThat(fixture.messages(200)).noneMatch(ServerMsg.GameResult.class::isInstance);
-        assertThat(fixture.messages(300)).noneMatch(ServerMsg.GameResult.class::isInstance);
+        assertThat(dispatcherFixture.messages(100)).anyMatch(ServerMsg.GameResult.class::isInstance);
+        assertThat(dispatcherFixture.messages(200)).noneMatch(ServerMsg.GameResult.class::isInstance);
+        assertThat(dispatcherFixture.messages(300)).noneMatch(ServerMsg.GameResult.class::isInstance);
         assertThat(unjoined).noneMatch(ServerMsg.GameResult.class::isInstance);
     }
 
@@ -98,17 +98,17 @@ class DispatcherResultTest {
             first.setSoTimeout(3_000);
             second.setSoTimeout(3_000);
             try {
-                new Session(listener.accept(), 100, game.sessions).start();
-                new Session(listener.accept(), 200, game.sessions).start();
+                new Session(listener.accept(), 100, game.sessionManager).start();
+                new Session(listener.accept(), 200, game.sessionManager).start();
 
                 // when
                 long resultAt = WAVES_UNTIL_BOTH_PLAYERS_FALL * DODGE_WAVE_INTERVAL_MILLIS;
                 for (long time = DODGE_WAVE_INTERVAL_MILLIS; time <= resultAt; time += DODGE_WAVE_INTERVAL_MILLIS) {
-                    game.sessions.receive(100, new ClientMsg.Pong(0));
-                    game.sessions.receive(200, new ClientMsg.Pong(0));
-                    game.loop.tick(time);
+                    game.sessionManager.receive(100, new ClientMsg.Pong(0));
+                    game.sessionManager.receive(200, new ClientMsg.Pong(0));
+                    game.dispatcherLoop.tick(time);
                 }
-                game.loop.tick(resultAt + EXPECTED_RESULT_DISPLAY_MILLIS);
+                game.dispatcherLoop.tick(resultAt + EXPECTED_RESULT_DISPLAY_MILLIS);
 
                 // then
                 ServerMsg.GameResult expected = new ServerMsg.GameResult(
@@ -117,7 +117,7 @@ class DispatcherResultTest {
                 assertThat(readResultsBeforeNextGame(first)).containsExactly(expected);
                 assertThat(readResultsBeforeNextGame(second)).containsExactly(expected);
             } finally {
-                game.sessions.closeAll();
+                game.sessionManager.closeAll();
             }
         }
     }
@@ -170,7 +170,7 @@ class DispatcherResultTest {
         List<ServerMsg> remaining = finishDodgeAfterGuestLeaves();
 
         // when
-        fixture.loop.tick(RESULT_DISPLAY_END_AFTER_DEPARTURE);
+        dispatcherFixture.dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_DEPARTURE);
 
         // then
         assertThat(remaining)
@@ -184,20 +184,20 @@ class DispatcherResultTest {
     void acceptsNewPlayerAfterReturningToLobby() {
         // given
         finishDodgeAfterGuestLeaves();
-        fixture.loop.tick(RESULT_DISPLAY_END_AFTER_DEPARTURE);
+        dispatcherFixture.dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_DEPARTURE);
 
         // when
-        List<ServerMsg> received = fixture.joinAt(900, "새참가자", 0, RESULT_DISPLAY_END_AFTER_DEPARTURE + 1);
+        List<ServerMsg> received = dispatcherFixture.joinAt(900, "새참가자", 0, RESULT_DISPLAY_END_AFTER_DEPARTURE + 1);
 
         // then
         assertThat(received).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
     }
 
     private List<ServerMsg> finishDodgeAfterGuestLeaves() {
-        fixture.startGameAtZero(100, 200);
-        fixture.sessions.leave(200);
-        fixture.loop.tick(RESULT_TICK_MILLIS);
-        List<ServerMsg> remaining = fixture.messages(100);
+        dispatcherFixture.startGameAtZero(100, 200);
+        dispatcherFixture.sessionManager.leave(200);
+        dispatcherFixture.dispatcherLoop.tick(RESULT_TICK_MILLIS);
+        List<ServerMsg> remaining = dispatcherFixture.messages(100);
         remaining.clear();
         return remaining;
     }

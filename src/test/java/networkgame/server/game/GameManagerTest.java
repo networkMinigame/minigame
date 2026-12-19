@@ -20,7 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class GameManagerTest {
-    private final GameManager manager = new GameManager(FixedIndexRandom.pickingDodge());
+    private final GameManager gameManager = new GameManager(FixedIndexRandom.pickingDodge());
     private final List<PlayerInfo> players = List.of(
             new PlayerInfo(3, "Dong9", 2, 836, 470, Direction.DOWN),
             new PlayerInfo(1, "박지호", 0, 956, 470, Direction.LEFT));
@@ -30,10 +30,10 @@ class GameManagerTest {
     @DisplayName("로비에서는 진행 중인 경기를 반환하지 않는다")
     void hasNoPlayingGameInLobby() {
         // given
-        GameManager manager = new GameManager();
+        GameManager gameManager = new GameManager();
 
         // when
-        MiniGame playingGame = manager.playingGame();
+        MiniGame playingGame = gameManager.playingGame();
 
         // then
         assertThat(playingGame).isNull();
@@ -43,11 +43,11 @@ class GameManagerTest {
     @DisplayName("경기 객체가 생성되어 있어도 로딩 중에는 진행 중인 경기를 반환하지 않는다")
     void hidesGameWhileLoading() {
         // given
-        manager.tryStartGame(100, players, sessionIds, 0);
-        MiniGame preparedGame = manager.currentGame();
+        gameManager.tryStartGame(100, players, sessionIds, 0);
+        MiniGame preparedGame = gameManager.currentGame();
 
         // when
-        MiniGame playingGame = manager.playingGame();
+        MiniGame playingGame = gameManager.playingGame();
 
         // then
         assertThat(preparedGame).isNotNull();
@@ -58,15 +58,17 @@ class GameManagerTest {
     @DisplayName("경기 시작 후에는 생성한 경기를 진행 중인 경기로 반환한다")
     void returnsStartedGame() {
         // given
-        long loadingId =
-                manager.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
-        manager.completeLoading(100, loadingId);
-        manager.completeLoading(200, loadingId);
-        manager.startLoadedGame(2_000);
-        MiniGame preparedGame = manager.currentGame();
+        long loadingId = gameManager
+                .tryStartGame(100, players, sessionIds, 0)
+                .orElseThrow()
+                .loadingId();
+        gameManager.completeLoading(100, loadingId);
+        gameManager.completeLoading(200, loadingId);
+        gameManager.startLoadedGame(2_000);
+        MiniGame preparedGame = gameManager.currentGame();
 
         // when
-        MiniGame playingGame = manager.playingGame();
+        MiniGame playingGame = gameManager.playingGame();
 
         // then
         assertThat(playingGame).isSameAs(preparedGame);
@@ -79,11 +81,11 @@ class GameManagerTest {
         long nowMillis = 0;
 
         // when
-        Optional<ServerMsg.LoadGame> result = manager.tryStartGame(100, players, sessionIds, nowMillis);
+        Optional<ServerMsg.LoadGame> result = gameManager.tryStartGame(100, players, sessionIds, nowMillis);
 
         // then
         assertThat(result).contains(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
-        assertThat(manager.phase()).isEqualTo(GamePhase.LOADING);
+        assertThat(gameManager.phase()).isEqualTo(GamePhase.LOADING);
     }
 
     @Test
@@ -158,34 +160,36 @@ class GameManagerTest {
     @DisplayName("전원 로딩 완료 후 실제 참가자 정보와 경기 시작 좌표를 반환한다")
     void createsStartingMessageAfterLoading() {
         // given
-        long loadingId =
-                manager.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
-        manager.completeLoading(100, loadingId);
-        manager.completeLoading(200, loadingId);
+        long loadingId = gameManager
+                .tryStartGame(100, players, sessionIds, 0)
+                .orElseThrow()
+                .loadingId();
+        gameManager.completeLoading(100, loadingId);
+        gameManager.completeLoading(200, loadingId);
 
         // when
-        Optional<ServerMsg.Start> result = manager.startLoadedGame(2_000);
+        Optional<ServerMsg.Start> result = gameManager.startLoadedGame(2_000);
 
         // then
         assertThat(result)
                 .contains(new ServerMsg.Start(List.of(
                         new GamePlayerInfo(3, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5))));
-        assertThat(manager.phase()).isEqualTo(GamePhase.PLAYING);
+        assertThat(gameManager.phase()).isEqualTo(GamePhase.PLAYING);
     }
 
     @Test
     @DisplayName("중복 시작은 새 로딩 메시지를 만들지 않고 기존 경기를 유지한다")
     void preservesCreatedMatch() {
         // given
-        manager.tryStartGame(100, players, sessionIds, 0);
-        MiniGame original = manager.currentGame();
+        gameManager.tryStartGame(100, players, sessionIds, 0);
+        MiniGame original = gameManager.currentGame();
 
         // when
-        Optional<ServerMsg.LoadGame> result = manager.tryStartGame(200, players, sessionIds, 1);
+        Optional<ServerMsg.LoadGame> result = gameManager.tryStartGame(200, players, sessionIds, 1);
 
         // then
         assertThat(result).isEmpty();
-        assertThat(manager.currentGame()).isSameAs(original);
+        assertThat(gameManager.currentGame()).isSameAs(original);
     }
 
     @Test
@@ -195,12 +199,12 @@ class GameManagerTest {
         List<PlayerInfo> onePlayer = List.of(players.getFirst());
 
         // when
-        Optional<ServerMsg.LoadGame> result = manager.tryStartGame(100, onePlayer, List.of(100L), 0);
+        Optional<ServerMsg.LoadGame> result = gameManager.tryStartGame(100, onePlayer, List.of(100L), 0);
 
         // then
         assertThat(result).isEmpty();
-        assertThat(manager.currentGame()).isNull();
-        assertThat(manager.phase()).isEqualTo(GamePhase.LOBBY);
+        assertThat(gameManager.currentGame()).isNull();
+        assertThat(gameManager.phase()).isEqualTo(GamePhase.LOBBY);
     }
 
     @Test
@@ -210,67 +214,73 @@ class GameManagerTest {
         List<PlayerInfo> duplicates = List.of(players.getFirst(), players.getFirst());
 
         // when
-        Throwable thrown = catchThrowable(() -> manager.tryStartGame(100, duplicates, sessionIds, 0));
+        Throwable thrown = catchThrowable(() -> gameManager.tryStartGame(100, duplicates, sessionIds, 0));
 
         // then
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
-        assertThat(manager.currentGame()).isNull();
-        assertThat(manager.phase()).isEqualTo(GamePhase.LOBBY);
+        assertThat(gameManager.currentGame()).isNull();
+        assertThat(gameManager.phase()).isEqualTo(GamePhase.LOBBY);
     }
 
     @Test
     @DisplayName("로딩 시간 초과 취소 시 경기 모델을 제거한다")
     void clearsMatchWhenLoadingTimesOut() {
         // given
-        long loadingId =
-                manager.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
+        long loadingId = gameManager
+                .tryStartGame(100, players, sessionIds, 0)
+                .orElseThrow()
+                .loadingId();
 
         // when
         Optional<ServerMsg.LoadingCancelled> result =
-                manager.cancelLoadingIfTimedOut(LoadingTiming.LOADING_TIMEOUT_MILLIS);
+                gameManager.cancelLoadingIfTimedOut(LoadingTiming.LOADING_TIMEOUT_MILLIS);
 
         // then
         assertThat(result).contains(new ServerMsg.LoadingCancelled(loadingId));
-        assertThat(manager.currentGame()).isNull();
-        assertThat(manager.phase()).isEqualTo(GamePhase.LOBBY);
+        assertThat(gameManager.currentGame()).isNull();
+        assertThat(gameManager.phase()).isEqualTo(GamePhase.LOBBY);
     }
 
     @Test
     @DisplayName("로딩을 마친 참가자가 퇴장해도 경기 모델을 제거한다")
     void clearsMatchWhenReadyParticipantLeaves() {
         // given
-        long loadingId =
-                manager.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
-        manager.completeLoading(100, loadingId);
+        long loadingId = gameManager
+                .tryStartGame(100, players, sessionIds, 0)
+                .orElseThrow()
+                .loadingId();
+        gameManager.completeLoading(100, loadingId);
 
         // when
-        Optional<ServerMsg.LoadingCancelled> result = manager.cancelLoadingIfParticipantLeft(100);
+        Optional<ServerMsg.LoadingCancelled> result = gameManager.cancelLoadingIfParticipantLeft(100);
 
         // then
         assertThat(result).contains(new ServerMsg.LoadingCancelled(loadingId));
-        assertThat(manager.currentGame()).isNull();
-        assertThat(manager.phase()).isEqualTo(GamePhase.LOBBY);
+        assertThat(gameManager.currentGame()).isNull();
+        assertThat(gameManager.phase()).isEqualTo(GamePhase.LOBBY);
     }
 
     @Test
     @DisplayName("경기가 시작된 뒤에는 로딩 시간이 지나도 경기 모델을 제거하지 않는다")
     void preservesPlayingMatchAfterLoadingDeadline() {
         // given
-        long loadingId =
-                manager.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
-        manager.completeLoading(100, loadingId);
-        manager.completeLoading(200, loadingId);
-        manager.startLoadedGame(2_000);
-        MiniGame original = manager.currentGame();
+        long loadingId = gameManager
+                .tryStartGame(100, players, sessionIds, 0)
+                .orElseThrow()
+                .loadingId();
+        gameManager.completeLoading(100, loadingId);
+        gameManager.completeLoading(200, loadingId);
+        gameManager.startLoadedGame(2_000);
+        MiniGame original = gameManager.currentGame();
 
         // when
         Optional<ServerMsg.LoadingCancelled> result =
-                manager.cancelLoadingIfTimedOut(LoadingTiming.LOADING_TIMEOUT_MILLIS);
+                gameManager.cancelLoadingIfTimedOut(LoadingTiming.LOADING_TIMEOUT_MILLIS);
 
         // then
         assertThat(result).isEmpty();
-        assertThat(manager.currentGame()).isSameAs(original);
-        assertThat(manager.phase()).isEqualTo(GamePhase.PLAYING);
+        assertThat(gameManager.currentGame()).isSameAs(original);
+        assertThat(gameManager.phase()).isEqualTo(GamePhase.PLAYING);
     }
 
     @Test

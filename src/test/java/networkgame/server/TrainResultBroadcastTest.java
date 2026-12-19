@@ -27,7 +27,7 @@ class TrainResultBroadcastTest {
     private static final long BEFORE_RESULT_END = RESULT_END_MILLIS - 1;
 
     @AutoClose
-    private final DispatcherFixture fixture = new DispatcherFixture(FixedIndexRandom.pickingTrain());
+    private final DispatcherFixture dispatcherFixture = new DispatcherFixture(FixedIndexRandom.pickingTrain());
 
     private List<ServerMsg> hostMessages;
     private List<ServerMsg> guestMessages;
@@ -35,12 +35,13 @@ class TrainResultBroadcastTest {
 
     @BeforeEach
     void prepareTrainInProgress() {
-        fixture.startGameAtZero(HOST, GUEST);
-        hostMessages = fixture.messages(HOST);
-        guestMessages = fixture.messages(GUEST);
-        guestPlayerId = fixture.firstMessage(GUEST, ServerMsg.Welcome.class).id();
+        dispatcherFixture.startGameAtZero(HOST, GUEST);
+        hostMessages = dispatcherFixture.messages(HOST);
+        guestMessages = dispatcherFixture.messages(GUEST);
+        guestPlayerId =
+                dispatcherFixture.firstMessage(GUEST, ServerMsg.Welcome.class).id();
         respondToPing();
-        fixture.loop.tick(MID_GAME_MILLIS);
+        dispatcherFixture.dispatcherLoop.tick(MID_GAME_MILLIS);
         hostMessages.clear();
         guestMessages.clear();
     }
@@ -49,10 +50,10 @@ class TrainResultBroadcastTest {
     @DisplayName("다른 참가자가 답을 보내도 방장에게 전달하지 않는다")
     void keepsCountsPrivate() {
         // given
-        fixture.sessions.receive(GUEST, new ClientMsg.TrainCount(2));
+        dispatcherFixture.sessionManager.receive(GUEST, new ClientMsg.TrainCount(2));
 
         // when
-        fixture.loop.tick(BEFORE_DEADLINE);
+        dispatcherFixture.dispatcherLoop.tick(BEFORE_DEADLINE);
 
         // then
         assertThat(hostMessages).hasOnlyElementsOfTypes(ServerMsg.GameMoveState.class, ServerMsg.Ping.class);
@@ -62,11 +63,11 @@ class TrainResultBroadcastTest {
     @DisplayName("전원이 답을 보내도 마감 전에는 결과를 보내지 않는다")
     void waitsForDeadline() {
         // given
-        fixture.sessions.receive(HOST, new ClientMsg.TrainCount(1));
-        fixture.sessions.receive(GUEST, new ClientMsg.TrainCount(2));
+        dispatcherFixture.sessionManager.receive(HOST, new ClientMsg.TrainCount(1));
+        dispatcherFixture.sessionManager.receive(GUEST, new ClientMsg.TrainCount(2));
 
         // when
-        fixture.loop.tick(BEFORE_DEADLINE);
+        dispatcherFixture.dispatcherLoop.tick(BEFORE_DEADLINE);
 
         // then
         assertThat(hostMessages).noneMatch(ServerMsg.GameResult.class::isInstance);
@@ -76,12 +77,12 @@ class TrainResultBroadcastTest {
     @DisplayName("마감한 주기에 읽은 답은 결과에 반영하지 않는다")
     void ignoresCountOnDeadlineTick() {
         // given
-        fixture.sessions.receive(GUEST, new ClientMsg.TrainCount(1));
-        fixture.loop.tick(BEFORE_DEADLINE);
+        dispatcherFixture.sessionManager.receive(GUEST, new ClientMsg.TrainCount(1));
+        dispatcherFixture.dispatcherLoop.tick(BEFORE_DEADLINE);
 
         // when
-        fixture.sessions.receive(HOST, new ClientMsg.TrainCount(2));
-        fixture.loop.tick(TIME_LIMIT_MILLIS);
+        dispatcherFixture.sessionManager.receive(HOST, new ClientMsg.TrainCount(2));
+        dispatcherFixture.dispatcherLoop.tick(TIME_LIMIT_MILLIS);
 
         // then
         assertThat(winnerIds()).containsExactly(guestPlayerId);
@@ -91,26 +92,27 @@ class TrainResultBroadcastTest {
     @DisplayName("연결된 참가자들은 마감 시 같은 열차 결과를 받는다")
     void sendsSameTrainResultToPlayers() {
         // given
-        fixture.sessions.receive(GUEST, new ClientMsg.TrainCount(1));
-        fixture.loop.tick(BEFORE_DEADLINE);
+        dispatcherFixture.sessionManager.receive(GUEST, new ClientMsg.TrainCount(1));
+        dispatcherFixture.dispatcherLoop.tick(BEFORE_DEADLINE);
 
         // when
-        fixture.loop.tick(TIME_LIMIT_MILLIS);
+        dispatcherFixture.dispatcherLoop.tick(TIME_LIMIT_MILLIS);
 
         // then
-        ServerMsg.GameResult result = fixture.firstMessage(HOST, ServerMsg.GameResult.class);
+        ServerMsg.GameResult result = dispatcherFixture.firstMessage(HOST, ServerMsg.GameResult.class);
         assertThat(result.gameType()).isEqualTo(MiniGameType.TRAIN);
-        assertThat(fixture.firstMessage(GUEST, ServerMsg.GameResult.class)).isEqualTo(result);
+        assertThat(dispatcherFixture.firstMessage(GUEST, ServerMsg.GameResult.class))
+                .isEqualTo(result);
     }
 
     @Test
     @DisplayName("마감 이후에도 열차 결과는 한 번만 보낸다")
     void sendsResultOnlyOnce() {
         // given
-        fixture.loop.tick(TIME_LIMIT_MILLIS);
+        dispatcherFixture.dispatcherLoop.tick(TIME_LIMIT_MILLIS);
 
         // when
-        fixture.loop.tick(AFTER_DEADLINE);
+        dispatcherFixture.dispatcherLoop.tick(AFTER_DEADLINE);
 
         // then
         assertSingleResult(hostMessages);
@@ -121,12 +123,12 @@ class TrainResultBroadcastTest {
     @DisplayName("퇴장한 참가자도 마지막 답으로 순위에 남는다")
     void retainsDepartedAnswer() {
         // given
-        fixture.sessions.receive(GUEST, new ClientMsg.TrainCount(1));
-        fixture.sessions.leave(GUEST);
-        fixture.loop.tick(BEFORE_DEADLINE);
+        dispatcherFixture.sessionManager.receive(GUEST, new ClientMsg.TrainCount(1));
+        dispatcherFixture.sessionManager.leave(GUEST);
+        dispatcherFixture.dispatcherLoop.tick(BEFORE_DEADLINE);
 
         // when
-        fixture.loop.tick(TIME_LIMIT_MILLIS);
+        dispatcherFixture.dispatcherLoop.tick(TIME_LIMIT_MILLIS);
 
         // then
         assertThat(winnerIds()).containsExactly(guestPlayerId);
@@ -136,10 +138,10 @@ class TrainResultBroadcastTest {
     @DisplayName("퇴장한 참가자에게 결과를 보내지 않는다")
     void excludesDepartedPlayer() {
         // given
-        fixture.sessions.leave(GUEST);
+        dispatcherFixture.sessionManager.leave(GUEST);
 
         // when
-        fixture.loop.tick(TIME_LIMIT_MILLIS);
+        dispatcherFixture.dispatcherLoop.tick(TIME_LIMIT_MILLIS);
 
         // then
         assertThat(guestMessages).noneMatch(ServerMsg.GameResult.class::isInstance);
@@ -149,10 +151,10 @@ class TrainResultBroadcastTest {
     @DisplayName("입장하지 않은 연결에는 결과를 보내지 않는다")
     void excludesUnjoinedSession() {
         // given
-        List<ServerMsg> unjoined = fixture.connect(NEWCOMER);
+        List<ServerMsg> unjoined = dispatcherFixture.connect(NEWCOMER);
 
         // when
-        fixture.loop.tick(TIME_LIMIT_MILLIS);
+        dispatcherFixture.dispatcherLoop.tick(TIME_LIMIT_MILLIS);
 
         // then
         assertThat(unjoined).noneMatch(ServerMsg.GameResult.class::isInstance);
@@ -165,7 +167,7 @@ class TrainResultBroadcastTest {
         finishTrainWithBothPlayers();
 
         // when
-        fixture.loop.tick(BEFORE_RESULT_END);
+        dispatcherFixture.dispatcherLoop.tick(BEFORE_RESULT_END);
 
         // then
         assertThat(hostMessages).noneMatch(ServerMsg.LoadGame.class::isInstance);
@@ -178,10 +180,12 @@ class TrainResultBroadcastTest {
         finishTrainWithBothPlayers();
 
         // when
-        fixture.loop.tick(RESULT_END_MILLIS);
+        dispatcherFixture.dispatcherLoop.tick(RESULT_END_MILLIS);
 
         // then
-        assertThat(fixture.firstMessage(HOST, ServerMsg.LoadGame.class).gameType())
+        assertThat(dispatcherFixture
+                        .firstMessage(HOST, ServerMsg.LoadGame.class)
+                        .gameType())
                 .isEqualTo(MiniGameType.DODGE);
     }
 
@@ -192,7 +196,7 @@ class TrainResultBroadcastTest {
         leaveTogetherAt(BEFORE_DEADLINE);
 
         // when
-        List<ServerMsg> messages = fixture.joinAt(NEWCOMER, "별", 0, TIME_LIMIT_MILLIS);
+        List<ServerMsg> messages = dispatcherFixture.joinAt(NEWCOMER, "별", 0, TIME_LIMIT_MILLIS);
 
         // then
         assertThat(messages).anyMatch(ServerMsg.Welcome.class::isInstance);
@@ -202,11 +206,11 @@ class TrainResultBroadcastTest {
     @DisplayName("열차 결과 표시 중 전원이 퇴장하면 바로 새 입장을 받는다")
     void resetsEmptyResult() {
         // given
-        fixture.loop.tick(TIME_LIMIT_MILLIS);
+        dispatcherFixture.dispatcherLoop.tick(TIME_LIMIT_MILLIS);
         leaveTogetherAt(AFTER_DEADLINE);
 
         // when
-        List<ServerMsg> messages = fixture.joinAt(NEWCOMER, "별", 0, AFTER_RESULT_DEPARTURE);
+        List<ServerMsg> messages = dispatcherFixture.joinAt(NEWCOMER, "별", 0, AFTER_RESULT_DEPARTURE);
 
         // then
         assertThat(messages).anyMatch(ServerMsg.Welcome.class::isInstance);
@@ -214,16 +218,16 @@ class TrainResultBroadcastTest {
 
     private void finishTrainWithBothPlayers() {
         respondToPing();
-        fixture.loop.tick(TIME_LIMIT_MILLIS);
+        dispatcherFixture.dispatcherLoop.tick(TIME_LIMIT_MILLIS);
     }
 
     private void respondToPing() {
-        fixture.sessions.receive(HOST, new ClientMsg.Pong(0));
-        fixture.sessions.receive(GUEST, new ClientMsg.Pong(0));
+        dispatcherFixture.sessionManager.receive(HOST, new ClientMsg.Pong(0));
+        dispatcherFixture.sessionManager.receive(GUEST, new ClientMsg.Pong(0));
     }
 
     private List<Integer> winnerIds() {
-        ServerMsg.GameResult result = fixture.firstMessage(HOST, ServerMsg.GameResult.class);
+        ServerMsg.GameResult result = dispatcherFixture.firstMessage(HOST, ServerMsg.GameResult.class);
         return result.standings().stream()
                 .filter(standing -> standing.rank() == 1)
                 .map(GameStanding::playerId)
@@ -231,9 +235,9 @@ class TrainResultBroadcastTest {
     }
 
     private void leaveTogetherAt(long nowMillis) {
-        fixture.sessions.leave(HOST);
-        fixture.sessions.leave(GUEST);
-        fixture.loop.tick(nowMillis);
+        dispatcherFixture.sessionManager.leave(HOST);
+        dispatcherFixture.sessionManager.leave(GUEST);
+        dispatcherFixture.dispatcherLoop.tick(nowMillis);
     }
 
     private static void assertSingleResult(List<ServerMsg> messages) {

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class MatchRunnerResultTest {
-    private final MatchRunnerFixture fixture = new MatchRunnerFixture();
+    private final MatchRunnerFixture matchRunnerFixture = new MatchRunnerFixture();
     private static final long RESULT_TICK = SEND_INTERVAL;
     private static final long RESULT_DISPLAY_MILLIS = 5_000;
     private static final long RETURN_TICK = RESULT_TICK + RESULT_DISPLAY_MILLIS;
@@ -23,12 +23,12 @@ class MatchRunnerResultTest {
     @DisplayName("두 명이 생존하면 60초가 지나도 결과를 보내지 않는다")
     void keepsPlayingWithTwoSurvivors() {
         // given
-        fixture.start(2);
+        matchRunnerFixture.start(2);
         long afterOneMinute = 61_000;
-        fixture.match.updateCurrentGame(afterOneMinute);
+        matchRunnerFixture.matchRunner.updateCurrentGame(afterOneMinute);
 
         // when
-        List<Outbound> result = fixture.match.finishIfReady(afterOneMinute);
+        List<Outbound> result = matchRunnerFixture.matchRunner.finishIfReady(afterOneMinute);
 
         // then
         assertThat(result).isEmpty();
@@ -41,7 +41,7 @@ class MatchRunnerResultTest {
         leaveOneSurvivor();
 
         // when
-        List<Outbound> finished = fixture.match.finishIfReady(RESULT_TICK);
+        List<Outbound> finished = matchRunnerFixture.matchRunner.finishIfReady(RESULT_TICK);
 
         // then
         assertThat(finished)
@@ -57,10 +57,10 @@ class MatchRunnerResultTest {
         leaveOneSurvivor();
 
         // when
-        List<Outbound> finished = fixture.match.finishIfReady(RESULT_TICK);
+        List<Outbound> finished = matchRunnerFixture.matchRunner.finishIfReady(RESULT_TICK);
 
         // then
-        DodgeMatch dodge = (DodgeMatch) fixture.manager.currentGame();
+        DodgeMatch dodge = (DodgeMatch) matchRunnerFixture.gameManager.currentGame();
         assertThat(message(finished.getLast()))
                 .isEqualTo(new ServerMsg.GameResult(MiniGameType.DODGE, dodge.standings()));
     }
@@ -72,7 +72,7 @@ class MatchRunnerResultTest {
         finishWithOnePlayer();
 
         // when
-        List<Outbound> repeated = fixture.match.finishIfReady(RESULT_TICK + 1);
+        List<Outbound> repeated = matchRunnerFixture.matchRunner.finishIfReady(RESULT_TICK + 1);
 
         // then
         assertThat(repeated).isEmpty();
@@ -85,7 +85,7 @@ class MatchRunnerResultTest {
         finishWithOnePlayer();
 
         // when
-        List<Outbound> states = fixture.statesAt(RESULT_TICK + SEND_INTERVAL);
+        List<Outbound> states = matchRunnerFixture.statesAt(RESULT_TICK + SEND_INTERVAL);
 
         // then
         assertThat(states).isEmpty();
@@ -98,7 +98,7 @@ class MatchRunnerResultTest {
         finishWithOnePlayer();
 
         // when
-        List<Outbound> messages = fixture.match.advanceAfterResultIfDue(RETURN_TICK - 1);
+        List<Outbound> messages = matchRunnerFixture.matchRunner.advanceAfterResultIfDue(RETURN_TICK - 1);
 
         // then
         assertThat(messages).isEmpty();
@@ -111,11 +111,12 @@ class MatchRunnerResultTest {
         finishWithOnePlayer();
 
         // when
-        List<Outbound> returned = fixture.match.advanceAfterResultIfDue(RETURN_TICK);
+        List<Outbound> returned = matchRunnerFixture.matchRunner.advanceAfterResultIfDue(RETURN_TICK);
 
         // then
         assertThat(returned)
-                .containsExactly(Outbound.Send.to(100, new ServerMsg.LobbyReturned(List.of(fixture.joined.get(100L)))));
+                .containsExactly(Outbound.Send.to(
+                        100, new ServerMsg.LobbyReturned(List.of(matchRunnerFixture.joinedPlayers.get(100L)))));
     }
 
     @Test
@@ -123,10 +124,10 @@ class MatchRunnerResultTest {
     void doesNotRepeatReturn() {
         // given
         finishWithOnePlayer();
-        fixture.match.advanceAfterResultIfDue(RETURN_TICK);
+        matchRunnerFixture.matchRunner.advanceAfterResultIfDue(RETURN_TICK);
 
         // when
-        List<Outbound> messages = fixture.match.advanceAfterResultIfDue(RETURN_TICK + 1);
+        List<Outbound> messages = matchRunnerFixture.matchRunner.advanceAfterResultIfDue(RETURN_TICK + 1);
 
         // then
         assertThat(messages).isEmpty();
@@ -139,7 +140,7 @@ class MatchRunnerResultTest {
         long nextAt = finishWithTwoConnectedPlayers() + RESULT_DISPLAY_MILLIS;
 
         // when
-        List<Outbound> next = fixture.match.advanceAfterResultIfDue(nextAt - 1);
+        List<Outbound> next = matchRunnerFixture.matchRunner.advanceAfterResultIfDue(nextAt - 1);
 
         // then
         assertThat(next).isEmpty();
@@ -152,11 +153,12 @@ class MatchRunnerResultTest {
         long nextAt = finishWithTwoConnectedPlayers() + RESULT_DISPLAY_MILLIS;
 
         // when
-        List<Outbound> next = fixture.match.advanceAfterResultIfDue(nextAt);
+        List<Outbound> next = matchRunnerFixture.matchRunner.advanceAfterResultIfDue(nextAt);
 
         // then
         assertThat(next)
-                .containsExactly(new Outbound.Send(fixture.sessions(), new ServerMsg.LoadGame(2, MiniGameType.TRAIN)));
+                .containsExactly(new Outbound.Send(
+                        matchRunnerFixture.sessions(), new ServerMsg.LoadGame(2, MiniGameType.TRAIN)));
     }
 
     @Test
@@ -166,7 +168,7 @@ class MatchRunnerResultTest {
         long loadedAt = loadNextGame();
 
         // when
-        List<Outbound> next = fixture.match.advanceAfterResultIfDue(loadedAt + 1);
+        List<Outbound> next = matchRunnerFixture.matchRunner.advanceAfterResultIfDue(loadedAt + 1);
 
         // then
         assertThat(next).isEmpty();
@@ -177,10 +179,11 @@ class MatchRunnerResultTest {
     void waitsForLastParticipant() {
         // given
         long loadedAt = loadNextGame();
-        fixture.manager.completeLoading(100, 2);
+        matchRunnerFixture.gameManager.completeLoading(100, 2);
 
         // when
-        List<Outbound> messages = fixture.match.startLoadedGame(loadedAt + LoadingTiming.MIN_LOADING_MILLIS);
+        List<Outbound> messages =
+                matchRunnerFixture.matchRunner.startLoadedGame(loadedAt + LoadingTiming.MIN_LOADING_MILLIS);
 
         // then
         assertThat(messages).isEmpty();
@@ -191,34 +194,35 @@ class MatchRunnerResultTest {
     void startsNextGame() {
         // given
         long loadedAt = loadNextGame();
-        fixture.sessions().forEach(id -> fixture.manager.completeLoading(id, 2));
+        matchRunnerFixture.sessions().forEach(id -> matchRunnerFixture.gameManager.completeLoading(id, 2));
 
         // when
-        List<Outbound> messages = fixture.match.startLoadedGame(loadedAt + LoadingTiming.MIN_LOADING_MILLIS);
+        List<Outbound> messages =
+                matchRunnerFixture.matchRunner.startLoadedGame(loadedAt + LoadingTiming.MIN_LOADING_MILLIS);
 
         // then
         assertThat(message(messages.getFirst())).isInstanceOf(ServerMsg.Start.class);
     }
 
     private void leaveOneSurvivor() {
-        fixture.start(2);
-        fixture.match.updateCurrentGame(RESULT_TICK);
-        fixture.joined.remove(101L);
-        fixture.match.participantLeft(101, 1);
+        matchRunnerFixture.start(2);
+        matchRunnerFixture.matchRunner.updateCurrentGame(RESULT_TICK);
+        matchRunnerFixture.joinedPlayers.remove(101L);
+        matchRunnerFixture.matchRunner.participantLeft(101, 1);
     }
 
     private void finishWithOnePlayer() {
         leaveOneSurvivor();
-        fixture.match.finishIfReady(RESULT_TICK);
+        matchRunnerFixture.matchRunner.finishIfReady(RESULT_TICK);
     }
 
     // 다음 경기에는 두 연결이 필요하므로 퇴장 대신 실제 충돌로 경기를 끝낸다.
     private long finishWithTwoConnectedPlayers() {
-        fixture.start(2);
+        matchRunnerFixture.start(2);
         long simulationLimitMillis = 120_000;
         for (long now = SEND_INTERVAL; now <= simulationLimitMillis; now += SEND_INTERVAL) {
-            fixture.match.updateCurrentGame(now);
-            if (!fixture.match.finishIfReady(now).isEmpty()) {
+            matchRunnerFixture.matchRunner.updateCurrentGame(now);
+            if (!matchRunnerFixture.matchRunner.finishIfReady(now).isEmpty()) {
                 return now;
             }
         }
@@ -227,7 +231,7 @@ class MatchRunnerResultTest {
 
     private long loadNextGame() {
         long loadAt = finishWithTwoConnectedPlayers() + RESULT_DISPLAY_MILLIS;
-        fixture.match.advanceAfterResultIfDue(loadAt);
+        matchRunnerFixture.matchRunner.advanceAfterResultIfDue(loadAt);
         return loadAt;
     }
 }

@@ -18,28 +18,29 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class MatchRunnerTest {
-    private final MatchRunnerFixture fixture = new MatchRunnerFixture();
+    private final MatchRunnerFixture matchRunnerFixture = new MatchRunnerFixture();
 
     @Test
     @DisplayName("로딩을 요청하면 전원에게 같은 회차와 경기 종류를 알린다")
     void requestsLoading() {
         // when
-        List<Outbound> messages = fixture.load(2);
+        List<Outbound> messages = matchRunnerFixture.load(2);
 
         // then
         assertThat(messages)
-                .containsExactly(new Outbound.Send(fixture.sessions(), new ServerMsg.LoadGame(1, MiniGameType.DODGE)));
+                .containsExactly(new Outbound.Send(
+                        matchRunnerFixture.sessions(), new ServerMsg.LoadGame(1, MiniGameType.DODGE)));
     }
 
     @Test
     @DisplayName("전원 완료 전에는 최소 로딩 시간이 지나도 시작하지 않는다")
     void waitsForAllPlayers() {
         // given
-        fixture.load(2);
-        fixture.manager.completeLoading(100, 1);
+        matchRunnerFixture.load(2);
+        matchRunnerFixture.gameManager.completeLoading(100, 1);
 
         // when
-        List<Outbound> messages = fixture.match.startLoadedGame(0);
+        List<Outbound> messages = matchRunnerFixture.matchRunner.startLoadedGame(0);
 
         // then
         assertThat(messages).isEmpty();
@@ -49,10 +50,10 @@ class MatchRunnerTest {
     @DisplayName("전원 완료 후에도 최소 로딩 시간 직전에는 시작하지 않는다")
     void waitsForMinimumLoadingTime() {
         // given
-        fixture.completeLoading(2);
+        matchRunnerFixture.completeLoading(2);
 
         // when
-        List<Outbound> messages = fixture.match.startLoadedGame(-1);
+        List<Outbound> messages = matchRunnerFixture.matchRunner.startLoadedGame(-1);
 
         // then
         assertThat(messages).isEmpty();
@@ -62,26 +63,27 @@ class MatchRunnerTest {
     @DisplayName("최소 로딩 시간에 도달하면 돌진 피하기 참가자에게 START만 보낸다")
     void startsDodge() {
         // given
-        fixture.completeLoading(2);
+        matchRunnerFixture.completeLoading(2);
 
         // when
-        List<Outbound> messages = fixture.match.startLoadedGame(0);
+        List<Outbound> messages = matchRunnerFixture.matchRunner.startLoadedGame(0);
 
         // then
         assertThat(messages)
                 .containsExactly(new Outbound.Send(
-                        fixture.sessions(),
-                        new ServerMsg.Start(fixture.manager.currentGame().startingPlayers())));
+                        matchRunnerFixture.sessions(),
+                        new ServerMsg.Start(
+                                matchRunnerFixture.gameManager.currentGame().startingPlayers())));
     }
 
     @Test
     @DisplayName("경기 시작 후에는 START를 다시 보내지 않는다")
     void doesNotRepeatStart() {
         // given
-        fixture.start(2);
+        matchRunnerFixture.start(2);
 
         // when
-        List<Outbound> messages = fixture.match.startLoadedGame(1);
+        List<Outbound> messages = matchRunnerFixture.matchRunner.startLoadedGame(1);
 
         // then
         assertThat(messages).isEmpty();
@@ -91,10 +93,10 @@ class MatchRunnerTest {
     @DisplayName("로딩 제한 시간 직전에는 취소하지 않는다")
     void keepsLoadingBeforeDeadline() {
         // given
-        fixture.load(2);
+        matchRunnerFixture.load(2);
 
         // when
-        List<Outbound> messages = fixture.match.cancelTimedOutLoading(LOADING_DEADLINE - 1);
+        List<Outbound> messages = matchRunnerFixture.matchRunner.cancelTimedOutLoading(LOADING_DEADLINE - 1);
 
         // then
         assertThat(messages).isEmpty();
@@ -104,24 +106,25 @@ class MatchRunnerTest {
     @DisplayName("로딩 제한 시간에 도달하면 전원에게 취소를 알린다")
     void cancelsAtDeadline() {
         // given
-        fixture.load(2);
+        matchRunnerFixture.load(2);
 
         // when
-        List<Outbound> messages = fixture.match.cancelTimedOutLoading(LOADING_DEADLINE);
+        List<Outbound> messages = matchRunnerFixture.matchRunner.cancelTimedOutLoading(LOADING_DEADLINE);
 
         // then
-        assertThat(messages).containsExactly(new Outbound.Send(fixture.sessions(), new ServerMsg.LoadingCancelled(1)));
+        assertThat(messages)
+                .containsExactly(new Outbound.Send(matchRunnerFixture.sessions(), new ServerMsg.LoadingCancelled(1)));
     }
 
     @Test
     @DisplayName("취소된 회차에서는 START를 보내지 않는다")
     void doesNotStartCancelledRound() {
         // given
-        fixture.load(2);
-        fixture.match.cancelTimedOutLoading(LOADING_DEADLINE);
+        matchRunnerFixture.load(2);
+        matchRunnerFixture.matchRunner.cancelTimedOutLoading(LOADING_DEADLINE);
 
         // when
-        List<Outbound> messages = fixture.match.startLoadedGame(LOADING_DEADLINE);
+        List<Outbound> messages = matchRunnerFixture.matchRunner.startLoadedGame(LOADING_DEADLINE);
 
         // then
         assertThat(messages).isEmpty();
@@ -131,11 +134,11 @@ class MatchRunnerTest {
     @DisplayName("시작 직전 명단에서 참가자가 빠지면 남은 참가자에게 로딩 취소를 알린다")
     void cancelsIfMissing() {
         // given
-        fixture.completeLoading(2);
-        fixture.joined.remove(101L);
+        matchRunnerFixture.completeLoading(2);
+        matchRunnerFixture.joinedPlayers.remove(101L);
 
         // when
-        List<Outbound> messages = fixture.match.startLoadedGame(0);
+        List<Outbound> messages = matchRunnerFixture.matchRunner.startLoadedGame(0);
 
         // then
         assertThat(messages).containsExactly(Outbound.Send.to(100, new ServerMsg.LoadingCancelled(1)));
@@ -149,7 +152,7 @@ class MatchRunnerTest {
         MatchRunnerFixture train = prepareTrain(count);
 
         // when
-        List<Outbound> messages = train.match.startLoadedGame(0);
+        List<Outbound> messages = train.matchRunner.startLoadedGame(0);
 
         // then
         assertThat(messages)
@@ -167,7 +170,7 @@ class MatchRunnerTest {
         MatchRunnerFixture train = prepareTrain(3);
 
         // when
-        List<Outbound> messages = train.match.startLoadedGame(0);
+        List<Outbound> messages = train.matchRunner.startLoadedGame(0);
 
         // then
         ServerMsg.Start start = (ServerMsg.Start) message(messages.getFirst());
@@ -183,7 +186,7 @@ class MatchRunnerTest {
     void sendsOnlyMovementDuringTrain() {
         // given
         MatchRunnerFixture train = prepareTrain(2);
-        train.match.startLoadedGame(0);
+        train.matchRunner.startLoadedGame(0);
 
         // when
         List<Outbound> states = train.statesAt(SEND_INTERVAL);
@@ -204,11 +207,11 @@ class MatchRunnerTest {
     @DisplayName("로딩 중 퇴장하면 남은 참가자에게 취소를 알린다")
     void cancelsWhenParticipantLeaves() {
         // given
-        fixture.load(2);
-        fixture.joined.remove(101L);
+        matchRunnerFixture.load(2);
+        matchRunnerFixture.joinedPlayers.remove(101L);
 
         // when
-        List<Outbound> cancelled = fixture.match.participantLeft(101, 1);
+        List<Outbound> cancelled = matchRunnerFixture.matchRunner.participantLeft(101, 1);
 
         // then
         assertThat(cancelled).containsExactly(Outbound.Send.to(100, new ServerMsg.LoadingCancelled(1)));
@@ -218,12 +221,12 @@ class MatchRunnerTest {
     @DisplayName("로딩 중 퇴장자는 시작 명단에서 제외한다")
     void removesPlayerBeforeStart() {
         // given
-        fixture.load(2);
-        DodgeMatch dodge = (DodgeMatch) fixture.manager.currentGame();
-        fixture.joined.remove(101L);
+        matchRunnerFixture.load(2);
+        DodgeMatch dodge = (DodgeMatch) matchRunnerFixture.gameManager.currentGame();
+        matchRunnerFixture.joinedPlayers.remove(101L);
 
         // when
-        fixture.match.participantLeft(101, 1);
+        matchRunnerFixture.matchRunner.participantLeft(101, 1);
 
         // then
         assertThat(dodge.startingPlayers()).extracting(GamePlayerInfo::id).containsExactly(0);
@@ -233,12 +236,12 @@ class MatchRunnerTest {
     @DisplayName("로딩 중 퇴장은 탈락으로 기록하지 않는다")
     void ignoresDepartureBeforePlayForStandings() {
         // given
-        fixture.load(2);
-        DodgeMatch dodge = (DodgeMatch) fixture.manager.currentGame();
-        fixture.joined.remove(101L);
+        matchRunnerFixture.load(2);
+        DodgeMatch dodge = (DodgeMatch) matchRunnerFixture.gameManager.currentGame();
+        matchRunnerFixture.joinedPlayers.remove(101L);
 
         // when
-        fixture.match.participantLeft(101, 1);
+        matchRunnerFixture.matchRunner.participantLeft(101, 1);
 
         // then
         assertThat(dodge.eliminationTimes()).isEmpty();
