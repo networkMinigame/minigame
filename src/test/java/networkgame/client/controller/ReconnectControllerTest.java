@@ -8,7 +8,6 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.EnumMap;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -108,7 +107,8 @@ class ReconnectControllerTest {
                 gameScreens.put(gameType, TestScreen::new);
             }
             ScreenRouter router = new ScreenRouter(
-                    Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, TestScreen::new),
+                    new TestScreen(),
+                    TestScreen::new,
                     gameScreens,
                     connected::send,
                     result -> new TestScreen(),
@@ -162,7 +162,12 @@ class ReconnectControllerTest {
         assertThat(starts).hasValue(0);
     }
 
-    private static final class TestScreen implements ScreenController {
+    private static final class TestScreen implements LoadingScreen {
+        @Override
+        public void showTutorialWhenLoaded(MiniGameType gameType, Runnable onFinished) {
+            onFinished.run();
+        }
+
         private final JPanel view = new JPanel();
 
         @Override

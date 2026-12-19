@@ -35,7 +35,6 @@ import networkgame.client.audio.RecordingAudio;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.controller.ScreenRouter;
-import networkgame.client.controller.ScreenType;
 import networkgame.client.network.Client;
 import networkgame.client.screen.dodge.model.DodgePlayer;
 import networkgame.client.screen.dodge.view.DodgeView;
@@ -117,10 +116,6 @@ class DodgeScreenIntegrationTest {
             window[0] = new JFrame();
             LobbyController lobby = new LobbyController(
                     assets.lobby(), assets.cats(), LobbyWalkArea.standard(), client::send, audio.player()::play);
-            Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
-                    ScreenType.LOBBY, () -> lobby,
-                    ScreenType.LOADING,
-                            () -> new LoadingController(assets.loadingBackground(), assets.tutorials(), clock::get));
             EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
             gameFactories.put(
                     MiniGameType.DODGE,
@@ -139,7 +134,8 @@ class DodgeScreenIntegrationTest {
                             client::send,
                             audio.player()::play));
             ScreenRouter router = new ScreenRouter(
-                    factories,
+                    lobby,
+                    () -> new LoadingController(assets.loadingBackground(), assets.tutorials(), clock::get),
                     gameFactories,
                     client::send,
                     result -> new ResultController(result, assets.cats()::frontFacingSprite),

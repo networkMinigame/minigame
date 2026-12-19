@@ -2,7 +2,6 @@ package networkgame.client.controller;
 
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -11,7 +10,6 @@ import java.util.function.Supplier;
 import networkgame.client.audio.SoundPlayer;
 import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.audio.SoundPlayer.Music;
-import networkgame.client.screen.loading.controller.LoadingController;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.MiniGameType;
@@ -23,7 +21,7 @@ import org.slf4j.LoggerFactory;
 public final class ScreenRouter {
     private static final Logger log = LoggerFactory.getLogger(ScreenRouter.class);
     private final ScreenController lobbyScreen;
-    private final Map<ScreenType, Supplier<ScreenController>> screenFactories;
+    private final Supplier<LoadingScreen> loadingScreenFactory;
     private final EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories;
     private final Consumer<ClientMsg> send;
     private final Function<ServerMsg.GameResult, ScreenController> resultFactory;
@@ -36,19 +34,19 @@ public final class ScreenRouter {
     private long latestLoadingId;
 
     public ScreenRouter(
-            Map<ScreenType, Supplier<ScreenController>> screenFactories,
+            ScreenController lobbyScreen,
+            Supplier<LoadingScreen> loadingScreenFactory,
             EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories,
             Consumer<ClientMsg> send,
             Function<ServerMsg.GameResult, ScreenController> resultFactory,
             SoundPlayer sounds) {
         this.sounds = Objects.requireNonNull(sounds);
-        this.screenFactories = Map.copyOf(screenFactories);
+        this.loadingScreenFactory = Objects.requireNonNull(loadingScreenFactory, "로딩 화면 생성 함수가 필요합니다.");
         this.gameScreenFactories = new EnumMap<>(gameScreenFactories);
         this.send = send;
         this.resultFactory = Objects.requireNonNull(resultFactory);
-        requireRegisteredScreen(ScreenType.LOADING);
         requireAllGameScreens();
-        this.lobbyScreen = createScreen(ScreenType.LOBBY);
+        this.lobbyScreen = Objects.requireNonNull(lobbyScreen);
         this.currentScreen = lobbyScreen;
     }
 
@@ -157,9 +155,11 @@ public final class ScreenRouter {
 
         enterLoadingPhase(request);
         try {
-            showLoadingScreen();
+            LoadingScreen loadingScreen = Objects.requireNonNull(loadingScreenFactory.get());
+            replaceCurrentScreen(loadingScreen);
             prepareGameScreen();
-            showTutorialThenAcknowledge(pendingLoad);
+            PendingLoad load = pendingLoad;
+            loadingScreen.showTutorialWhenLoaded(load.gameType(), () -> acknowledgeLoading(load));
         } catch (RuntimeException error) {
             log.error(
                     "경기 화면 준비 실패 loadingId={} gameType={} elapsedMs={}",
@@ -170,12 +170,8 @@ public final class ScreenRouter {
         }
     }
 
-    private void showTutorialThenAcknowledge(PendingLoad load) {
-        if (currentScreen instanceof LoadingController loading) {
-            loading.showTutorialWhenLoaded(load.gameType(), () -> {
-                if (pendingLoad == load) sendLoadComplete(load);
-            });
-        } else {
+    private void acknowledgeLoading(PendingLoad load) {
+        if (pendingLoad == load && load.markAcknowledged()) {
             sendLoadComplete(load);
         }
     }
@@ -189,10 +185,6 @@ public final class ScreenRouter {
         pendingLoad = new PendingLoad(request);
         routePhase = RoutePhase.LOADING;
         sounds.stopAll();
-    }
-
-    private void showLoadingScreen() {
-        replaceCurrentScreen(createScreen(ScreenType.LOADING));
     }
 
     private void prepareGameScreen() {
@@ -265,12 +257,6 @@ public final class ScreenRouter {
         screenChangeListener.accept(screen);
     }
 
-    private void requireRegisteredScreen(ScreenType screenType) {
-        if (!screenFactories.containsKey(screenType)) {
-            throw new IllegalArgumentException("등록되지 않은 화면: " + screenType);
-        }
-    }
-
     private void requireAllGameScreens() {
         for (MiniGameType gameType : MiniGameType.values()) {
             if (!gameScreenFactories.containsKey(gameType)) {
@@ -285,13 +271,5 @@ public final class ScreenRouter {
             throw new IllegalArgumentException("등록되지 않은 경기 화면: " + gameType);
         }
         return Objects.requireNonNull(factory.get(), "경기 화면 생성 결과가 없습니다: " + gameType);
-    }
-
-    private ScreenController createScreen(ScreenType screenType) {
-        Supplier<ScreenController> factory = screenFactories.get(screenType);
-        if (factory == null) {
-            throw new IllegalArgumentException("등록되지 않은 화면: " + screenType);
-        }
-        return Objects.requireNonNull(factory.get(), "화면 생성 결과가 없습니다: " + screenType);
     }
 }

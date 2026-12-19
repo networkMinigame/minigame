@@ -3,14 +3,16 @@ package networkgame.client.screen.loading.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.swing.JLabel;
-import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import networkgame.client.screen.loading.view.TutorialView;
 import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.MiniGameType;
 import org.junit.jupiter.api.DisplayName;
@@ -28,17 +30,15 @@ class LoadingControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             LoadingController screen = preparedScreen();
-            JPanel tutorial = (JPanel) screen.view().getComponent(1);
             frameAt(screen, LoadingTiming.MIN_LOADING_MILLIS - 1);
-            boolean visibleBeforeLoadingEnded = tutorial.isVisible();
+            boolean visibleBeforeLoadingEnded = visibleTutorial(screen).isPresent();
 
             // when
             frameAt(screen, LoadingTiming.MIN_LOADING_MILLIS);
 
             // then
             assertThat(visibleBeforeLoadingEnded).isFalse();
-            assertThat(tutorial.isVisible()).isTrue();
-            assertThat(countdownText(tutorial)).isEqualTo("경기 시작까지 5초");
+            assertThat(countdownText(screen)).isEqualTo("경기 시작까지 5초");
         });
     }
 
@@ -70,7 +70,7 @@ class LoadingControllerTest {
 
             // then
             assertThat(acknowledgements.get()).isEqualTo(1);
-            assertThat(countdownText((JPanel) screen.view().getComponent(1))).isEqualTo("다른 참가자 준비 대기 중");
+            assertThat(countdownText(screen)).isEqualTo("다른 참가자 준비 대기 중");
         });
     }
 
@@ -96,8 +96,21 @@ class LoadingControllerTest {
         return screen;
     }
 
-    private static String countdownText(JPanel tutorial) {
-        return ((JLabel) tutorial.getComponent(0)).getText();
+    private static Optional<TutorialView> visibleTutorial(LoadingController screen) {
+        return Arrays.stream(screen.view().getComponents())
+                .filter(TutorialView.class::isInstance)
+                .map(TutorialView.class::cast)
+                .filter(TutorialView::isVisible)
+                .findFirst();
+    }
+
+    private static String countdownText(LoadingController screen) {
+        return Arrays.stream(visibleTutorial(screen).orElseThrow().getComponents())
+                .filter(JLabel.class::isInstance)
+                .map(JLabel.class::cast)
+                .findFirst()
+                .orElseThrow()
+                .getText();
     }
 
     private LoadingController preparedScreen() {

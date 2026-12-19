@@ -11,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -64,8 +63,6 @@ class ClientFrontControllerTest {
             window = new JFrame();
             first = new RecordingScreen("첫 화면");
             loading = new RecordingScreen("로딩 화면");
-            Map<ScreenType, Supplier<ScreenController>> factories =
-                    Map.of(ScreenType.LOBBY, () -> first, ScreenType.LOADING, () -> loading);
             EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
             gameFactories.put(MiniGameType.DODGE, () -> {
                 if (failPreparation) throw new IllegalStateException("화면 준비 실패");
@@ -75,7 +72,8 @@ class ClientFrontControllerTest {
             });
             gameFactories.put(MiniGameType.TRAIN, () -> new RecordingScreen("열차 화면"));
             ScreenRouter router = new ScreenRouter(
-                    factories,
+                    first,
+                    () -> loading,
                     gameFactories,
                     client::send,
                     result -> new RecordingScreen("결과 화면"),
@@ -306,7 +304,12 @@ class ClientFrontControllerTest {
         }
     }
 
-    private static final class RecordingScreen implements ScreenController {
+    private static final class RecordingScreen implements LoadingScreen {
+        @Override
+        public void showTutorialWhenLoaded(MiniGameType gameType, Runnable onFinished) {
+            onFinished.run();
+        }
+
         private final JPanel view = new JPanel();
         private final String title;
         private final List<ServerMsg> messages = new ArrayList<>();

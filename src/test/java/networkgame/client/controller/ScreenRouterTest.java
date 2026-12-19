@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -45,7 +44,7 @@ class ScreenRouterTest {
     }
 
     @Test
-    @DisplayName("LOAD_GAME은 로딩 화면을 띄우고 경기 화면을 준비한 뒤 LOAD_COMPLETE를 보낸다")
+    @DisplayName("LOAD_GAME은 로딩 화면을 띄우고 튜토리얼이 끝날 때까지 완료를 보내지 않는다")
     void showsLoadingScreenAndPreparesGame() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
@@ -64,8 +63,49 @@ class ScreenRouterTest {
             assertThat(shown).containsExactly(loading);
             assertThat(router.currentScreen()).isSameAs(loading);
             assertThat(lobby.deactivations).isEqualTo(1);
-            assertThat(sent).containsExactly(new ClientMsg.LoadComplete(1));
+            assertThat(loading.tutorialGame).isEqualTo(MiniGameType.DODGE);
+            assertThat(sent).isEmpty();
             assertThat(game.messages).isEmpty();
+        });
+    }
+
+    @Test
+    @DisplayName("튜토리얼 완료를 같은 회차에 한 번만 전송한다")
+    void acknowledgesTutorialOnlyOnce() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            TestScreen loading = new TestScreen();
+            List<ClientMsg> sent = new ArrayList<>();
+            ScreenRouter router = createRouter(new TestScreen(), loading, TestScreen::new, sent::add);
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.TRAIN));
+
+            // when
+            loading.finishTutorial.run();
+            loading.finishTutorial.run();
+
+            // then
+            assertThat(sent).containsExactly(new ClientMsg.LoadComplete(1));
+        });
+    }
+
+    @Test
+    @DisplayName("취소한 튜토리얼의 완료 알림은 다음 회차에서 무시한다")
+    void ignoresCompletionFromCancelledTutorial() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            TestScreen loading = new TestScreen();
+            List<ClientMsg> sent = new ArrayList<>();
+            ScreenRouter router = createRouter(new TestScreen(), loading, TestScreen::new, sent::add);
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+            Runnable cancelledCompletion = loading.finishTutorial;
+            router.routeServerMessage(new ServerMsg.LoadingCancelled(1));
+            router.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
+
+            // when
+            cancelledCompletion.run();
+
+            // then
+            assertThat(sent).isEmpty();
         });
     }
 
@@ -230,15 +270,17 @@ class ScreenRouterTest {
             TestScreen game = new TestScreen();
             List<ClientMsg> sent = new ArrayList<>();
             int[] creations = {0};
+            TestScreen loading = new TestScreen();
             ScreenRouter router = createRouter(
                     new TestScreen(),
-                    new TestScreen(),
+                    loading,
                     () -> {
                         if (++creations[0] > 1) throw new IllegalStateException("준비 실패");
                         return game;
                     },
                     sent::add);
             router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+            loading.finishTutorial.run();
             router.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.DODGE));
 
             // when
@@ -255,13 +297,12 @@ class ScreenRouterTest {
     void rejectsUnregisteredGameScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            Map<ScreenType, Supplier<ScreenController>> factories =
-                    Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, TestScreen::new);
             EnumMap<MiniGameType, Supplier<ScreenController>> noGameScreens = new EnumMap<>(MiniGameType.class);
 
             // when
             Throwable failure = catchThrowable(() -> new ScreenRouter(
-                    factories,
+                    new TestScreen(),
+                    TestScreen::new,
                     noGameScreens,
                     message -> {},
                     result -> new TestScreen(),
@@ -276,19 +317,17 @@ class ScreenRouterTest {
     @DisplayName("등록하지 않은 로딩 화면은 라우터 구성 시 거부한다")
     void rejectsUnregisteredLoadingScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            // given
-            Map<ScreenType, Supplier<ScreenController>> factories = Map.of(ScreenType.LOBBY, TestScreen::new);
-
             // when
             Throwable failure = catchThrowable(() -> new ScreenRouter(
-                    factories,
+                    new TestScreen(),
+                    null,
                     gameScreens(TestScreen::new),
                     message -> {},
                     result -> new TestScreen(),
                     new RecordingAudio().player()));
 
             // then
-            assertThat(failure).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("LOADING");
+            assertThat(failure).isInstanceOf(NullPointerException.class).hasMessageContaining("로딩 화면");
         });
     }
 
@@ -435,6 +474,7 @@ class ScreenRouterTest {
             // when
             fixture.router.routeServerMessage(next);
             fixture.router.routeServerMessage(next);
+            fixture.loading.finishTutorial.run();
 
             // then
             assertThat(fixture.sent).containsExactly(new ClientMsg.LoadComplete(next.loadingId()));
@@ -608,7 +648,8 @@ class ScreenRouterTest {
                 new ServerMsg.GameResult(MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1)));
         private final RecordingAudio audio = new RecordingAudio();
         private final ScreenRouter router = new ScreenRouter(
-                Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading),
+                lobby,
+                () -> loading,
                 gameScreens(() -> game),
                 sent::add,
                 result -> {
@@ -634,11 +675,12 @@ class ScreenRouterTest {
 
     private static ScreenRouter createRouter(
             ScreenController lobby,
-            ScreenController loading,
+            LoadingScreen loading,
             Supplier<ScreenController> gameFactory,
             Consumer<ClientMsg> send) {
         return new ScreenRouter(
-                Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading),
+                lobby,
+                () -> loading,
                 gameScreens(gameFactory),
                 send,
                 result -> new TestScreen(),
@@ -653,7 +695,7 @@ class ScreenRouterTest {
         return factories;
     }
 
-    private static final class TestScreen implements ScreenController {
+    private static final class TestScreen implements LoadingScreen {
         private final JPanel view = new JPanel();
         private final List<ServerMsg> messages = new ArrayList<>();
         private Set<Direction> pressed = Set.of();
@@ -661,6 +703,14 @@ class ScreenRouterTest {
         private Set<Direction> sentDirections;
         private int inputSends;
         private int deactivations;
+        private MiniGameType tutorialGame;
+        private Runnable finishTutorial;
+
+        @Override
+        public void showTutorialWhenLoaded(MiniGameType gameType, Runnable onFinished) {
+            tutorialGame = gameType;
+            finishTutorial = onFinished;
+        }
 
         @Override
         public JComponent view() {

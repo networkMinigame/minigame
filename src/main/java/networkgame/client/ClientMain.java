@@ -22,7 +22,6 @@ import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ReconnectController;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.controller.ScreenRouter;
-import networkgame.client.controller.ScreenType;
 import networkgame.client.network.Client;
 import networkgame.client.screen.dodge.controller.DodgeController;
 import networkgame.client.screen.dodge.view.assets.DodgeAssetLoader;
@@ -137,10 +136,6 @@ public class ClientMain {
 
     private ScreenRouter createScreenRouter(ClientAssets assets, LobbyWalkArea walkArea, Consumer<ClientMsg> send) {
         LobbyController lobby = new LobbyController(assets.lobby(), assets.cats(), walkArea, send, sounds::play);
-        Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
-                ScreenType.LOBBY, () -> lobby,
-                ScreenType.LOADING,
-                        () -> new LoadingController(assets.loadingBackground(), assets.tutorials(), System::nanoTime));
         EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories = new EnumMap<>(MiniGameType.class);
         // 화면 등록은 WELCOME보다 이르므로 두 게임 모두 LOAD_GAME 때 내 ID를 읽는다.
         gameScreenFactories.put(
@@ -152,7 +147,8 @@ public class ClientMain {
                 () -> new TrainController(
                         assets.train(), assets.cats()::sprite, lobby.localPlayerId(), send, sounds::play));
         return new ScreenRouter(
-                screenFactories,
+                lobby,
+                () -> new LoadingController(assets.loadingBackground(), assets.tutorials(), System::nanoTime),
                 gameScreenFactories,
                 send,
                 result -> new ResultController(result, assets.cats()::frontFacingSprite),

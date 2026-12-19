@@ -1,54 +1,44 @@
 package networkgame.client.screen.loading.controller;
 
-import java.awt.CardLayout;
 import java.awt.image.BufferedImage;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 import javax.swing.JComponent;
-import javax.swing.JPanel;
-import networkgame.client.controller.ScreenController;
+import networkgame.client.controller.LoadingScreen;
 import networkgame.client.screen.loading.model.LoadingProgress;
-import networkgame.client.screen.loading.view.LoadingView;
-import networkgame.client.screen.loading.view.TutorialView;
+import networkgame.client.screen.loading.view.LoadingStageView;
 import networkgame.protocol.Direction;
-import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 
 /** 로딩 진행 표시와 튜토리얼 카운트다운을 공용 프레임 타이머로 갱신한다. */
-public final class LoadingController implements ScreenController {
-    private static final String LOADING_CARD = "loading";
-    private static final String TUTORIAL_CARD = "tutorial";
-    private final CardLayout cards = new CardLayout();
-    private final JPanel content = new JPanel(cards);
-    private final LoadingView loadingView;
+public final class LoadingController implements LoadingScreen {
+    private final LoadingStageView view;
     private final Map<MiniGameType, BufferedImage> tutorials;
     private final LongSupplier nowNanos;
-    private final long loadingStartedNanos;
-    private TutorialView tutorial;
+    private final LoadingProgress progress;
+    private BufferedImage tutorialImage;
     private Runnable onTutorialFinished;
-    private Long tutorialStartedNanos;
 
     public LoadingController(
             BufferedImage loadingBackground, Map<MiniGameType, BufferedImage> tutorials, LongSupplier nowNanos) {
         this.tutorials = Map.copyOf(tutorials);
         this.nowNanos = nowNanos;
-        loadingStartedNanos = nowNanos.getAsLong();
-        loadingView = new LoadingView(loadingBackground);
-        content.add(loadingView, LOADING_CARD);
+        progress = new LoadingProgress(nowNanos.getAsLong());
+        view = new LoadingStageView(loadingBackground);
     }
 
+    @Override
     public void showTutorialWhenLoaded(MiniGameType gameType, Runnable onTutorialFinished) {
-        tutorial = new TutorialView(tutorials.get(gameType));
-        content.add(tutorial, TUTORIAL_CARD);
+        tutorialImage = Objects.requireNonNull(tutorials.get(gameType), "경기 튜토리얼 이미지가 필요합니다.");
         this.onTutorialFinished = onTutorialFinished;
     }
 
     @Override
     public JComponent view() {
-        return content;
+        return view;
     }
 
     @Override
@@ -62,23 +52,21 @@ public final class LoadingController implements ScreenController {
     @Override
     public void updateFrame(Set<Direction> pressed) {
         long now = nowNanos.getAsLong();
-        if (tutorialStartedNanos != null) {
+        if (progress.hasStartedTutorial()) {
             updateCountdown(now);
             return;
         }
-        long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(now - loadingStartedNanos);
-        loadingView.setProgress(LoadingProgress.fractionAt(elapsedMillis));
-        if (onTutorialFinished != null && elapsedMillis >= LoadingTiming.MIN_LOADING_MILLIS) {
-            tutorialStartedNanos = now;
-            cards.show(content, TUTORIAL_CARD);
+        view.showLoadingProgress(progress.loadingFraction(now));
+        if (onTutorialFinished != null && progress.hasFinishedLoading(now)) {
+            progress.startTutorial(now);
+            view.showTutorial(tutorialImage);
         }
     }
 
     private void updateCountdown(long now) {
         if (onTutorialFinished == null) return;
-        long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(now - tutorialStartedNanos);
-        long remainingMillis = Math.max(0, LoadingTiming.TUTORIAL_DISPLAY_MILLIS - elapsedMillis);
-        tutorial.showRemainingTime(remainingMillis);
+        long remainingMillis = progress.tutorialRemainingMillis(now);
+        view.showTutorialTime(remainingMillis);
         if (remainingMillis == 0) {
             Runnable complete = onTutorialFinished;
             onTutorialFinished = null;
