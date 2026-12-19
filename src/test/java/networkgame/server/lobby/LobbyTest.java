@@ -217,4 +217,21 @@ class LobbyTest {
         // then
         assertThat(messages).containsExactly(Outbound.Send.to(200, new ServerMsg.Moved(0, 836, 840, Direction.DOWN)));
     }
+
+    @Test
+    @DisplayName("입장한 방장만 전원 준비를 마친 뒤 시작할 수 있다")
+    void allowsOnlyHostWithReadyGuests() {
+        // given
+        lobby.join(100, first);
+        lobby.join(200, second);
+        assertThat(lobby.canStart(100)).isFalse();
+
+        // when
+        lobby.changeReady(200, true);
+
+        // then
+        assertThat(lobby.canStart(100)).isTrue();
+        assertThat(lobby.canStart(200)).isFalse();
+        assertThat(lobby.canStart(900)).isFalse();
+    }
 }
