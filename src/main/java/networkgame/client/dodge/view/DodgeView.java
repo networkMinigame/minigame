@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
@@ -73,12 +74,15 @@ public final class DodgeView extends JPanel {
                     null);
             drawGrid(canvas, viewport);
             DogWaveRenderer.draw(canvas, viewport, assets.dogs(), dogs.get());
-            List<DodgePlayer> sortedPlayers = players.get().stream()
+            List<DodgePlayer> currentPlayers = players.get();
+            List<DodgePlayer> sortedPlayers = currentPlayers.stream()
                     .sorted(Comparator.comparingDouble(DodgePlayer::y))
                     .toList();
+            List<DodgeLivesPanel> panels = DodgeLivesPanel.layout(currentPlayers, getWidth(), getHeight());
             for (DodgePlayer player : sortedPlayers) {
-                drawPlayer(canvas, viewport, player);
+                drawPlayer(canvas, viewport, player, panels);
             }
+            DodgeLivesRenderer.draw(canvas, panels);
         } finally {
             canvas.dispose();
         }
@@ -120,26 +124,49 @@ public final class DodgeView extends JPanel {
         }
     }
 
-    private void drawPlayer(Graphics2D canvas, DodgeViewport viewport, DodgePlayer player) {
+    private void drawPlayer(
+            Graphics2D canvas, DodgeViewport viewport, DodgePlayer player, List<DodgeLivesPanel> panels) {
         int size = Math.max(1, (int) Math.round(viewport.cellSize() * 0.6));
         int x = (int) Math.round(viewport.toScreenX(player.x()));
         int y = (int) Math.round(viewport.toScreenY(player.y()));
         BufferedImage sprite = player.invulnerable()
                 ? assets.stunnedCats().get(player.character())
                 : catSprite.apply(player.character(), player.direction());
-        canvas.drawImage(sprite, x - size / 2, y - size / 2, size, size, null);
+        Rectangle spriteBounds = new Rectangle(x - size / 2, y - size / 2, size, size);
+        canvas.drawImage(sprite, spriteBounds.x, spriteBounds.y, size, size, null);
         canvas.setFont(getFont().deriveFont(Font.BOLD, (float) (viewport.cellSize() * 0.2)));
-        int padding = Math.max(1, size / 10);
-        int labelWidth = canvas.getFontMetrics().stringWidth(player.name()) + padding * 2;
+        drawPlayerLabel(canvas, player.name(), spriteBounds, panels);
+    }
+
+    private void drawPlayerLabel(Graphics2D canvas, String name, Rectangle sprite, List<DodgeLivesPanel> panels) {
+        int padding = Math.max(1, sprite.width / 10);
+        Rectangle label = labelAbove(canvas, name, sprite, padding);
+        if (overlapsPanel(label, panels)) {
+            int bottom = sprite.y + sprite.height + padding;
+            label.y = Math.clamp(bottom, 0, Math.max(0, getHeight() - label.height));
+        }
+        drawLabel(canvas, name, label, padding);
+    }
+
+    private Rectangle labelAbove(Graphics2D canvas, String name, Rectangle sprite, int padding) {
+        int labelWidth = canvas.getFontMetrics().stringWidth(name) + padding * 2;
         int labelHeight = canvas.getFontMetrics().getHeight() + padding;
-        int labelX = Math.max(0, Math.min(x - labelWidth / 2, getWidth() - labelWidth));
-        int labelY = Math.max(0, y - size / 2 - labelHeight - padding);
+        int labelX = Math.max(0, Math.min((int) sprite.getCenterX() - labelWidth / 2, getWidth() - labelWidth));
+        int labelY = Math.max(0, sprite.y - labelHeight - padding);
+        return new Rectangle(labelX, labelY, labelWidth, labelHeight);
+    }
+
+    private static boolean overlapsPanel(Rectangle label, List<DodgeLivesPanel> panels) {
+        return panels.stream().anyMatch(panel -> panel.bounds().intersects(label));
+    }
+
+    private static void drawLabel(Graphics2D canvas, String name, Rectangle label, int padding) {
         canvas.setColor(new Color(36, 59, 50, 225));
-        canvas.fillRoundRect(labelX, labelY, labelWidth, labelHeight, padding, padding);
+        canvas.fillRoundRect(label.x, label.y, label.width, label.height, padding, padding);
         canvas.setColor(Color.WHITE);
         canvas.drawString(
-                player.name(),
-                labelX + padding,
-                labelY + padding / 2 + canvas.getFontMetrics().getAscent());
+                name,
+                label.x + padding,
+                label.y + padding / 2 + canvas.getFontMetrics().getAscent());
     }
 }

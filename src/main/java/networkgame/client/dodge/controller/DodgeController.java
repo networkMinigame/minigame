@@ -51,7 +51,7 @@ public final class DodgeController implements ScreenController {
                 }
                 state.replaceDogs(wave.dogs());
             }
-            case ServerMsg.GameMoveState movement -> state.applyMovement(movement.players());
+            case ServerMsg.GameMoveState snapshot -> state.applyPlayerStates(snapshot.players());
             case ServerMsg.Left left -> {
                 state.removeByPlayerId(left.id());
                 log.info(
