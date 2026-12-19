@@ -306,7 +306,7 @@ class ClientFrontControllerTest {
 
     private static final class RecordingScreen implements LoadingScreen {
         @Override
-        public void showTutorialWhenLoaded(MiniGameType gameType, Runnable onFinished) {
+        public void prepareTutorial(MiniGameType gameType, Runnable onFinished) {
             onFinished.run();
         }
 

@@ -29,7 +29,7 @@ public final class LoadingProgress {
         tutorialStartedNanos = nowNanos;
     }
 
-    public long tutorialRemainingMillis(long nowNanos) {
+    public long remainingTutorialMillis(long nowNanos) {
         return Math.max(0, TUTORIAL_DISPLAY_MILLIS - elapsedMillis(tutorialStartedNanos, nowNanos));
     }
 

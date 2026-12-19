@@ -3,5 +3,5 @@ package networkgame.client.controller;
 import networkgame.protocol.MiniGameType;
 
 public interface LoadingScreen extends ScreenController {
-    void showTutorialWhenLoaded(MiniGameType gameType, Runnable onFinished);
+    void prepareTutorial(MiniGameType gameType, Runnable onFinished);
 }

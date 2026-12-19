@@ -50,10 +50,10 @@ sequenceDiagram
 
     S->>R: LOAD_GAME loadingId, gameType
     R-->>E: invokeLater(handleServerMessageIfOpen(LOAD_GAME))
-    Note over E: 로딩 화면으로 교체<br/>경기 화면은 만들어 두기만 함
+    Note over E: 로딩 화면으로 교체하고 경기 화면을 준비<br/>로딩 표시 후 해당 경기 튜토리얼과 5초 카운트다운
     E-->>W: send(LOAD_COMPLETE) → sendQueue
     W->>S: LOAD_COMPLETE loadingId
-    Note over E: 전원 준비까지 로딩 배경 표시<br/>키 입력 전송 안 함
+    Note over E: 전원 준비까지 튜토리얼 화면에서 대기<br/>키 입력 전송 안 함
     S->>R: START players
     R-->>E: invokeLater(handleServerMessageIfOpen(START))
     Note over E: 경기 화면에 START 반영 후 창에 표시
@@ -70,8 +70,8 @@ sequenceDiagram
     end
 ```
 
-- **EDT에서 파일을 읽지 않는다**: 로딩 배경과 경기 에셋은 앱 시작 때 main 스레드가 미리 읽어 둔다. EDT는 이미 읽은 그림으로 화면 객체만 만든다
-- **준비 시간**: EDT가 LOAD_GAME 처리를 시작한 때부터 LOAD_COMPLETE를 sendQueue에 넣을 때까지를 로그에 남긴다. 다른 클라이언트를 기다리는 시간은 들어가지 않는다
+- **EDT에서 파일을 읽지 않는다**: 로딩 배경, 튜토리얼과 경기 에셋은 앱 시작 때 main 스레드가 미리 읽어 둔다. EDT는 이미 읽은 그림으로 화면 객체만 만든다
+- **준비 시간**: EDT가 LOAD_GAME 처리를 시작한 때부터 튜토리얼을 마치고 LOAD_COMPLETE를 sendQueue에 넣을 때까지를 로그에 남긴다.
 - 취소·실패·중복 처리 규칙은 [로딩·시작·취소](../../client-structure.md#로딩시작취소)에 있다
 
 ## 창 닫기

@@ -116,7 +116,7 @@ class LoadingControllerTest {
     private LoadingController preparedScreen() {
         BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         LoadingController screen = new LoadingController(image, Map.of(MiniGameType.TRAIN, image), clock::get);
-        screen.showTutorialWhenLoaded(MiniGameType.TRAIN, acknowledgements::incrementAndGet);
+        screen.prepareTutorial(MiniGameType.TRAIN, acknowledgements::incrementAndGet);
         return screen;
     }
 

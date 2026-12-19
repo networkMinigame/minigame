@@ -58,7 +58,7 @@ sequenceDiagram
     R-->>Q: 세션 ID와 ClientMsg
     loop tick마다
         Note over D,SQ: 각 단계에서 보낼 메시지가 생기면 해당 큐에 바로 넣음
-        Note over D: ① 로딩 시작 후 10초가 되면 취소
+        Note over D: ① 로딩 시작 후 15초가 되면 취소
         Note over D: ② 경기 시간 진행 (직전 입력 기준)
         Q-->>D: 빌 때까지 poll()
         Note over D: ③ 메시지·퇴장 처리, 끝에 MOVED 전송
@@ -73,7 +73,7 @@ sequenceDiagram
     W->>C: JSON 한 줄
 ```
 
-- 순서가 판정을 정한다. ①이 ③보다 앞이라 10초가 된 tick에 온 LOAD_COMPLETE로는 시작하지 않는다. ④가 ③ 뒤라서 2초가 지난 뒤 온 마지막 LOAD_COMPLETE에는 그 tick에 바로 START를 보내고, 같은 tick의 퇴장은 START보다 먼저 취소로 반영된다.
+- 순서가 판정을 정한다. ①이 ③보다 앞이라 로딩 제한 15초가 된 tick에 온 LOAD_COMPLETE로는 시작하지 않는다. ④가 ③ 뒤라서 최소 로딩 시간이 지난 뒤 온 마지막 LOAD_COMPLETE에는 그 tick에 바로 START를 보내고, 같은 tick의 퇴장은 START보다 먼저 취소로 반영된다.
 - ②가 ③보다 앞이라 새 방향 입력을 지난 시간에 소급 적용하지 않는다.
 - 열차 경기는 ②에서 마감하므로 그 주기의 ③에서 읽은 답부터 무시한다. ⑤까지 퇴장을 반영한 뒤 연결된 경기 참가자에게만 GAME_RESULT를 한 번 보낸다. 경기나 결과 표시 중 전원이 퇴장하면 바로 로비로 돌아간다.
 
@@ -151,7 +151,7 @@ sequenceDiagram
     else START 전에 A 퇴장
         Note over D: LOBBY
         D->>B: LEFT, LOADING_CANCELLED, READY_STATE
-    else 10초까지 전원 완료하지 못함
+    else 로딩 제한 15초까지 전원 완료하지 못함
         Note over D: LOBBY
         D->>A: LOADING_CANCELLED, READY_STATE
         D->>B: LOADING_CANCELLED, READY_STATE

@@ -31,7 +31,7 @@ public final class LoadingController implements LoadingScreen {
     }
 
     @Override
-    public void showTutorialWhenLoaded(MiniGameType gameType, Runnable onTutorialFinished) {
+    public void prepareTutorial(MiniGameType gameType, Runnable onTutorialFinished) {
         tutorialImage = Objects.requireNonNull(tutorials.get(gameType), "경기 튜토리얼 이미지가 필요합니다.");
         this.onTutorialFinished = onTutorialFinished;
     }
@@ -57,21 +57,29 @@ public final class LoadingController implements LoadingScreen {
             return;
         }
         view.showLoadingProgress(progress.loadingFraction(now));
-        if (onTutorialFinished != null && progress.hasFinishedLoading(now)) {
-            progress.startTutorial(now);
-            view.showTutorial(tutorialImage);
-        }
+        if (canStartTutorial(now)) startTutorial(now);
+    }
+
+    private boolean canStartTutorial(long nowNanos) {
+        return onTutorialFinished != null && progress.hasFinishedLoading(nowNanos);
+    }
+
+    private void startTutorial(long nowNanos) {
+        progress.startTutorial(nowNanos);
+        view.showTutorial(tutorialImage);
     }
 
     private void updateCountdown(long now) {
         if (onTutorialFinished == null) return;
-        long remainingMillis = progress.tutorialRemainingMillis(now);
+        long remainingMillis = progress.remainingTutorialMillis(now);
         view.showTutorialTime(remainingMillis);
-        if (remainingMillis == 0) {
-            Runnable complete = onTutorialFinished;
-            onTutorialFinished = null;
-            complete.run();
-        }
+        if (remainingMillis == 0) finishTutorial();
+    }
+
+    private void finishTutorial() {
+        Runnable complete = onTutorialFinished;
+        onTutorialFinished = null;
+        complete.run();
     }
 
     @Override

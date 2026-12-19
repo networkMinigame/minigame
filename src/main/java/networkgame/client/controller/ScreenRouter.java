@@ -159,7 +159,7 @@ public final class ScreenRouter {
             replaceCurrentScreen(loadingScreen);
             prepareGameScreen();
             PendingLoad load = pendingLoad;
-            loadingScreen.showTutorialWhenLoaded(load.gameType(), () -> acknowledgeLoading(load));
+            loadingScreen.prepareTutorial(load.gameType(), () -> acknowledgeLoading(load));
         } catch (RuntimeException error) {
             log.error(
                     "경기 화면 준비 실패 loadingId={} gameType={} elapsedMs={}",

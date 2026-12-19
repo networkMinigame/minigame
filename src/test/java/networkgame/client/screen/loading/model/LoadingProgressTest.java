@@ -17,10 +17,10 @@ class LoadingProgressTest {
         progress.startTutorial(openedAt);
 
         // when
-        long initial = progress.tutorialRemainingMillis(openedAt);
-        long beforeDeadline = progress.tutorialRemainingMillis(openedAt + TimeUnit.MILLISECONDS.toNanos(4_999));
-        long atDeadline = progress.tutorialRemainingMillis(openedAt + TimeUnit.MILLISECONDS.toNanos(5_000));
-        long afterDeadline = progress.tutorialRemainingMillis(openedAt + TimeUnit.MILLISECONDS.toNanos(5_001));
+        long initial = progress.remainingTutorialMillis(openedAt);
+        long beforeDeadline = progress.remainingTutorialMillis(openedAt + TimeUnit.MILLISECONDS.toNanos(4_999));
+        long atDeadline = progress.remainingTutorialMillis(openedAt + TimeUnit.MILLISECONDS.toNanos(5_000));
+        long afterDeadline = progress.remainingTutorialMillis(openedAt + TimeUnit.MILLISECONDS.toNanos(5_001));
 
         // then
         assertThat(initial).isEqualTo(5_000);

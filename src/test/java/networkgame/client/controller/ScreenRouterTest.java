@@ -707,7 +707,7 @@ class ScreenRouterTest {
         private Runnable finishTutorial;
 
         @Override
-        public void showTutorialWhenLoaded(MiniGameType gameType, Runnable onFinished) {
+        public void prepareTutorial(MiniGameType gameType, Runnable onFinished) {
             tutorialGame = gameType;
             finishTutorial = onFinished;
         }
