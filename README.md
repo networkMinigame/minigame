@@ -16,6 +16,20 @@ https://github.com/user-attachments/assets/854492e1-e28d-4279-b4af-e55181fbe256
 
 ## 시작하기
 
+### 배포 파일로 실행
+
+[릴리스](https://github.com/networkMinigame/minigame/releases)에서 운영체제에 맞는 ZIP을 받고 압축을 모두 풉니다. Java 런타임이 포함되어 있습니다. 접속할 서버와 실행 조건은 해당 버전의 릴리스 설명을 확인하세요.
+
+| 환경 | ZIP 파일 끝부분 | 실행 파일 |
+|---|---|---|
+| Windows | `windows.zip` | `networkGame.exe` |
+| Mac · Apple Silicon(M 시리즈) | `macos-arm64.zip` | `networkGame.app` |
+| Mac · Intel | `macos-x86_64.zip` | `networkGame.app` |
+
+Mac 기종은 Apple 메뉴의 **이 Mac에 관하여**에서 확인합니다. Mac 앱은 Apple Developer ID 서명과 공증을 받지 않아 macOS에서 실행이 차단될 수 있습니다. 이 경우 아래 방법으로 소스에서 실행할 수 있습니다.
+
+### 소스에서 실행
+
 JDK를 따로 맞출 필요는 없습니다. JDK 25가 없으면 첫 빌드 때 Gradle이 자동으로 받습니다.
 
 1. IDE에서 `networkgame.server.ServerMain`을 한 번 실행합니다.
