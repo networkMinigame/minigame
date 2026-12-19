@@ -46,7 +46,6 @@ public final class ClientFrontController {
         this.screenRouter = screenRouter;
         this.quitDialogAssets = quitDialogAssets;
         this.onDisconnected = onDisconnected;
-        screenRouter.setScreenChangeListener(this::applyScreenToWindow);
     }
 
     public void start() {
@@ -92,8 +91,13 @@ public final class ClientFrontController {
 
     private void configureInputAndTimers() {
         ArrowKeys keys = new ArrowKeys(window);
+        screenRouter.setScreenChangeListener(screen -> {
+            // 마지막 로딩 프레임과 START 사이에 누른 키도 다음 화면으로 넘기지 않는다.
+            keys.takePresses();
+            applyScreenToWindow(screen);
+        });
         timers = new Timer[] {
-            new Timer(FRAME_MILLIS, event -> screenRouter.updateFrame(keys.pressed())),
+            new Timer(FRAME_MILLIS, event -> screenRouter.updateFrame(keys.pressed(), keys.takePresses())),
             new Timer(INPUT_SEND_MILLIS, event -> screenRouter.sendPendingInput(keys.pressed()))
         };
     }

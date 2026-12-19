@@ -1,5 +1,6 @@
 package networkgame.client.controller;
 
+import java.util.List;
 import java.util.Set;
 import javax.swing.JComponent;
 import networkgame.protocol.Direction;
@@ -12,6 +13,8 @@ public interface ScreenController {
     String windowTitle();
 
     void handleServerMessage(ServerMsg serverMsg);
+
+    default void onKeyPresses(List<Direction> presses) {}
 
     void updateFrame(Set<Direction> pressed);
 

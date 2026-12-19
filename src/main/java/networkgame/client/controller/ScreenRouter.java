@@ -79,7 +79,8 @@ public final class ScreenRouter {
         }
     }
 
-    public void updateFrame(Set<Direction> pressed) {
+    public void updateFrame(Set<Direction> pressed, List<Direction> presses) {
+        if (routePhase == RoutePhase.GAME && !presses.isEmpty()) currentScreen.onKeyPresses(presses);
         currentScreen.updateFrame(routePhase == RoutePhase.LOADING ? Set.of() : pressed);
     }
 
