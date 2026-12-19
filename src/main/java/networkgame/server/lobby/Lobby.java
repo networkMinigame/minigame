@@ -3,7 +3,6 @@ package networkgame.server.lobby;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.PlayerInfo;
@@ -63,10 +62,14 @@ public final class Lobby {
         }
 
         log.info("로비 입장 sessionId={} playerId={}", sessionId, player.id());
+        hostAndReady.joinNotReady(player.id());
+        return joinMessages(sessionId, player);
+    }
+
+    private List<Outbound> joinMessages(long sessionId, PlayerInfo player) {
         List<Outbound> outbounds = new ArrayList<>();
         outbounds.add(Outbound.Send.to(sessionId, new ServerMsg.Welcome(player.id(), playerManager.players())));
         outbounds.add(new Outbound.Send(otherSessionIds(sessionId), new ServerMsg.Joined(player)));
-        hostAndReady.joinNotReady(player.id());
         outbounds.addAll(readyState());
         return outbounds;
     }
@@ -137,14 +140,15 @@ public final class Lobby {
     /** 이번 주기에 움직인 입장자의 위치를 본인을 뺀 입장자에게 보낸다. */
     public List<Outbound> moved() {
         List<Outbound> outbounds = new ArrayList<>();
-        Map<Long, PlayerInfo> movedPlayerInfos = playerManager.movedPlayerInfos();
-        for (long sessionId : movedPlayerInfos.keySet()) {
-            PlayerInfo playerInfo = movedPlayerInfos.get(sessionId);
-            ServerMsg.Moved moved =
-                    new ServerMsg.Moved(playerInfo.id(), playerInfo.x(), playerInfo.y(), playerInfo.direction());
-            outbounds.add(new Outbound.Send(otherSessionIds(sessionId), moved));
-        }
+        playerManager
+                .movedPlayerInfos()
+                .forEach((sessionId, player) -> outbounds.add(moveToOtherPlayers(sessionId, player)));
         playerManager.clearMoved();
         return outbounds;
+    }
+
+    private Outbound moveToOtherPlayers(long sessionId, PlayerInfo player) {
+        ServerMsg.Moved message = new ServerMsg.Moved(player.id(), player.x(), player.y(), player.direction());
+        return new Outbound.Send(otherSessionIds(sessionId), message);
     }
 }

@@ -11,73 +11,109 @@ import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Outbound;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class LobbyTest {
     private final Lobby lobby = new Lobby();
     private final ClientMsg.Join first = new ClientMsg.Join("모카", 0);
     private final ClientMsg.Join second = new ClientMsg.Join("구름", 1);
 
+    private void joinHostAndGuest() {
+        lobby.join(100, first);
+        lobby.join(200, second);
+    }
+
     @Test
-    @DisplayName("입장자는 WELCOME, 기존 참가자는 JOINED를 받고 전원이 준비 목록을 받는다")
-    void welcomesAndNotifiesInOrder() {
+    @DisplayName("첫 입장자는 자신의 정보를 WELCOME으로 받는다")
+    void welcomesFirstPlayer() {
         // given
         PlayerInfo host = new PlayerInfo(0, "모카", 0, 836, 470, Direction.DOWN);
-        PlayerInfo guest = new PlayerInfo(1, "구름", 1, 956, 470, Direction.DOWN);
 
         // when
         List<Outbound> initial = lobby.join(100, first);
-        List<Outbound> joined = lobby.join(200, second);
 
         // then
         assertThat(initial).startsWith(Outbound.Send.to(100, new ServerMsg.Welcome(0, List.of(host))));
+    }
+
+    @Test
+    @DisplayName("두 번째 입장 때 WELCOME, JOINED, READY_STATE의 대상과 순서를 정한다")
+    void notifiesOnGuestJoin() {
+        // given
+        lobby.join(100, first);
+        PlayerInfo guest = new PlayerInfo(1, "구름", 1, 956, 470, Direction.DOWN);
+
+        // when
+        List<Outbound> joined = lobby.join(200, second);
+
+        // then
         assertThat(joined)
                 .containsExactly(
-                        Outbound.Send.to(200, new ServerMsg.Welcome(1, List.of(host, guest))),
+                        Outbound.Send.to(200, new ServerMsg.Welcome(1, List.of(lobby.player(100), guest))),
                         Outbound.Send.to(100, new ServerMsg.Joined(guest)),
                         new Outbound.Send(List.of(100L, 200L), new ServerMsg.ReadyState(0, List.of(0))));
     }
 
     @Test
-    @DisplayName("퇴장 뒤에는 남은 입장자에게만 LEFT를 보내고 다음 WELCOME에서 퇴장자를 뺀다")
-    void removesDepartedPlayer() {
+    @DisplayName("퇴장자 본인을 제외한 입장자에게 LEFT를 보낸다")
+    void notifiesRemainingPlayers() {
         // given
-        lobby.join(100, first);
-        lobby.join(200, second);
+        joinHostAndGuest();
         lobby.join(300, new ClientMsg.Join("별", 2));
 
         // when
         List<Outbound> left = lobby.leave(100);
-        List<Outbound> ready = lobby.readyState();
-        List<Outbound> joined = lobby.join(400, first);
 
         // then
         assertThat(left).containsExactly(new Outbound.Send(List.of(200L, 300L), new ServerMsg.Left(0)));
-        assertThat(ready)
-                .containsExactly(new Outbound.Send(List.of(200L, 300L), new ServerMsg.ReadyState(1, List.of(1))));
-        assertThat(joined)
-                .startsWith(
-                        Outbound.Send.to(
-                                400,
-                                new ServerMsg.Welcome(
-                                        0, List.of(lobby.player(200), lobby.player(300), lobby.player(400)))),
-                        new Outbound.Send(List.of(200L, 300L), new ServerMsg.Joined(lobby.player(400))));
     }
 
     @Test
-    @DisplayName("입장 전이거나 이미 나간 세션의 퇴장은 무시한다")
-    void ignoresUnknownLeaves() {
+    @DisplayName("방장이 나가면 다음 참가자를 방장으로 알린다")
+    void reportsNewHost() {
         // given
-        lobby.join(100, first);
-        lobby.join(200, second);
+        joinHostAndGuest();
+        lobby.leave(100);
+
+        // when
+        List<Outbound> ready = lobby.readyState();
+
+        // then
+        assertThat(ready).containsExactly(Outbound.Send.to(200, new ServerMsg.ReadyState(1, List.of(1))));
+    }
+
+    @Test
+    @DisplayName("퇴장 후 새 입장자에게 남은 명단과 다시 배정한 ID를 알린다")
+    void welcomesAfterDeparture() {
+        // given
+        joinHostAndGuest();
+        lobby.leave(100);
+        ClientMsg.Join newcomer = new ClientMsg.Join("보리", 0);
+
+        // when
+        List<Outbound> joined = lobby.join(400, newcomer);
+
+        // then
+        assertThat(joined)
+                .startsWith(
+                        Outbound.Send.to(400, new ServerMsg.Welcome(0, List.of(lobby.player(200), lobby.player(400)))),
+                        Outbound.Send.to(200, new ServerMsg.Joined(lobby.player(400))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {200, 300})
+    @DisplayName("입장 전이거나 이미 나간 세션의 퇴장은 무시한다")
+    void ignoresUnknownLeaves(long sessionId) {
+        // given
+        joinHostAndGuest();
         lobby.leave(200);
 
         // when
-        List<Outbound> repeated = lobby.leave(200);
-        List<Outbound> unknown = lobby.leave(300);
+        List<Outbound> messages = lobby.leave(sessionId);
 
         // then
-        assertThat(repeated).isEmpty();
-        assertThat(unknown).isEmpty();
+        assertThat(messages).isEmpty();
     }
 
     @Test
@@ -98,8 +134,7 @@ class LobbyTest {
     @DisplayName("준비 상태가 바뀐 경우만 전원에게 알린다")
     void sendsReadyChanges() {
         // given
-        lobby.join(100, first);
-        lobby.join(200, second);
+        joinHostAndGuest();
 
         // when
         List<Outbound> ready = lobby.changeReady(200, true);
@@ -107,8 +142,33 @@ class LobbyTest {
         // then
         assertThat(ready)
                 .containsExactly(new Outbound.Send(List.of(100L, 200L), new ServerMsg.ReadyState(0, List.of(0, 1))));
-        assertThat(lobby.changeReady(200, true)).isEmpty();
-        assertThat(lobby.changeReady(100, false)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("같은 준비 요청을 다시 보내도 알림을 반복하지 않는다")
+    void ignoresRepeatedReady() {
+        // given
+        joinHostAndGuest();
+        lobby.changeReady(200, true);
+
+        // when
+        List<Outbound> messages = lobby.changeReady(200, true);
+
+        // then
+        assertThat(messages).isEmpty();
+    }
+
+    @Test
+    @DisplayName("방장의 준비 취소 요청에는 알림을 보내지 않는다")
+    void ignoresHostReadyChange() {
+        // given
+        joinHostAndGuest();
+
+        // when
+        List<Outbound> messages = lobby.changeReady(100, false);
+
+        // then
+        assertThat(messages).isEmpty();
     }
 
     @Test
@@ -125,22 +185,36 @@ class LobbyTest {
 
         // then
         assertThat(moves).containsExactly(Outbound.Send.to(200, new ServerMsg.Moved(0, 839, 463, Direction.RIGHT)));
-        assertThat(lobby.moved()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("이미 알린 이동은 다음 주기에 다시 알리지 않는다")
+    void clearsReportedMoves() {
+        // given
+        joinHostAndGuest();
+        lobby.move(100, new ClientMsg.Move(829, 463, Direction.LEFT));
+        lobby.moved();
+
+        // when
+        List<Outbound> messages = lobby.moved();
+
+        // then
+        assertThat(messages).isEmpty();
     }
 
     @Test
     @DisplayName("풀숲으로 이동한 뒤 지도 밖 이동을 요청하면 마지막 승인 좌표를 보낸다")
     void sendsLastValidMove() {
         // given
-        lobby.join(100, first);
-        lobby.join(200, second);
+        joinHostAndGuest();
         lobby.move(100, new ClientMsg.Move(836, 840, Direction.DOWN));
 
-        // when
         lobby.move(100, new ClientMsg.Move(-500, 50_000, Direction.DOWN));
 
+        // when
+        List<Outbound> messages = lobby.moved();
+
         // then
-        assertThat(lobby.moved())
-                .containsExactly(Outbound.Send.to(200, new ServerMsg.Moved(0, 836, 840, Direction.DOWN)));
+        assertThat(messages).containsExactly(Outbound.Send.to(200, new ServerMsg.Moved(0, 836, 840, Direction.DOWN)));
     }
 }

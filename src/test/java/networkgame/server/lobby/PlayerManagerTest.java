@@ -8,6 +8,8 @@ import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PlayerManagerTest {
     @Test
@@ -95,9 +97,10 @@ class PlayerManagerTest {
         assertThat(manager.movedPlayerInfos()).containsEntry(100L, destination);
     }
 
-    @Test
+    @ParameterizedTest
+    @ValueSource(strings = {"보리", "참가자0"})
     @DisplayName("정원이 차면 이름 중복보다 정원 초과를 먼저 알린다")
-    void rejectsFifthPlayer() {
+    void rejectsFifthPlayer(String name) {
         // given
         PlayerManager manager = new PlayerManager();
         for (int id = 0; id < 4; id++) {
@@ -105,12 +108,10 @@ class PlayerManagerTest {
         }
 
         // when
-        RejectReason newName = manager.rejectionReason("보리");
-        RejectReason duplicate = manager.rejectionReason("참가자0");
+        RejectReason rejection = manager.rejectionReason(name);
 
         // then
-        assertThat(newName).isEqualTo(RejectReason.FULL);
-        assertThat(duplicate).isEqualTo(RejectReason.FULL);
+        assertThat(rejection).isEqualTo(RejectReason.FULL);
     }
 
     @Test
