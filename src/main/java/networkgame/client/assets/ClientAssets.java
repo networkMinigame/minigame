@@ -8,14 +8,14 @@ import networkgame.client.screen.train.view.assets.TrainAssets;
 import networkgame.protocol.MiniGameType;
 
 public record ClientAssets(
-        CatAssets cats,
-        LobbyAssets lobby,
-        DodgeAssets dodge,
-        TrainAssets train,
-        QuitDialogAssets quitDialog,
+        CatAssets catAssets,
+        LobbyAssets lobbyAssets,
+        DodgeAssets dodgeAssets,
+        TrainAssets trainAssets,
+        QuitDialogAssets quitDialogAssets,
         BufferedImage loadingBackground,
-        Map<MiniGameType, BufferedImage> tutorials) {
+        Map<MiniGameType, BufferedImage> tutorialImagesByGameType) {
     public ClientAssets {
-        tutorials = Map.copyOf(tutorials);
+        tutorialImagesByGameType = Map.copyOf(tutorialImagesByGameType);
     }
 }

@@ -63,7 +63,7 @@ class ScreenRouterTest {
             assertThat(shown).containsExactly(loading);
             assertThat(router.currentScreen()).isSameAs(loading);
             assertThat(lobby.deactivations).isEqualTo(1);
-            assertThat(loading.tutorialGame).isEqualTo(MiniGameType.DODGE);
+            assertThat(loading.tutorialMiniGameType).isEqualTo(MiniGameType.DODGE);
             assertThat(sent).isEmpty();
             assertThat(game.messages).isEmpty();
         });
@@ -149,8 +149,8 @@ class ScreenRouterTest {
             router.sendPendingInput(Set.of(Direction.LEFT));
 
             // then
-            assertThat(loading.pressed).isEmpty();
-            assertThat(loading.presses).isEmpty();
+            assertThat(loading.pressedDirections).isEmpty();
+            assertThat(loading.directionPresses).isEmpty();
             assertThat(loading.inputSends).isZero();
             assertThat(lobby.inputSends).isZero();
             assertThat(game.inputSends).isZero();
@@ -174,8 +174,8 @@ class ScreenRouterTest {
             router.sendPendingInput(Set.of(Direction.LEFT));
 
             // then
-            assertThat(game.pressed).containsExactly(Direction.RIGHT);
-            assertThat(game.presses).containsExactly(Direction.UP, Direction.UP);
+            assertThat(game.pressedDirections).containsExactly(Direction.RIGHT);
+            assertThat(game.directionPresses).containsExactly(Direction.UP, Direction.UP);
             assertThat(game.sentDirections).containsExactly(Direction.LEFT);
             assertThat(game.inputSends).isEqualTo(1);
             assertThat(lobby.inputSends).isZero();
@@ -200,8 +200,8 @@ class ScreenRouterTest {
 
             // then
             assertThat(router.currentScreen()).isSameAs(lobby);
-            assertThat(lobby.pressed).containsExactly(Direction.UP);
-            assertThat(lobby.presses).isEmpty();
+            assertThat(lobby.pressedDirections).containsExactly(Direction.UP);
+            assertThat(lobby.directionPresses).isEmpty();
             assertThat(lobby.inputSends).isEqualTo(1);
             assertThat(loading.deactivations).isEqualTo(1);
         });
@@ -244,20 +244,20 @@ class ScreenRouterTest {
             fixture.startLoading();
             ServerMsg.Left firstDeparture = new ServerMsg.Left(3);
             ServerMsg.Left secondDeparture = new ServerMsg.Left(2);
-            fixture.router.routeServerMessage(firstDeparture);
-            fixture.router.routeServerMessage(secondDeparture);
+            fixture.screenRouter.routeServerMessage(firstDeparture);
+            fixture.screenRouter.routeServerMessage(secondDeparture);
             ServerMsg.LoadingCancelled firstCancellation = new ServerMsg.LoadingCancelled(1);
             ServerMsg.LoadingCancelled secondCancellation = new ServerMsg.LoadingCancelled(2);
 
             // when
-            fixture.router.routeServerMessage(firstCancellation);
-            fixture.router.routeServerMessage(firstCancellation);
-            fixture.router.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
-            fixture.router.routeServerMessage(firstCancellation);
-            fixture.router.routeServerMessage(secondCancellation);
+            fixture.screenRouter.routeServerMessage(firstCancellation);
+            fixture.screenRouter.routeServerMessage(firstCancellation);
+            fixture.screenRouter.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
+            fixture.screenRouter.routeServerMessage(firstCancellation);
+            fixture.screenRouter.routeServerMessage(secondCancellation);
 
             // then
-            assertThat(fixture.lobby.messages)
+            assertThat(fixture.lobbyTestScreen.messages)
                     .containsExactly(firstDeparture, secondDeparture, firstCancellation, secondCancellation);
         });
     }
@@ -384,11 +384,11 @@ class ScreenRouterTest {
             ResultFixture fixture = new ResultFixture();
 
             // when
-            fixture.router.routeServerMessage(fixture.result);
+            fixture.screenRouter.routeServerMessage(fixture.gameResult);
 
             // then
-            assertThat(fixture.shown).isEmpty();
-            assertThat(fixture.router.currentScreen()).isSameAs(fixture.lobby);
+            assertThat(fixture.shownResults).isEmpty();
+            assertThat(fixture.screenRouter.currentScreen()).isSameAs(fixture.lobbyTestScreen);
         });
     }
 
@@ -401,11 +401,11 @@ class ScreenRouterTest {
             fixture.startLoading();
 
             // when
-            fixture.router.routeServerMessage(fixture.result);
+            fixture.screenRouter.routeServerMessage(fixture.gameResult);
 
             // then
-            assertThat(fixture.shown).isEmpty();
-            assertThat(fixture.router.currentScreen()).isSameAs(fixture.loading);
+            assertThat(fixture.shownResults).isEmpty();
+            assertThat(fixture.screenRouter.currentScreen()).isSameAs(fixture.loadingTestScreen);
         });
     }
 
@@ -418,13 +418,13 @@ class ScreenRouterTest {
             fixture.startGame();
 
             // when
-            fixture.router.routeServerMessage(fixture.result);
-            fixture.router.routeServerMessage(fixture.result);
+            fixture.screenRouter.routeServerMessage(fixture.gameResult);
+            fixture.screenRouter.routeServerMessage(fixture.gameResult);
 
             // then
-            assertThat(fixture.shown).containsExactly(fixture.result);
-            assertThat(fixture.router.currentScreen()).isSameAs(fixture.resultScreen);
-            assertThat(fixture.game.deactivations).isEqualTo(1);
+            assertThat(fixture.shownResults).containsExactly(fixture.gameResult);
+            assertThat(fixture.screenRouter.currentScreen()).isSameAs(fixture.resultTestScreen);
+            assertThat(fixture.gameTestScreen.deactivations).isEqualTo(1);
         });
     }
 
@@ -437,10 +437,10 @@ class ScreenRouterTest {
             fixture.showResult();
 
             // when
-            fixture.router.sendPendingInput(Set.of(Direction.RIGHT));
+            fixture.screenRouter.sendPendingInput(Set.of(Direction.RIGHT));
 
             // then
-            assertThat(fixture.resultScreen.inputSends).isZero();
+            assertThat(fixture.resultTestScreen.inputSends).isZero();
         });
     }
 
@@ -453,11 +453,11 @@ class ScreenRouterTest {
             fixture.showResult();
 
             // when
-            fixture.router.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
+            fixture.screenRouter.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
 
             // then
-            assertThat(fixture.router.currentScreen()).isSameAs(fixture.loading);
-            assertThat(fixture.resultScreen.deactivations).isEqualTo(1);
+            assertThat(fixture.screenRouter.currentScreen()).isSameAs(fixture.loadingTestScreen);
+            assertThat(fixture.resultTestScreen.deactivations).isEqualTo(1);
         });
     }
 
@@ -468,16 +468,16 @@ class ScreenRouterTest {
             // given
             ResultFixture fixture = new ResultFixture();
             fixture.showResult();
-            fixture.sent.clear();
+            fixture.sentMessages.clear();
             ServerMsg.LoadGame next = new ServerMsg.LoadGame(2, MiniGameType.TRAIN);
 
             // when
-            fixture.router.routeServerMessage(next);
-            fixture.router.routeServerMessage(next);
-            fixture.loading.finishTutorial.run();
+            fixture.screenRouter.routeServerMessage(next);
+            fixture.screenRouter.routeServerMessage(next);
+            fixture.loadingTestScreen.finishTutorial.run();
 
             // then
-            assertThat(fixture.sent).containsExactly(new ClientMsg.LoadComplete(next.loadingId()));
+            assertThat(fixture.sentMessages).containsExactly(new ClientMsg.LoadComplete(next.loadingId()));
         });
     }
 
@@ -491,12 +491,12 @@ class ScreenRouterTest {
             ServerMsg.LobbyReturned returned = new ServerMsg.LobbyReturned(List.of());
 
             // when
-            fixture.router.routeServerMessage(returned);
-            fixture.router.routeServerMessage(returned);
+            fixture.screenRouter.routeServerMessage(returned);
+            fixture.screenRouter.routeServerMessage(returned);
 
             // then
-            assertThat(fixture.router.currentScreen()).isSameAs(fixture.lobby);
-            assertThat(fixture.lobby.messages).containsExactly(returned);
+            assertThat(fixture.screenRouter.currentScreen()).isSameAs(fixture.lobbyTestScreen);
+            assertThat(fixture.lobbyTestScreen.messages).containsExactly(returned);
         });
     }
 
@@ -508,14 +508,14 @@ class ScreenRouterTest {
             ResultFixture fixture = new ResultFixture();
 
             // when
-            fixture.router.routeServerMessage(new ServerMsg.Welcome(7, List.of()));
+            fixture.screenRouter.routeServerMessage(new ServerMsg.Welcome(7, List.of()));
             fixture.startGame();
-            fixture.router.routeServerMessage(new ServerMsg.Start(List.of()));
-            fixture.router.routeServerMessage(fixture.result);
-            fixture.router.routeServerMessage(new ServerMsg.LobbyReturned(List.of()));
+            fixture.screenRouter.routeServerMessage(new ServerMsg.Start(List.of()));
+            fixture.screenRouter.routeServerMessage(fixture.gameResult);
+            fixture.screenRouter.routeServerMessage(new ServerMsg.LobbyReturned(List.of()));
 
             // then
-            assertThat(fixture.audio.events())
+            assertThat(fixture.recordingAudio.events())
                     .containsExactly(
                             "rewind BLUE_HOUR_BAKERY",
                             "loop BLUE_HOUR_BAKERY",
@@ -541,12 +541,13 @@ class ScreenRouterTest {
             fixture.startLoading();
 
             // when
-            fixture.router.routeServerMessage(new ServerMsg.LoadingCancelled(2));
-            fixture.router.routeServerMessage(new ServerMsg.LoadingCancelled(1));
-            fixture.router.routeServerMessage(new ServerMsg.Start(List.of()));
+            fixture.screenRouter.routeServerMessage(new ServerMsg.LoadingCancelled(2));
+            fixture.screenRouter.routeServerMessage(new ServerMsg.LoadingCancelled(1));
+            fixture.screenRouter.routeServerMessage(new ServerMsg.Start(List.of()));
 
             // then
-            assertThat(fixture.audio.events()).containsExactly("rewind BLUE_HOUR_BAKERY", "loop BLUE_HOUR_BAKERY");
+            assertThat(fixture.recordingAudio.events())
+                    .containsExactly("rewind BLUE_HOUR_BAKERY", "loop BLUE_HOUR_BAKERY");
         });
     }
 
@@ -556,16 +557,16 @@ class ScreenRouterTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             ResultFixture fixture = new ResultFixture();
-            fixture.audio.player().toggleMute();
-            fixture.router.routeServerMessage(new ServerMsg.Welcome(7, List.of()));
+            fixture.recordingAudio.player().toggleMute();
+            fixture.screenRouter.routeServerMessage(new ServerMsg.Welcome(7, List.of()));
 
             // when
-            fixture.router.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
-            fixture.router.routeServerMessage(new ServerMsg.Start(List.of()));
-            fixture.audio.player().toggleMute();
+            fixture.screenRouter.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
+            fixture.screenRouter.routeServerMessage(new ServerMsg.Start(List.of()));
+            fixture.recordingAudio.player().toggleMute();
 
             // then
-            assertThat(fixture.audio.events())
+            assertThat(fixture.recordingAudio.events())
                     .containsExactly(
                             "rewind BLUE_HOUR_BAKERY", "stop BLUE_HOUR_BAKERY", "rewind DINING_CAR", "loop DINING_CAR");
         });
@@ -577,17 +578,17 @@ class ScreenRouterTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             ResultFixture fixture = new ResultFixture();
-            fixture.router.routeServerMessage(new ServerMsg.Welcome(7, List.of()));
+            fixture.screenRouter.routeServerMessage(new ServerMsg.Welcome(7, List.of()));
             fixture.startGame();
             var result = new ServerMsg.GameResult(
                     MiniGameType.DODGE, List.of(new GameStanding(12, "모카", 1, 1), new GameStanding(7, "구름", 0, 1)));
 
             // when
-            fixture.router.routeServerMessage(result);
-            fixture.router.routeServerMessage(result);
+            fixture.screenRouter.routeServerMessage(result);
+            fixture.screenRouter.routeServerMessage(result);
 
             // then
-            assertThat(fixture.audio.events())
+            assertThat(fixture.recordingAudio.events())
                     .filteredOn(event -> event.startsWith("play "))
                     .containsExactly("play START", "play VICTORY");
         });
@@ -599,15 +600,15 @@ class ScreenRouterTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             ResultFixture fixture = new ResultFixture();
-            fixture.router.routeServerMessage(new ServerMsg.Welcome(12, List.of()));
+            fixture.screenRouter.routeServerMessage(new ServerMsg.Welcome(12, List.of()));
             fixture.startGame();
 
             // when
-            fixture.router.routeServerMessage(new ServerMsg.GameResult(
+            fixture.screenRouter.routeServerMessage(new ServerMsg.GameResult(
                     MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1), new GameStanding(12, "모카", 1, 2))));
 
             // then
-            assertThat(fixture.audio.events()).doesNotContain("play VICTORY");
+            assertThat(fixture.recordingAudio.events()).doesNotContain("play VICTORY");
         });
     }
 
@@ -617,59 +618,59 @@ class ScreenRouterTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             ResultFixture fixture = new ResultFixture();
-            fixture.router.routeServerMessage(new ServerMsg.Welcome(12, List.of()));
+            fixture.screenRouter.routeServerMessage(new ServerMsg.Welcome(12, List.of()));
             fixture.startGame();
-            var audio = fixture.audio.player();
+            var audio = fixture.recordingAudio.player();
             audio.play(SoundPlayer.Effect.CHARGE);
             audio.play(SoundPlayer.Effect.OUT);
 
             // when
-            fixture.router.routeServerMessage(new ServerMsg.GameResult(
+            fixture.screenRouter.routeServerMessage(new ServerMsg.GameResult(
                     MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1), new GameStanding(12, "모카", 1, 2))));
-            var atResult = fixture.audio.events();
-            fixture.router.routeServerMessage(new ServerMsg.LobbyReturned(List.of()));
+            var atResult = fixture.recordingAudio.events();
+            fixture.screenRouter.routeServerMessage(new ServerMsg.LobbyReturned(List.of()));
 
             // then
             assertThat(atResult)
                     .contains("stop CHARGE", "stop ALLEY_CAT_SHUFFLE")
                     .doesNotContain("stop OUT");
-            assertThat(fixture.audio.events()).containsSubsequence("stop OUT", "loop BLUE_HOUR_BAKERY");
+            assertThat(fixture.recordingAudio.events()).containsSubsequence("stop OUT", "loop BLUE_HOUR_BAKERY");
         });
     }
 
     private static final class ResultFixture {
-        private final TestScreen lobby = new TestScreen();
-        private final TestScreen loading = new TestScreen();
-        private final TestScreen game = new TestScreen();
-        private final TestScreen resultScreen = new TestScreen();
-        private final List<ServerMsg.GameResult> shown = new ArrayList<>();
-        private final List<ClientMsg> sent = new ArrayList<>();
-        private final ServerMsg.GameResult result =
+        private final TestScreen lobbyTestScreen = new TestScreen();
+        private final TestScreen loadingTestScreen = new TestScreen();
+        private final TestScreen gameTestScreen = new TestScreen();
+        private final TestScreen resultTestScreen = new TestScreen();
+        private final List<ServerMsg.GameResult> shownResults = new ArrayList<>();
+        private final List<ClientMsg> sentMessages = new ArrayList<>();
+        private final ServerMsg.GameResult gameResult =
                 new ServerMsg.GameResult(MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1)));
-        private final RecordingAudio audio = new RecordingAudio();
-        private final ScreenRouter router = new ScreenRouter(
-                lobby,
-                () -> loading,
-                gameScreens(() -> game),
-                sent::add,
-                result -> {
-                    shown.add(result);
-                    return resultScreen;
+        private final RecordingAudio recordingAudio = new RecordingAudio();
+        private final ScreenRouter screenRouter = new ScreenRouter(
+                lobbyTestScreen,
+                () -> loadingTestScreen,
+                gameScreens(() -> gameTestScreen),
+                sentMessages::add,
+                receivedResult -> {
+                    shownResults.add(receivedResult);
+                    return resultTestScreen;
                 },
-                audio.player());
+                recordingAudio.player());
 
         private void startLoading() {
-            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+            screenRouter.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
         }
 
         private void startGame() {
             startLoading();
-            router.routeServerMessage(new ServerMsg.Start(List.of()));
+            screenRouter.routeServerMessage(new ServerMsg.Start(List.of()));
         }
 
         private void showResult() {
             startGame();
-            router.routeServerMessage(result);
+            screenRouter.routeServerMessage(gameResult);
         }
     }
 
@@ -696,25 +697,25 @@ class ScreenRouterTest {
     }
 
     private static final class TestScreen implements LoadingScreen {
-        private final JPanel view = new JPanel();
+        private final JPanel screenPanel = new JPanel();
         private final List<ServerMsg> messages = new ArrayList<>();
-        private Set<Direction> pressed = Set.of();
-        private List<Direction> presses = List.of();
+        private Set<Direction> pressedDirections = Set.of();
+        private List<Direction> directionPresses = List.of();
         private Set<Direction> sentDirections;
         private int inputSends;
         private int deactivations;
-        private MiniGameType tutorialGame;
+        private MiniGameType tutorialMiniGameType;
         private Runnable finishTutorial;
 
         @Override
         public void prepareTutorial(MiniGameType gameType, Runnable onFinished) {
-            tutorialGame = gameType;
+            tutorialMiniGameType = gameType;
             finishTutorial = onFinished;
         }
 
         @Override
         public JComponent view() {
-            return view;
+            return screenPanel;
         }
 
         @Override
@@ -729,12 +730,12 @@ class ScreenRouterTest {
 
         @Override
         public void onKeyPresses(List<Direction> presses) {
-            this.presses = presses;
+            this.directionPresses = presses;
         }
 
         @Override
         public void updateFrame(Set<Direction> pressed) {
-            this.pressed = Set.copyOf(pressed);
+            this.pressedDirections = Set.copyOf(pressed);
         }
 
         @Override

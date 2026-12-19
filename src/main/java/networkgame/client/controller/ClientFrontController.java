@@ -24,26 +24,26 @@ public final class ClientFrontController {
     private static final Logger log = LoggerFactory.getLogger(ClientFrontController.class);
     private static final int FRAME_MILLIS = 16;
     private static final int INPUT_SEND_MILLIS = 33;
-    private final JFrame window;
+    private final JFrame clientFrame;
     private final Client client;
-    private final ClientMsg.Join join;
+    private final ClientMsg.Join joinRequest;
     private final Runnable onDisconnected;
     private final ScreenRouter screenRouter;
     private final QuitDialogAssets quitDialogAssets;
     private final DepartureNotice departureNotice = new DepartureNotice();
     private boolean closing;
-    private Timer[] timers;
+    private Timer[] screenTimers;
 
     public ClientFrontController(
-            JFrame window,
+            JFrame clientFrame,
             Client client,
-            ClientMsg.Join join,
+            ClientMsg.Join joinRequest,
             ScreenRouter screenRouter,
             QuitDialogAssets quitDialogAssets,
             Runnable onDisconnected) {
-        this.window = window;
+        this.clientFrame = clientFrame;
         this.client = client;
-        this.join = join;
+        this.joinRequest = joinRequest;
         this.screenRouter = screenRouter;
         this.quitDialogAssets = quitDialogAssets;
         this.onDisconnected = onDisconnected;
@@ -51,24 +51,24 @@ public final class ClientFrontController {
 
     public void start() {
         configureWindow();
-        ArrowKeys keys = new ArrowKeys(window);
-        screenRouter.setScreenChangeListener(screen -> onScreenChanged(screen, keys));
-        timers = createTimers(keys);
-        window.setVisible(true);
-        for (Timer timer : timers) {
+        ArrowKeys arrowKeys = new ArrowKeys(clientFrame);
+        screenRouter.setScreenChangeListener(screenController -> onScreenChanged(screenController, arrowKeys));
+        screenTimers = createTimers(arrowKeys);
+        clientFrame.setVisible(true);
+        for (Timer timer : screenTimers) {
             timer.start();
         }
         startReceivingAndSendJoin();
     }
 
     private void configureWindow() {
-        window.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        clientFrame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         applyScreenToWindow(screenRouter.currentScreen());
-        FullScreenWindow.coverScreen(window);
+        FullScreenWindow.coverScreen(clientFrame);
         // 제목 표시줄이 없어서 Esc로 닫는다. dispose하면 아래 windowClosed 정리 경로를 그대로 탄다.
-        FullScreenWindow.bindEscape(window, this::quitIfConfirmed);
-        MuteButton.bindShortcut(window.getRootPane(), screenRouter::toggleMute);
-        window.addWindowListener(new WindowAdapter() {
+        FullScreenWindow.bindEscape(clientFrame, this::quitIfConfirmed);
+        MuteButton.bindShortcut(clientFrame.getRootPane(), screenRouter::toggleMute);
+        clientFrame.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent event) {
                 closing = true;
@@ -84,27 +84,27 @@ public final class ClientFrontController {
             return;
         }
         if (confirmQuitWhileOpen()) {
-            window.dispose();
+            clientFrame.dispose();
         }
     }
 
     // 모달 대화상자가 떠 있는 동안 연결이 끊기거나 입장이 거절돼 창이 먼저 닫혔을 수 있다.
     private boolean confirmQuitWhileOpen() {
-        return QuitDialog.confirm(window, quitDialogAssets, screenRouter.isMuted(), screenRouter::toggleMute)
-                && window.isDisplayable();
+        return QuitDialog.confirm(clientFrame, quitDialogAssets, screenRouter.isMuted(), screenRouter::toggleMute)
+                && clientFrame.isDisplayable();
     }
 
-    private void onScreenChanged(ScreenController screen, ArrowKeys keys) {
+    private void onScreenChanged(ScreenController screenController, ArrowKeys arrowKeys) {
         // 마지막 로딩 프레임과 START 사이에 누른 키도 다음 화면으로 넘기지 않는다.
-        keys.takePresses();
+        arrowKeys.takePresses();
         if (!screenRouter.isShowingGameOrResult()) departureNotice.dismiss();
-        applyScreenToWindow(screen);
+        applyScreenToWindow(screenController);
     }
 
-    private Timer[] createTimers(ArrowKeys keys) {
+    private Timer[] createTimers(ArrowKeys arrowKeys) {
         return new Timer[] {
-            new Timer(FRAME_MILLIS, event -> screenRouter.updateFrame(keys.pressed(), keys.takePresses())),
-            new Timer(INPUT_SEND_MILLIS, event -> screenRouter.sendPendingInput(keys.pressed()))
+            new Timer(FRAME_MILLIS, event -> screenRouter.updateFrame(arrowKeys.pressed(), arrowKeys.takePresses())),
+            new Timer(INPUT_SEND_MILLIS, event -> screenRouter.sendPendingInput(arrowKeys.pressed()))
         };
     }
 
@@ -112,7 +112,7 @@ public final class ClientFrontController {
         client.start(
                 serverMsg -> SwingUtilities.invokeLater(() -> handleServerMessageIfOpen(serverMsg)),
                 () -> SwingUtilities.invokeLater(this::handleConnectionLost));
-        client.send(join);
+        client.send(joinRequest);
     }
 
     private void handleServerMessageIfOpen(ServerMsg serverMsg) {
@@ -124,25 +124,25 @@ public final class ClientFrontController {
             return;
         }
         if (serverMsg instanceof ServerMsg.Left && screenRouter.isShowingGameOrResult()) {
-            departureNotice.showOn(window.getLayeredPane());
+            departureNotice.showOn(clientFrame.getLayeredPane());
         }
         screenRouter.routeServerMessage(serverMsg);
-        window.setTitle(screenRouter.currentScreen().windowTitle());
+        clientFrame.setTitle(screenRouter.currentScreen().windowTitle());
     }
 
-    private void applyScreenToWindow(ScreenController screen) {
-        window.setContentPane(screen.view());
-        window.setTitle(screen.windowTitle());
-        window.revalidate();
-        window.repaint();
+    private void applyScreenToWindow(ScreenController screenController) {
+        clientFrame.setContentPane(screenController.view());
+        clientFrame.setTitle(screenController.windowTitle());
+        clientFrame.revalidate();
+        clientFrame.repaint();
     }
 
     private void showRejectionAndClose(RejectReason reason) {
         log.info("입장 거절 reason={}", reason);
         closing = true;
         stopScreenUpdates();
-        JOptionPane.showMessageDialog(window, rejectMessage(reason), "입장 거절", JOptionPane.WARNING_MESSAGE);
-        window.dispose();
+        JOptionPane.showMessageDialog(clientFrame, rejectMessage(reason), "입장 거절", JOptionPane.WARNING_MESSAGE);
+        clientFrame.dispose();
     }
 
     private static String rejectMessage(RejectReason reason) {
@@ -164,14 +164,14 @@ public final class ClientFrontController {
     }
 
     private boolean shouldSkipDisconnectDialog() {
-        return closing || !window.isDisplayable();
+        return closing || !clientFrame.isDisplayable();
     }
 
     private void stopScreenUpdates() {
         departureNotice.dismiss();
         screenRouter.deactivateCurrentScreen();
-        if (timers != null) {
-            for (Timer timer : timers) {
+        if (screenTimers != null) {
+            for (Timer timer : screenTimers) {
                 timer.stop();
             }
         }

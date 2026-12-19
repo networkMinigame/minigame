@@ -16,23 +16,23 @@ final class ArrowKeyBindings implements KeyEventDispatcher {
             KeyEvent.VK_LEFT, Direction.LEFT,
             KeyEvent.VK_RIGHT, Direction.RIGHT);
 
-    private final Set<Direction> pressed;
-    private final List<Direction> presses = new ArrayList<>();
+    private final Set<Direction> pressedDirections;
+    private final List<Direction> directionPresses = new ArrayList<>();
 
-    ArrowKeyBindings(Set<Direction> pressed) {
-        this.pressed = pressed;
+    ArrowKeyBindings(Set<Direction> pressedDirections) {
+        this.pressedDirections = pressedDirections;
     }
 
     List<Direction> takePresses() {
-        if (presses.isEmpty()) return List.of();
-        List<Direction> result = List.copyOf(presses);
-        presses.clear();
+        if (directionPresses.isEmpty()) return List.of();
+        List<Direction> result = List.copyOf(directionPresses);
+        directionPresses.clear();
         return result;
     }
 
     void clear() {
-        pressed.clear();
-        presses.clear();
+        pressedDirections.clear();
+        directionPresses.clear();
     }
 
     @Override
@@ -44,9 +44,9 @@ final class ArrowKeyBindings implements KeyEventDispatcher {
         }
         switch (event.getID()) {
             case KeyEvent.KEY_PRESSED -> {
-                if (pressed.add(direction)) presses.add(direction);
+                if (pressedDirections.add(direction)) directionPresses.add(direction);
             }
-            case KeyEvent.KEY_RELEASED -> pressed.remove(direction);
+            case KeyEvent.KEY_RELEASED -> pressedDirections.remove(direction);
             default -> {
                 return false;
             }

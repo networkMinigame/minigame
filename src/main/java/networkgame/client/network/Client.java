@@ -20,7 +20,7 @@ public class Client {
     private final int port;
     private Runnable onDisconnected = () -> {};
     private final BlockingQueue<ClientMsg> sendQueue = new LinkedBlockingQueue<>();
-    private final Thread writeHandler;
+    private final Thread writeThread;
     private final AtomicBoolean closed = new AtomicBoolean();
 
     public Client(String host, int port) throws IOException {
@@ -38,7 +38,7 @@ public class Client {
             }
             throw error;
         }
-        this.writeHandler = new Thread(new WriteHandler(this, socket, sendQueue), "writeHandler");
+        this.writeThread = new Thread(new WriteHandler(this, socket, sendQueue), "writeHandler");
 
         log.info("서버 연결 {}:{}", host, port);
     }
@@ -55,9 +55,9 @@ public class Client {
     /** 종료 콜백은 처음 연결을 닫는 스레드에서 실행된다. 화면 변경은 EDT로 전달한다. */
     public void start(Consumer<ServerMsg> serverMsgConsumer, Runnable onDisconnected) {
         this.onDisconnected = onDisconnected;
-        Thread readHandler = new Thread(new ReadHandler(this, socket, serverMsgConsumer));
-        readHandler.start();
-        writeHandler.start();
+        Thread readThread = new Thread(new ReadHandler(this, socket, serverMsgConsumer));
+        readThread.start();
+        writeThread.start();
     }
 
     /** 같은 서버에 새 연결을 만든다. 소켓 연결을 기다리므로 EDT에서 호출하지 않는다. */
@@ -95,7 +95,7 @@ public class Client {
         }
 
         // sendQueue.take()에서 기다리는 Writer는 소켓을 닫아도 안 깨어나서 interrupt로 깨운다.
-        writeHandler.interrupt();
+        writeThread.interrupt();
 
         if (failure == null) {
             log.info("서버 연결 종료 reason={}", reason);

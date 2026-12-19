@@ -9,34 +9,34 @@ import networkgame.protocol.ServerMsg;
 /** LOAD_GAME부터 시작 또는 취소까지 한 회차의 준비 상태와 퇴장 순서를 보관한다. */
 final class PendingLoad {
 
-    private final ServerMsg.LoadGame request;
+    private final ServerMsg.LoadGame loadGameRequest;
     private final long startedNanos = System.nanoTime();
-    private final List<ServerMsg.Left> departures = new ArrayList<>();
-    private ScreenController preparedGameScreen;
+    private final List<ServerMsg.Left> departureMessages = new ArrayList<>();
+    private ScreenController preparedGameScreenController;
     private boolean acknowledged;
 
-    PendingLoad(ServerMsg.LoadGame request) {
-        this.request = request;
+    PendingLoad(ServerMsg.LoadGame loadGameRequest) {
+        this.loadGameRequest = loadGameRequest;
     }
 
     long loadingId() {
-        return request.loadingId();
+        return loadGameRequest.loadingId();
     }
 
     MiniGameType gameType() {
-        return request.gameType();
+        return loadGameRequest.gameType();
     }
 
     long elapsedMillis() {
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
     }
 
-    void setPreparedGameScreen(ScreenController gameScreen) {
-        preparedGameScreen = gameScreen;
+    void setPreparedGameScreen(ScreenController gameScreenController) {
+        preparedGameScreenController = gameScreenController;
     }
 
     ScreenController preparedGameScreen() {
-        return preparedGameScreen;
+        return preparedGameScreenController;
     }
 
     boolean markAcknowledged() {
@@ -46,10 +46,10 @@ final class PendingLoad {
     }
 
     void recordDeparture(ServerMsg.Left departure) {
-        departures.add(departure);
+        departureMessages.add(departure);
     }
 
     List<ServerMsg.Left> departures() {
-        return List.copyOf(departures);
+        return List.copyOf(departureMessages);
     }
 }

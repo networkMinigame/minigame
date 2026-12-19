@@ -10,20 +10,20 @@ import java.util.Map;
 public final class RecordingAudio {
     private final List<String> events = new ArrayList<>();
     private final Map<String, String> names = new HashMap<>();
-    private final SoundPlayer player;
+    private final SoundPlayer soundPlayer;
 
     public RecordingAudio() {
         for (var music : SoundPlayer.Music.values()) names.put(music.path, music.name());
         for (var effect : SoundPlayer.Effect.values()) names.put(effect.path, effect.name());
         try {
-            player = SoundPlayer.loadWith(Track::new);
+            soundPlayer = SoundPlayer.loadWith(Track::new);
         } catch (IOException failure) {
             throw new AssertionError(failure);
         }
     }
 
     public SoundPlayer player() {
-        return player;
+        return soundPlayer;
     }
 
     public List<String> events() {

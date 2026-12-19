@@ -13,8 +13,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class GameMoveSenderTest {
-    private final List<ClientMsg> sent = new ArrayList<>();
-    private final GameMoveSender gameMoveSender = new GameMoveSender(MiniGameType.DODGE, sent::add);
+    private final List<ClientMsg> sentMessages = new ArrayList<>();
+    private final GameMoveSender gameMoveSender = new GameMoveSender(MiniGameType.DODGE, sentMessages::add);
 
     @Test
     @DisplayName("같은 방향은 건너뛰고 입력이 바뀌어도 직전 메시지의 방향을 보존한다")
@@ -30,7 +30,7 @@ class GameMoveSenderTest {
         gameMoveSender.sendIfChanged(keys);
 
         // then
-        assertThat(sent)
+        assertThat(sentMessages)
                 .containsExactly(
                         new ClientMsg.GameMoveInput(Set.of(Direction.UP)), new ClientMsg.GameMoveInput(Set.of()));
     }
@@ -41,7 +41,7 @@ class GameMoveSenderTest {
         // given
         gameMoveSender.activate();
         gameMoveSender.sendIfChanged(Set.of(Direction.RIGHT));
-        sent.clear();
+        sentMessages.clear();
 
         // when
         gameMoveSender.deactivate();
@@ -49,6 +49,6 @@ class GameMoveSenderTest {
         gameMoveSender.sendIfChanged(Set.of(Direction.RIGHT));
 
         // then
-        assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of()));
+        assertThat(sentMessages).containsExactly(new ClientMsg.GameMoveInput(Set.of()));
     }
 }

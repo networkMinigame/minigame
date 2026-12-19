@@ -16,29 +16,29 @@ public final class QuitDialog {
     private static final int BUTTON_Y = 179;
     private static final String CANCEL_ACTION = "cancel";
 
-    private final JDialog dialog;
+    private final JDialog quitDialog;
     private boolean quitChosen;
 
     /** 대화상자를 띄우고 닫힐 때까지 기다린 뒤, "종료"를 눌렀는지 돌려준다. EDT에서 부른다. */
     public static boolean confirm(JFrame frame, QuitDialogAssets quitDialogAssets, boolean muted, Runnable toggleMute) {
         QuitDialog quitDialog = new QuitDialog(frame, quitDialogAssets, muted, toggleMute);
         // 모달이라 창이 닫힐 때까지 돌아오지 않는다. 그동안에도 EDT는 다른 이벤트를 처리한다.
-        quitDialog.dialog.setVisible(true);
+        quitDialog.quitDialog.setVisible(true);
         return quitDialog.quitChosen;
     }
 
     private QuitDialog(JFrame frame, QuitDialogAssets quitDialogAssets, boolean muted, Runnable toggleMute) {
-        dialog = createBorderlessModal(frame);
-        dialog.setContentPane(createPanel(quitDialogAssets.panel()));
+        quitDialog = createBorderlessModal(frame);
+        quitDialog.setContentPane(createPanel(quitDialogAssets.panelImage()));
         // Esc와 Enter도 취소 버튼과 같은 동작을 한다.
-        addButton(ImageButtons.create(quitDialogAssets.quit(), this::chooseQuit), QUIT_BUTTON_X);
-        addButton(ImageButtons.create(quitDialogAssets.cancel(), this::chooseCancel), CANCEL_BUTTON_X);
+        addButton(ImageButtons.create(quitDialogAssets.quitButtonImages(), this::chooseQuit), QUIT_BUTTON_X);
+        addButton(ImageButtons.create(quitDialogAssets.cancelButtonImages(), this::chooseCancel), CANCEL_BUTTON_X);
         JToggleButton mute = MuteButton.create(muted, toggleMute);
         mute.setBounds(146, 139, 160, 34);
-        dialog.getContentPane().add(mute);
+        quitDialog.getContentPane().add(mute);
         bindKeysToCancel();
-        dialog.pack();
-        dialog.setLocationRelativeTo(frame);
+        quitDialog.pack();
+        quitDialog.setLocationRelativeTo(frame);
     }
 
     // 패널 그림의 둥근 모서리 바깥이 비쳐 보이려면 창 배경이 투명해야 한다. 테두리 없는 창에서만 된다.
@@ -67,21 +67,21 @@ public final class QuitDialog {
     private void addButton(JButton button, int x) {
         button.setSize(button.getPreferredSize());
         button.setLocation(x, BUTTON_Y);
-        dialog.getContentPane().add(button);
+        quitDialog.getContentPane().add(button);
     }
 
     private void chooseQuit() {
         quitChosen = true;
-        dialog.dispose();
+        quitDialog.dispose();
     }
 
     private void chooseCancel() {
-        dialog.dispose();
+        quitDialog.dispose();
     }
 
     // 버튼이 포커스를 받지 않으므로 키는 대화상자 단위로 묶는다.
     private void bindKeysToCancel() {
-        JRootPane rootPane = dialog.getRootPane();
+        JRootPane rootPane = quitDialog.getRootPane();
         InputMap keys = rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
         keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), CANCEL_ACTION);
         keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), CANCEL_ACTION);
