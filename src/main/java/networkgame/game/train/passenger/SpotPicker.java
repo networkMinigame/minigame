@@ -1,8 +1,12 @@
-package networkgame.game.train;
+package networkgame.game.train.passenger;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.random.RandomGenerator;
+import networkgame.game.train.carriage.PassengerPlace;
+import networkgame.game.train.carriage.PassengerSpot;
+import networkgame.game.train.carriage.PlaceArea;
+import networkgame.game.train.carriage.TrainCarriage;
 
 /** 승객 한 무리를 만드는 동안 남은 좌석을 기억하며 자리 후보를 뽑는다. */
 final class SpotPicker {

@@ -1,4 +1,4 @@
-package networkgame.game.train;
+package networkgame.game.train.carriage;
 
 import java.util.List;
 import java.util.function.DoubleUnaryOperator;
@@ -14,7 +14,7 @@ public record PlaceArea(
         DoubleUnaryOperator depthYOfFootY,
         List<Direction> facings) {
 
-    PassengerSpot randomSpot(RandomGenerator randomGenerator) {
+    public PassengerSpot randomSpot(RandomGenerator randomGenerator) {
         TrainCarriage.XSpan span = xSpans.get(randomGenerator.nextInt(xSpans.size()));
         double footX = between(randomGenerator, span.minX(), span.maxX());
         double footY = between(randomGenerator, minFootY, maxFootY);

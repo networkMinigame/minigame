@@ -1,4 +1,4 @@
-package networkgame.game.train;
+package networkgame.game.train.carriage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

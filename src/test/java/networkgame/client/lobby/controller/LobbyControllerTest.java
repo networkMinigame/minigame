@@ -20,6 +20,7 @@ import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -40,6 +41,13 @@ class LobbyControllerTest {
     static void loadAssets() throws IOException {
         assets = LobbyAssetLoader.load();
         cats = CatAssets.load();
+    }
+
+    // static 필드는 클래스가 끝나도 남아서, 큰 그림을 다음 테스트 클래스까지 들고 가지 않게 놓아 준다.
+    @AfterAll
+    static void releaseAssets() {
+        assets = null;
+        cats = null;
     }
 
     @BeforeEach
