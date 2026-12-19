@@ -6,17 +6,14 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.util.List;
 import java.util.SplittableRandom;
-import java.util.function.Supplier;
 import javax.swing.*;
 import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.input.ArrowKeys;
-import networkgame.client.minigame.train.model.TrainPlayer;
 import networkgame.client.minigame.train.model.TrainState;
 import networkgame.client.minigame.train.view.TrainView;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.view.FullScreenWindow;
 import networkgame.client.view.QuitDialog;
-import networkgame.game.train.Passenger;
 import networkgame.game.train.TrainMatch;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
@@ -63,9 +60,7 @@ public final class TrainPreview {
                 onQuitRequested.run();
             }
         });
-        Supplier<TrainPlayer> currentFirstPlayer = () -> trainState.findByPlayerId(FIRST_PLAYER_ID);
-        Supplier<List<Passenger>> firstPlayerPassengers = () -> match.passengersOf(FIRST_PLAYER_ID);
-        TrainView view = new TrainView(trainAssets, currentFirstPlayer, firstPlayerPassengers);
+        TrainView view = new TrainView(trainAssets, FIRST_PLAYER_ID, trainState::findAll, match::passengersOf);
         window.setContentPane(view);
         FullScreenWindow.coverScreen(window);
         FullScreenWindow.bindEscape(window, onQuitRequested);
@@ -73,7 +68,7 @@ public final class TrainPreview {
         advanceEachFrame(frameTimer, match, trainState, keys, view);
     }
 
-    // 경기는 2명부터라 화면에 그리지 않는 2P를 함께 넣는다.
+    // 경기는 2명부터라 2P를 함께 넣는다. 2P는 입력이 없어 오른쪽 위 칸에 서 있기만 한다.
     private static TrainMatch createPreviewMatch() {
         List<PlayerInfo> players = List.of(
                 new PlayerInfo(FIRST_PLAYER_ID, "1P", 0, 0, 0, Direction.DOWN),
