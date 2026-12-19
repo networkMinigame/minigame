@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 public final class DodgeAssetLoader {
     private static final Logger log = LoggerFactory.getLogger(DodgeAssetLoader.class);
     private static final String ARENA = "map/shoulder-bash-arena-grass-v4.png";
+    private static final String ELIMINATED_CAT = "characters/round-cats/player1/player1_stun_01_gray_50.png";
     private static final String DOG_DIRECTORY = "enemies/helmet-dog";
     private static final Set<Direction> SUPPORTED_DIRECTIONS =
             EnumSet.of(Direction.DOWN, Direction.LEFT, Direction.RIGHT);
@@ -29,8 +30,9 @@ public final class DodgeAssetLoader {
         BufferedImage arena = read(ARENA);
         DogSprites dogs = loadDogs(DOG_DIRECTORY);
         List<BufferedImage> stunnedCats = loadStunnedCats();
+        BufferedImage eliminatedCat = read(ELIMINATED_CAT);
         log.info("경기 에셋 준비 완료 arenaWidth={} arenaHeight={}", arena.getWidth(), arena.getHeight());
-        return new DodgeAssets(arena, dogs, stunnedCats);
+        return new DodgeAssets(arena, dogs, stunnedCats, eliminatedCat);
     }
 
     private static List<BufferedImage> loadStunnedCats() throws IOException {

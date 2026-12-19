@@ -9,6 +9,6 @@ public final class DodgeHealthTestAssets {
     private DodgeHealthTestAssets() {}
 
     public static DodgeAssets withoutDogSprites(BufferedImage arena, BufferedImage stunned) {
-        return new DodgeAssets(arena, new DogSprites(Map.of(), Map.of()), List.of(stunned, stunned));
+        return new DodgeAssets(arena, new DogSprites(Map.of(), Map.of()), List.of(stunned, stunned), stunned);
     }
 }

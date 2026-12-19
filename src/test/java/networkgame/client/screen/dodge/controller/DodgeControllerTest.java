@@ -39,7 +39,7 @@ class DodgeControllerTest {
     }
 
     private static DodgeAssets assets(BufferedImage background) {
-        return new DodgeAssets(background, dogs, List.of());
+        return new DodgeAssets(background, dogs, List.of(), background);
     }
 
     private static DodgeController audibleGame(List<Effect> played) {
@@ -319,7 +319,7 @@ class DodgeControllerTest {
 
             // when
             controller.handleServerMessage(
-                    new ServerMsg.GameMoveState(List.of(new GamePlayerState(1, 3, 3, Direction.LEFT))));
+                    new ServerMsg.GameMoveState(List.of(new GamePlayerState(1, 3, 3, Direction.LEFT, 3, false))));
             controller.updateFrame(Set.of(Direction.RIGHT));
             render(controller);
         });
