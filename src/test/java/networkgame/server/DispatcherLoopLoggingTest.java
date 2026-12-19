@@ -40,7 +40,7 @@ class DispatcherLoopLoggingTest {
         });
         assertThat(gameLogs.events())
                 .filteredOn(event -> event.getLevel() == Level.INFO
-                        && event.getFormattedMessage().startsWith("게임 시작 sessionId="))
+                        && event.getFormattedMessage().startsWith("경기 로딩 승인 sessionId="))
                 .hasSize(1);
     }
 }
