@@ -111,24 +111,6 @@ class TrainControllerTest {
     }
 
     @Test
-    @DisplayName("같은 방향을 유지하면 전송 주기가 다시 와도 중복해서 보내지 않는다")
-    void skipsUnchangedMoveInput() throws Exception {
-        // given
-        List<ClientMsg> sent = new ArrayList<>();
-        SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
-            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-            controller.sendPendingInput(Set.of(Direction.RIGHT));
-
-            // when
-            controller.sendPendingInput(Set.of(Direction.RIGHT));
-        });
-
-        // then
-        assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
-    }
-
-    @Test
     @DisplayName("이동 중 화면을 비활성화하면 한 번만 정지하고 이후 입력을 막는다")
     void stopsOnceOnDeactivation() throws Exception {
         // given

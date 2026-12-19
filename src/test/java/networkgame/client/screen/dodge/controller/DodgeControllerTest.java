@@ -220,25 +220,6 @@ class DodgeControllerTest {
     }
 
     @Test
-    @DisplayName("같은 방향을 유지하면 전송 주기가 다시 와도 중복해서 보내지 않는다")
-    void skipsUnchangedMoveInput() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            // given
-            List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createController(sent);
-            controller.handleServerMessage(new ServerMsg.Start(List.of()));
-            controller.sendPendingInput(Set.of(Direction.RIGHT));
-            sent.clear();
-
-            // when
-            controller.sendPendingInput(Set.of(Direction.RIGHT));
-
-            // then
-            assertThat(sent).isEmpty();
-        });
-    }
-
-    @Test
     @DisplayName("누른 키가 없어지면 빈 방향을 한 번 보낸다")
     void sendsEmptyInputWhenKeysAreReleased() throws Exception {
         SwingUtilities.invokeAndWait(() -> {

@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 import javax.swing.JComponent;
 import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.controller.ScreenController;
+import networkgame.client.input.GameMoveSender;
 import networkgame.client.screen.dodge.model.DodgePlayer;
 import networkgame.client.screen.dodge.model.DodgeState;
 import networkgame.client.screen.dodge.view.DodgeView;
@@ -16,6 +17,7 @@ import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,9 +28,7 @@ public final class DodgeController implements ScreenController {
     private final DodgeView view;
     private final int localPlayerId;
     private final Consumer<Effect> play;
-    private final Consumer<ClientMsg> send;
-    private Set<Direction> lastSentDirections = Set.of();
-    private boolean moveInputActive;
+    private final GameMoveSender moves;
     private boolean warnedAboutUp;
 
     public DodgeController(
@@ -44,7 +44,7 @@ public final class DodgeController implements ScreenController {
             Consumer<Effect> play) {
         this.localPlayerId = localPlayerId;
         this.play = play;
-        this.send = send;
+        moves = new GameMoveSender(MiniGameType.DODGE, send);
         view = new DodgeView(state::players, state::dogs, assets, catSprite);
         log.info("경기 화면 준비 완료");
     }
@@ -79,7 +79,7 @@ public final class DodgeController implements ScreenController {
             }
             case ServerMsg.Start start -> {
                 if (state.start(start.players())) {
-                    moveInputActive = true;
+                    moves.activate();
                     log.info("경기 시작 상태 반영 participants={}", state.players());
                 } else {
                     log.debug("중복 START 무시");
@@ -92,7 +92,7 @@ public final class DodgeController implements ScreenController {
     private void updateDogs(List<DogState> dogs) {
         List<DogState> previous = state.dogs();
         state.replaceDogs(dogs);
-        if (!moveInputActive) return;
+        if (!moves.isActive()) return;
         if (enteredPhase(previous, dogs, DogState.Phase.WARNING)) play.accept(Effect.DOG_WARNING);
         if (enteredPhase(previous, dogs, DogState.Phase.CHARGING)) play.accept(Effect.CHARGE);
     }
@@ -110,7 +110,7 @@ public final class DodgeController implements ScreenController {
     private void updatePlayers(List<GamePlayerState> players) {
         DodgePlayer before = state.findPlayer(localPlayerId);
         state.applyPlayerStates(players);
-        if (!moveInputActive || before == null) return;
+        if (!moves.isActive() || before == null) return;
         DodgePlayer after = state.findPlayer(localPlayerId);
         if (after.lives() < before.lives()) play.accept(after.lives() == 0 ? Effect.OUT : Effect.HIT);
     }
@@ -122,17 +122,11 @@ public final class DodgeController implements ScreenController {
 
     @Override
     public void sendPendingInput(Set<Direction> pressed) {
-        if (!moveInputActive || lastSentDirections.equals(pressed)) return;
-
-        ClientMsg.GameMoveInput input = new ClientMsg.GameMoveInput(pressed);
-        send.accept(input);
-        lastSentDirections = input.pressedDirections();
-        log.trace("경기 방향 입력 전송 directions={}", lastSentDirections);
+        moves.sendIfChanged(pressed);
     }
 
     @Override
     public void deactivate() {
-        sendPendingInput(Set.of());
-        moveInputActive = false;
+        moves.deactivate();
     }
 }
