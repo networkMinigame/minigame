@@ -123,8 +123,7 @@ class DodgeScreenIntegrationTest {
                     factories,
                     gameFactories,
                     client::send,
-                    result -> new ResultController(
-                            result, character -> assets.cats().sprite(character, Direction.DOWN, false, 0)));
+                    result -> new ResultController(result, assets.cats()::frontFacingSprite));
             new ClientFrontController(
                             window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
                     .start();

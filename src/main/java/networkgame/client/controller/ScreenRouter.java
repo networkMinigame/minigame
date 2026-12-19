@@ -30,7 +30,6 @@ public final class ScreenRouter {
     private ScreenController currentScreen;
     private RoutePhase routePhase = RoutePhase.LOBBY;
     private ScreenController preparedGameScreen;
-    private MiniGameType roundGameType;
     private Long loadingId;
     private long latestLoadingId;
     private long loadingStartedNanos;
@@ -87,7 +86,7 @@ public final class ScreenRouter {
     }
 
     private void showResultScreen(ServerMsg.GameResult result) {
-        if (routePhase != RoutePhase.GAME || result.gameType() != roundGameType) return;
+        if (routePhase != RoutePhase.GAME) return;
 
         ScreenController resultScreen = Objects.requireNonNull(resultFactory.apply(result));
         routePhase = RoutePhase.RESULT;
@@ -143,7 +142,6 @@ public final class ScreenRouter {
 
     private void prepareGameScreen(MiniGameType gameType) {
         preparedGameScreen = createGameScreen(gameType);
-        roundGameType = gameType;
     }
 
     private void sendLoadComplete(ServerMsg.LoadGame load) {
@@ -194,7 +192,6 @@ public final class ScreenRouter {
     private void cancelLoading() {
         loadingId = null;
         preparedGameScreen = null;
-        roundGameType = null;
     }
 
     private void returnToLobby(ServerMsg.LoadingCancelled cancelled) {

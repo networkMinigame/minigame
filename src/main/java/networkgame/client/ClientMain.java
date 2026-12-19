@@ -30,7 +30,6 @@ import networkgame.client.network.Client;
 import networkgame.client.result.controller.ResultController;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
-import networkgame.protocol.Direction;
 import networkgame.protocol.MiniGameType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -118,8 +117,7 @@ public class ClientMain {
                 screenFactories,
                 gameScreenFactories,
                 client::send,
-                result -> new ResultController(
-                        result, character -> assets.cats().sprite(character, Direction.DOWN, false, 0)));
+                result -> new ResultController(result, assets.cats()::frontFacingSprite));
         new ClientFrontController(
                         window,
                         client,

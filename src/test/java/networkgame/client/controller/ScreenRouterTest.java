@@ -293,23 +293,6 @@ class ScreenRouterTest {
     }
 
     @Test
-    @DisplayName("경기 중 다른 종류의 결과는 무시한다")
-    void ignoresResultOfDifferentGame() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            // given
-            ResultFixture fixture = new ResultFixture();
-            fixture.startGame();
-
-            // when
-            fixture.router.routeServerMessage(new ServerMsg.GameResult(MiniGameType.TRAIN, List.of()));
-
-            // then
-            assertThat(fixture.shown).isEmpty();
-            assertThat(fixture.router.currentScreen()).isSameAs(fixture.game);
-        });
-    }
-
-    @Test
     @DisplayName("같은 결과를 반복 수신해도 화면을 한 번만 전환한다")
     void showsResultOnlyOnce() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
