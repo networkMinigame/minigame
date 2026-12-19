@@ -7,7 +7,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.ServerMsg;
-import networkgame.server.SessionManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
