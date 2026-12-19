@@ -52,7 +52,10 @@ public class ClientMain {
     }
 
     public static void main(String[] args) {
-        String playerName = setupLookAndFeelAndPromptForName();
+        String playerName = runOnEdt(() -> {
+            FlatLightLaf.setup();
+            return NamePrompt.show();
+        });
         if (playerName == null) {
             return;
         }
@@ -85,22 +88,19 @@ public class ClientMain {
         });
     }
 
-    private static String setupLookAndFeelAndPromptForName() {
-        AtomicReference<String> enteredName = new AtomicReference<>();
+    private static String runOnEdt(Supplier<String> action) {
+        AtomicReference<String> result = new AtomicReference<>();
         try {
-            SwingUtilities.invokeAndWait(() -> {
-                FlatLightLaf.setup();
-                enteredName.set(NamePrompt.show());
-            });
+            SwingUtilities.invokeAndWait(() -> result.set(action.get()));
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
-            log.warn("이름 입력 중단", error);
+            log.warn("시작 화면 처리 중단", error);
             return null;
         } catch (InvocationTargetException error) {
-            log.error("이름 입력 실패", error.getCause());
+            log.error("시작 화면 처리 실패", error.getCause());
             return null;
         }
-        return enteredName.get();
+        return result.get();
     }
 
     private static ClientAssets loadClientAssets() throws IOException {
