@@ -47,6 +47,14 @@ public final class MatchRunner {
     }
 
     public List<Outbound> participantLeft(long sessionId, int playerId) {
+        if (gameManager.phase() == GamePhase.PLAYING || gameManager.phase() == GamePhase.RESULT) {
+            log.info(
+                    "경기 참가자 퇴장 phase={} sessionId={} playerId={} remaining={}",
+                    gameManager.phase(),
+                    sessionId,
+                    playerId,
+                    joined.size());
+        }
         handleGameDeparture(playerId);
         return gameManager.cancelLoadingIfParticipantLeft(sessionId).stream()
                 .map(this::toJoinedPlayers)

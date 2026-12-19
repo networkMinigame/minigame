@@ -89,7 +89,7 @@ public final class ScreenRouter {
         }
     }
 
-    private boolean isShowingGameOrResult() {
+    boolean isShowingGameOrResult() {
         return routePhase == RoutePhase.GAME || routePhase == RoutePhase.RESULT;
     }
 

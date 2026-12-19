@@ -9,6 +9,7 @@ import javax.swing.Timer;
 import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.input.ArrowKeys;
 import networkgame.client.network.Client;
+import networkgame.client.view.DepartureNotice;
 import networkgame.client.view.FullScreenWindow;
 import networkgame.client.view.QuitDialog;
 import networkgame.protocol.ClientMsg;
@@ -28,6 +29,7 @@ public final class ClientFrontController {
     private final Runnable onDisconnected;
     private final ScreenRouter screenRouter;
     private final QuitDialogAssets quitDialogAssets;
+    private final DepartureNotice departureNotice = new DepartureNotice();
     private boolean closing;
     private Timer[] timers;
 
@@ -111,11 +113,15 @@ public final class ClientFrontController {
             showRejectionAndClose(reject.reason());
             return;
         }
+        if (serverMsg instanceof ServerMsg.Left && screenRouter.isShowingGameOrResult()) {
+            departureNotice.showOn(window.getLayeredPane());
+        }
         screenRouter.routeServerMessage(serverMsg);
         window.setTitle(screenRouter.currentScreen().windowTitle());
     }
 
     private void applyScreenToWindow(ScreenController screen) {
+        if (!screenRouter.isShowingGameOrResult()) departureNotice.dismiss();
         window.setContentPane(screen.view());
         window.setTitle(screen.windowTitle());
         window.revalidate();
@@ -153,6 +159,7 @@ public final class ClientFrontController {
     }
 
     private void stopScreenUpdates() {
+        departureNotice.dismiss();
         screenRouter.deactivateCurrentScreen();
         if (timers != null) {
             for (Timer timer : timers) {
