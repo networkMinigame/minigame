@@ -9,8 +9,8 @@ import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeArena;
 import networkgame.game.dodge.DodgeMatch;
-import networkgame.game.train.TrainCarriage;
 import networkgame.game.train.TrainMatch;
+import networkgame.game.train.carriage.TrainCarriage;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
@@ -156,29 +156,41 @@ final class GameManager {
         return Optional.of(dodgeMatch);
     }
 
-    /** 결과 표시 시간이 지난 뒤 아직 플레이하지 않은 경기의 로딩이나 로비 복귀를 결정한다. */
-    Optional<ServerMsg> advanceAfterResult(List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
-        if (phase() != GamePhase.RESULT || nowMillis - resultStartedMillis < RESULT_DISPLAY_MILLIS) {
-            return Optional.empty();
+    boolean hasResultDisplayEnded(long nowMillis) {
+        return phase() == GamePhase.RESULT && nowMillis - resultStartedMillis >= RESULT_DISPLAY_MILLIS;
+    }
+
+    /** 결과 표시 시간이 지난 뒤 호출해 다음 경기를 준비하거나 로비로 복귀한다. */
+    PostResultTransition advanceAfterResult(List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
+        Optional<MiniGameType> nextGame = chooseRemainingGame(players.size());
+        if (nextGame.isEmpty()) {
+            return returnPlayersToLobby(players);
         }
-        List<MiniGameType> remaining = startableTypes(players.size()).stream()
+        return loadNextGame(nextGame.get(), players, sessionIds, nowMillis);
+    }
+
+    private Optional<MiniGameType> chooseRemainingGame(int playerCount) {
+        List<MiniGameType> remaining = startableTypes(playerCount).stream()
                 .filter(type -> !playedGames.contains(type))
                 .toList();
         if (remaining.isEmpty()) {
-            clearMatchAndReturnToLobby();
-            return Optional.of(new ServerMsg.LobbyReturned(players));
+            return Optional.empty();
         }
-        MiniGameType gameType = remaining.get(random.nextInt(remaining.size()));
-        return Optional.of(loadNextGame(gameType, players, sessionIds, nowMillis));
+        return Optional.of(remaining.get(random.nextInt(remaining.size())));
     }
 
-    private ServerMsg.LoadGame loadNextGame(
+    private ReturnToLobby returnPlayersToLobby(List<PlayerInfo> players) {
+        clearMatchAndReturnToLobby();
+        return new ReturnToLobby(new ServerMsg.LobbyReturned(players));
+    }
+
+    private LoadNextGame loadNextGame(
             MiniGameType gameType, List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
         MiniGame nextMatch = createMatch(gameType, players);
         LoadingRound round = progress.startLoadingFromResult(sessionIds, nowMillis);
         currentMatch = nextMatch;
         playedGames.add(gameType);
-        return new ServerMsg.LoadGame(round.getLoadingId(), gameType);
+        return new LoadNextGame(new ServerMsg.LoadGame(round.getLoadingId(), gameType));
     }
 
     private void clearMatchAndReturnToLobby() {
@@ -197,4 +209,10 @@ final class GameManager {
     MiniGame currentGame() {
         return currentMatch;
     }
+
+    sealed interface PostResultTransition permits LoadNextGame, ReturnToLobby {}
+
+    record LoadNextGame(ServerMsg.LoadGame message) implements PostResultTransition {}
+
+    record ReturnToLobby(ServerMsg.LobbyReturned message) implements PostResultTransition {}
 }

@@ -1,26 +1,29 @@
-package networkgame.game.train;
+package networkgame.game.train.passenger;
 
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.random.RandomGenerator;
+import networkgame.game.train.carriage.PassengerSpot;
+import networkgame.game.train.carriage.TrainCarriage;
+import networkgame.game.train.carriage.TrainPerspective;
 
-final class PassengerGenerator {
+public final class PassengerGenerator {
     private static final int MAX_ATTEMPTS_PER_PASSENGER = 1_000;
 
     private PassengerGenerator() {}
 
-    static int randomCount(RandomGenerator randomGenerator) {
+    public static int randomCount(RandomGenerator randomGenerator) {
         return randomGenerator.nextInt(TrainCarriage.MIN_PASSENGERS, TrainCarriage.MAX_PASSENGERS + 1);
     }
 
-    static List<Passenger> generate(RandomGenerator randomGenerator, int passengerCount) {
+    public static List<Passenger> generate(RandomGenerator randomGenerator, int passengerCount) {
         SpotPicker spotPicker = new SpotPicker(randomGenerator);
         List<Passenger> passengers = new ArrayList<>(passengerCount);
         for (int id = 0; id < passengerCount; id++) {
             PassengerSpot spot = findFreeSpot(spotPicker, passengers);
             spotPicker.take(spot);
-            passengers.add(spot.toPassenger(id, randomAppearance(randomGenerator)));
+            passengers.add(passengerAt(spot, id, randomAppearance(randomGenerator)));
         }
         return List.copyOf(passengers);
     }
@@ -41,6 +44,10 @@ final class PassengerGenerator {
                 .map(placed -> TrainPerspective.passengerBounds(placed.foot(), placed.depthY()))
                 .allMatch(placedBounds -> TrainPerspective.overlapRatio(candidateBounds, placedBounds)
                         <= TrainCarriage.PASSENGER_MAX_OVERLAP_RATIO);
+    }
+
+    private static Passenger passengerAt(PassengerSpot spot, int id, int appearance) {
+        return new Passenger(id, appearance, spot.place(), spot.foot(), spot.depthY(), spot.facing());
     }
 
     private static int randomAppearance(RandomGenerator randomGenerator) {

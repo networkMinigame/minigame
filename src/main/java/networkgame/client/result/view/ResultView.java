@@ -19,9 +19,31 @@ public final class ResultView extends JPanel {
     private static final int STEP_GAP = 12;
     private static final int STEP_BASELINE = 458;
     private static final int CAT_SIZE = 118;
+    private static final int CAT_STEP_OVERLAP = 4;
+    private static final float TITLE_FONT_SIZE = 44f;
+    private static final int TITLE_BASELINE = 102;
+    private static final int SHADOW_SIDE_MARGIN = 12;
+    private static final int SHADOW_OVERLAP = 4;
+    private static final int SHADOW_HEIGHT = 18;
+    private static final int SHADOW_CORNER = 12;
+    private static final int STEP_CORNER = 15;
+    private static final int HIGHLIGHT_SIDE_MARGIN = 4;
+    private static final int HIGHLIGHT_TOP_MARGIN = 3;
+    private static final int HIGHLIGHT_HEIGHT = 7;
+    private static final int HIGHLIGHT_CORNER = 7;
+    private static final float RANK_FONT_SIZE = 30f;
+    private static final int RANK_BOTTOM_MARGIN = 39;
+    private static final int NAME_SIDE_MARGIN = 10;
+    private static final float NAME_FONT_SIZE = 19f;
+    private static final int NAME_BOTTOM_MARGIN = 14;
     private static final Color BACKGROUND = new Color(22, 32, 40);
     private static final Color TEXT = new Color(247, 244, 234);
     private static final Color STEP_SHADOW = new Color(13, 22, 28);
+    private static final Color STEP_TEXT = new Color(22, 29, 34);
+    private static final Color GOLD_STEP = new Color(239, 188, 87);
+    private static final Color SILVER_STEP = new Color(188, 203, 211);
+    private static final Color BRONZE_STEP = new Color(199, 146, 111);
+    private static final Color OTHER_STEP = new Color(141, 166, 165);
 
     private final List<ResultEntry> entries;
     private final IntFunction<BufferedImage> catSprite;
@@ -43,18 +65,30 @@ public final class ResultView extends JPanel {
 
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
-            canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            double scale = Math.min((double) getWidth() / SCENE_WIDTH, (double) getHeight() / SCENE_HEIGHT);
-            canvas.translate((getWidth() - SCENE_WIDTH * scale) / 2, (getHeight() - SCENE_HEIGHT * scale) / 2);
-            canvas.scale(scale, scale);
-            canvas.setColor(TEXT);
-            canvas.setFont(getFont().deriveFont(Font.BOLD, 44f));
-            drawCenteredText(canvas, "경기 결과", SCENE_WIDTH / 2, 102);
+            configureRendering(canvas);
+            fitSceneToView(canvas);
+            drawTitle(canvas);
             drawPodium(canvas);
         } finally {
             canvas.dispose();
         }
+    }
+
+    private static void configureRendering(Graphics2D canvas) {
+        canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+    }
+
+    private void fitSceneToView(Graphics2D canvas) {
+        double scale = Math.min((double) getWidth() / SCENE_WIDTH, (double) getHeight() / SCENE_HEIGHT);
+        canvas.translate((getWidth() - SCENE_WIDTH * scale) / 2, (getHeight() - SCENE_HEIGHT * scale) / 2);
+        canvas.scale(scale, scale);
+    }
+
+    private void drawTitle(Graphics2D canvas) {
+        canvas.setColor(TEXT);
+        canvas.setFont(getFont().deriveFont(Font.BOLD, TITLE_FONT_SIZE));
+        drawCenteredText(canvas, "경기 결과", SCENE_WIDTH / 2, TITLE_BASELINE);
     }
 
     private void drawPodium(Graphics2D canvas) {
@@ -63,7 +97,13 @@ public final class ResultView extends JPanel {
         int totalWidth = entries.size() * (STEP_WIDTH + STEP_GAP) - STEP_GAP;
         int left = (SCENE_WIDTH - totalWidth) / 2;
         canvas.setColor(STEP_SHADOW);
-        canvas.fillRoundRect(left - 12, STEP_BASELINE - 4, totalWidth + 24, 18, 12, 12);
+        canvas.fillRoundRect(
+                left - SHADOW_SIDE_MARGIN,
+                STEP_BASELINE - SHADOW_OVERLAP,
+                totalWidth + 2 * SHADOW_SIDE_MARGIN,
+                SHADOW_HEIGHT,
+                SHADOW_CORNER,
+                SHADOW_CORNER);
 
         for (ResultEntry entry : entries) {
             drawParticipantOnPodium(canvas, entry, left);
@@ -75,38 +115,60 @@ public final class ResultView extends JPanel {
         int height = ResultPodium.stepHeight(entry.rank());
         int top = STEP_BASELINE - height;
         int centerX = left + STEP_WIDTH / 2;
-        Color stepColor = colorForRank(entry.rank());
-        canvas.setColor(stepColor);
-        canvas.fillRoundRect(left, top, STEP_WIDTH, height, 15, 15);
-        canvas.setColor(stepColor.brighter());
-        canvas.fillRoundRect(left + 4, top + 3, STEP_WIDTH - 8, 7, 7, 7);
+        drawStep(canvas, entry.rank(), left, top, height);
         drawCat(canvas, entry.character(), centerX, top);
-
-        canvas.setColor(new Color(22, 29, 34));
-        canvas.setFont(getFont().deriveFont(Font.BOLD, 30f));
-        drawCenteredText(canvas, entry.rank() + "위", centerX, STEP_BASELINE - 39);
+        drawRank(canvas, entry.rank(), centerX);
         drawPlayerName(canvas, entry.playerName(), centerX);
+    }
+
+    private static void drawStep(Graphics2D canvas, int rank, int left, int top, int height) {
+        Color stepColor = colorForRank(rank);
+        canvas.setColor(stepColor);
+        canvas.fillRoundRect(left, top, STEP_WIDTH, height, STEP_CORNER, STEP_CORNER);
+        canvas.setColor(stepColor.brighter());
+        canvas.fillRoundRect(
+                left + HIGHLIGHT_SIDE_MARGIN,
+                top + HIGHLIGHT_TOP_MARGIN,
+                STEP_WIDTH - 2 * HIGHLIGHT_SIDE_MARGIN,
+                HIGHLIGHT_HEIGHT,
+                HIGHLIGHT_CORNER,
+                HIGHLIGHT_CORNER);
+    }
+
+    private void drawRank(Graphics2D canvas, int rank, int centerX) {
+        canvas.setColor(STEP_TEXT);
+        canvas.setFont(getFont().deriveFont(Font.BOLD, RANK_FONT_SIZE));
+        drawCenteredText(canvas, rank + "위", centerX, STEP_BASELINE - RANK_BOTTOM_MARGIN);
     }
 
     private void drawCat(Graphics2D canvas, int character, int centerX, int stepTop) {
         BufferedImage sprite = catSprite.apply(character);
         if (sprite == null) return;
 
-        double scale = (double) CAT_SIZE / Math.max(sprite.getWidth(), sprite.getHeight());
+        double scale = fitCatScale(sprite);
         int width = Math.max(1, (int) Math.round(sprite.getWidth() * scale));
         int height = Math.max(1, (int) Math.round(sprite.getHeight() * scale));
-        canvas.drawImage(sprite, centerX - width / 2, stepTop - height + 4, width, height, null);
+        canvas.drawImage(sprite, centerX - width / 2, stepTop - height + CAT_STEP_OVERLAP, width, height, null);
+    }
+
+    private static double fitCatScale(BufferedImage sprite) {
+        return (double) CAT_SIZE / Math.max(sprite.getWidth(), sprite.getHeight());
     }
 
     private void drawPlayerName(Graphics2D canvas, String name, int centerX) {
-        int maxWidth = STEP_WIDTH - 20;
-        Font font = getFont().deriveFont(Font.BOLD, 19f);
+        canvas.setColor(STEP_TEXT);
+        canvas.setFont(fitPlayerNameFont(canvas, name));
+        drawCenteredText(canvas, name, centerX, STEP_BASELINE - NAME_BOTTOM_MARGIN);
+    }
+
+    private Font fitPlayerNameFont(Graphics2D canvas, String name) {
+        int maxWidth = STEP_WIDTH - 2 * NAME_SIDE_MARGIN;
+        Font font = getFont().deriveFont(Font.BOLD, NAME_FONT_SIZE);
         int nameWidth = canvas.getFontMetrics(font).stringWidth(name);
         if (nameWidth > maxWidth) {
-            font = font.deriveFont(font.getSize2D() * maxWidth / nameWidth);
+            return font.deriveFont(font.getSize2D() * maxWidth / nameWidth);
         }
-        canvas.setFont(font);
-        drawCenteredText(canvas, name, centerX, STEP_BASELINE - 14);
+        return font;
     }
 
     private static void drawCenteredText(Graphics2D canvas, String text, int centerX, int baseline) {
@@ -116,10 +178,10 @@ public final class ResultView extends JPanel {
 
     private static Color colorForRank(int rank) {
         return switch (rank) {
-            case 1 -> new Color(239, 188, 87);
-            case 2 -> new Color(188, 203, 211);
-            case 3 -> new Color(199, 146, 111);
-            default -> new Color(141, 166, 165);
+            case 1 -> GOLD_STEP;
+            case 2 -> SILVER_STEP;
+            case 3 -> BRONZE_STEP;
+            default -> OTHER_STEP;
         };
     }
 }

@@ -260,94 +260,159 @@ class ScreenRouterTest {
     }
 
     @Test
-    @DisplayName("현재 경기의 결과만 한 번 표시하고 이동 입력 전송을 중단한다")
-    void showsCurrentResultOnceAndStopsMovementInput() throws Exception {
+    @DisplayName("로비에서는 순위 메시지로 화면을 전환하지 않는다")
+    void ignoresResultInLobby() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            TestScreen lobby = new TestScreen();
-            TestScreen loading = new TestScreen();
-            TestScreen game = new TestScreen();
-            TestScreen resultScreen = new TestScreen();
-            List<ServerMsg.GameResult> shown = new ArrayList<>();
-            ScreenRouter router = new ScreenRouter(
-                    Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading),
-                    gameScreens(() -> game),
-                    message -> {},
-                    result -> {
-                        shown.add(result);
-                        return resultScreen;
-                    });
-            ServerMsg.GameResult result =
-                    new ServerMsg.GameResult(MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1)));
-            router.routeServerMessage(result);
-            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
-            router.routeServerMessage(result);
-            router.routeServerMessage(new ServerMsg.Start(List.of()));
-            router.routeServerMessage(new ServerMsg.GameResult(MiniGameType.TRAIN, List.of()));
+            ResultFixture fixture = new ResultFixture();
 
             // when
-            router.routeServerMessage(result);
-            router.routeServerMessage(result);
-            router.sendPendingInput(Set.of(Direction.RIGHT));
+            fixture.router.routeServerMessage(fixture.result);
 
             // then
-            assertThat(shown).containsExactly(result);
-            assertThat(router.currentScreen()).isSameAs(resultScreen);
-            assertThat(game.deactivations).isEqualTo(1);
-            assertThat(resultScreen.inputSends).isZero();
+            assertThat(fixture.shown).isEmpty();
+            assertThat(fixture.router.currentScreen()).isSameAs(fixture.lobby);
         });
     }
 
     @Test
-    @DisplayName("결과 표시 후 서버가 다음 경기를 요청하면 로딩 화면으로 전환한다")
+    @DisplayName("로딩 중에는 순위 메시지로 화면을 전환하지 않는다")
+    void ignoresResultDuringLoading() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.startLoading();
+
+            // when
+            fixture.router.routeServerMessage(fixture.result);
+
+            // then
+            assertThat(fixture.shown).isEmpty();
+            assertThat(fixture.router.currentScreen()).isSameAs(fixture.loading);
+        });
+    }
+
+    @Test
+    @DisplayName("같은 결과를 반복 수신해도 화면을 한 번만 전환한다")
+    void showsResultOnlyOnce() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.startGame();
+
+            // when
+            fixture.router.routeServerMessage(fixture.result);
+            fixture.router.routeServerMessage(fixture.result);
+
+            // then
+            assertThat(fixture.shown).containsExactly(fixture.result);
+            assertThat(fixture.router.currentScreen()).isSameAs(fixture.resultScreen);
+            assertThat(fixture.game.deactivations).isEqualTo(1);
+        });
+    }
+
+    @Test
+    @DisplayName("결과 화면에서 이동 입력을 전송하지 않는다")
+    void stopsMovementInputOnResultScreen() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.showResult();
+
+            // when
+            fixture.router.sendPendingInput(Set.of(Direction.RIGHT));
+
+            // then
+            assertThat(fixture.resultScreen.inputSends).isZero();
+        });
+    }
+
+    @Test
+    @DisplayName("결과 뒤 다음 경기의 로딩 화면으로 전환한다")
     void loadsNextGameFromResultScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            TestScreen loading = new TestScreen();
-            TestScreen resultScreen = new TestScreen();
-            List<ClientMsg> sent = new ArrayList<>();
-            ScreenRouter router = new ScreenRouter(
-                    Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, () -> loading),
-                    gameScreens(TestScreen::new),
-                    sent::add,
-                    result -> resultScreen);
-            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
-            router.routeServerMessage(new ServerMsg.Start(List.of()));
-            router.routeServerMessage(new ServerMsg.GameResult(MiniGameType.DODGE, List.of()));
-            sent.clear();
+            ResultFixture fixture = new ResultFixture();
+            fixture.showResult();
 
             // when
-            ServerMsg.LoadGame next = new ServerMsg.LoadGame(2, MiniGameType.TRAIN);
-            router.routeServerMessage(next);
-            router.routeServerMessage(next);
+            fixture.router.routeServerMessage(new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
 
             // then
-            assertThat(router.currentScreen()).isSameAs(loading);
-            assertThat(resultScreen.deactivations).isEqualTo(1);
-            assertThat(sent).containsExactly(new ClientMsg.LoadComplete(2));
+            assertThat(fixture.router.currentScreen()).isSameAs(fixture.loading);
+            assertThat(fixture.resultScreen.deactivations).isEqualTo(1);
         });
     }
 
     @Test
-    @DisplayName("결과 뒤 로비 복귀 메시지를 받으면 기존 로비에 서버 명단을 한 번만 전달한다")
+    @DisplayName("결과 뒤 같은 다음 경기 로딩 요청에 한 번만 응답한다")
+    void acknowledgesNextGameLoadingOnlyOnce() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.showResult();
+            fixture.sent.clear();
+            ServerMsg.LoadGame next = new ServerMsg.LoadGame(2, MiniGameType.TRAIN);
+
+            // when
+            fixture.router.routeServerMessage(next);
+            fixture.router.routeServerMessage(next);
+
+            // then
+            assertThat(fixture.sent).containsExactly(new ClientMsg.LoadComplete(next.loadingId()));
+        });
+    }
+
+    @Test
+    @DisplayName("결과 뒤 로비로 돌아오면 기존 로비에 복귀 메시지를 한 번만 전달한다")
     void restoresLobbyFromServerRosterAfterResult() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
-            TestScreen lobby = new TestScreen();
-            ScreenRouter router = createRouter(lobby, new TestScreen(), TestScreen::new, message -> {});
-            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
-            router.routeServerMessage(new ServerMsg.Start(List.of()));
-            router.routeServerMessage(new ServerMsg.GameResult(MiniGameType.DODGE, List.of()));
+            ResultFixture fixture = new ResultFixture();
+            fixture.showResult();
             ServerMsg.LobbyReturned returned = new ServerMsg.LobbyReturned(List.of());
 
             // when
-            router.routeServerMessage(returned);
-            router.routeServerMessage(returned);
+            fixture.router.routeServerMessage(returned);
+            fixture.router.routeServerMessage(returned);
 
             // then
-            assertThat(router.currentScreen()).isSameAs(lobby);
-            assertThat(lobby.messages).containsExactly(returned);
+            assertThat(fixture.router.currentScreen()).isSameAs(fixture.lobby);
+            assertThat(fixture.lobby.messages).containsExactly(returned);
         });
+    }
+
+    private static final class ResultFixture {
+        private final TestScreen lobby = new TestScreen();
+        private final TestScreen loading = new TestScreen();
+        private final TestScreen game = new TestScreen();
+        private final TestScreen resultScreen = new TestScreen();
+        private final List<ServerMsg.GameResult> shown = new ArrayList<>();
+        private final List<ClientMsg> sent = new ArrayList<>();
+        private final ServerMsg.GameResult result =
+                new ServerMsg.GameResult(MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1)));
+        private final ScreenRouter router = new ScreenRouter(
+                Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading),
+                gameScreens(() -> game),
+                sent::add,
+                result -> {
+                    shown.add(result);
+                    return resultScreen;
+                });
+
+        private void startLoading() {
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+        }
+
+        private void startGame() {
+            startLoading();
+            router.routeServerMessage(new ServerMsg.Start(List.of()));
+        }
+
+        private void showResult() {
+            startGame();
+            router.routeServerMessage(result);
+        }
     }
 
     private static ScreenRouter createRouter(

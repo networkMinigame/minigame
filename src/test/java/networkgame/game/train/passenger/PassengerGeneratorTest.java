@@ -1,4 +1,4 @@
-package networkgame.game.train;
+package networkgame.game.train.passenger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,6 +8,11 @@ import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import networkgame.game.train.carriage.PassengerPlace;
+import networkgame.game.train.carriage.PassengerSpot;
+import networkgame.game.train.carriage.PlaceArea;
+import networkgame.game.train.carriage.TrainCarriage;
+import networkgame.game.train.carriage.TrainPerspective;
 import networkgame.protocol.Direction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

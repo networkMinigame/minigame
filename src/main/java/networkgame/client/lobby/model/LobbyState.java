@@ -31,11 +31,11 @@ public final class LobbyState {
 
     public void welcome(int localPlayerId, List<PlayerInfo> playerInfos) {
         this.localPlayerId = localPlayerId;
-        replacePlayers(playerInfos);
+        resetPlayers(playerInfos);
     }
 
     /** 서버의 로비 명단과 위치로 화면 상태를 다시 채운다. */
-    public void replacePlayers(List<PlayerInfo> playerInfos) {
+    public void resetPlayers(List<PlayerInfo> playerInfos) {
         players.clear();
         lastMovedMills.clear();
         for (PlayerInfo playerInfo : playerInfos) {

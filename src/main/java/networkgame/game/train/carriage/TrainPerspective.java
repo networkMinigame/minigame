@@ -1,8 +1,11 @@
-package networkgame.game.train;
+package networkgame.game.train.carriage;
 
 import java.awt.geom.Rectangle2D;
 
-/** 깊이 y가 클수록 앞쪽이라 승객을 크게 그린다. 바닥 승객은 깊이 y가 발 y와 같다. */
+/**
+ * 깊이 y가 클수록 앞쪽이라 승객을 크게 그린다. 바닥 승객은 깊이 y가 발 y와 같다.
+ * 서버의 승객 겹침 검사와 클라이언트의 승객 그리기가 같은 크기를 쓰도록 둘이 함께 쓴다.
+ */
 public final class TrainPerspective {
     // 출처: resources/train/layout.json의 passengers. 시안의 승객 크기는 발 y에 대해 이 두 점을 잇는 직선 위에 있다.
     static final double BACK_FOOT_Y = 568;

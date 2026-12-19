@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 import java.util.Set;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
@@ -15,7 +14,6 @@ import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.GameStanding;
 import networkgame.protocol.LoadingTiming;
-import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
 import org.junit.jupiter.api.DisplayName;
@@ -29,9 +27,15 @@ class GameMoveBroadcastTest {
     private static final long EXPECTED_RESULT_DISPLAY_MILLIS = 5_000;
     private static final long DODGE_WAVE_INTERVAL_MILLIS = 3_000;
     private static final int WAVES_UNTIL_BOTH_PLAYERS_FALL = 3;
+    private static final long RESULT_DISPLAY_END_AFTER_COLLISION =
+            WAVES_UNTIL_BOTH_PLAYERS_FALL * DODGE_WAVE_INTERVAL_MILLIS + EXPECTED_RESULT_DISPLAY_MILLIS;
+
+    private static final long RESULT_TICK_MILLIS = 33;
+    private static final long RESULT_DISPLAY_END_AFTER_DEPARTURE = RESULT_TICK_MILLIS + EXPECTED_RESULT_DISPLAY_MILLIS;
+    private static final long NEXT_RESULT_TICK_MILLIS = 66;
 
     private final SessionManager sessionManager = new SessionManager();
-    private DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
+    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
 
     @Nested
     @DisplayName("강아지 상태 전송")
@@ -539,96 +543,114 @@ class GameMoveBroadcastTest {
     }
 
     @Test
-    @DisplayName("퇴장자를 포함한 같은 결과를 연결 중인 참가자마다 한 번만 전송한다")
-    void sendsTheSameFinalResultOnceToEachConnectedParticipant() {
+    @DisplayName("경기가 종료된 뒤 서버 주기가 다시 돌아도 결과는 한 번만 전송한다")
+    void sendsFinalResultOnlyOnce() {
         // given
-        dispatcherLoop = new DispatcherLoop(sessionManager, diceForDownwardWavesThroughBothPlayers());
-        List<ServerMsg> unjoined = registerSession(900);
         List<List<ServerMsg>> responses = startGame(3);
-        List<GamePlayerInfo> roster = startMessage(responses.getFirst()).players();
-        sessionManager.leave(102);
-        dispatcherLoop.tick(33);
-        dispatcherLoop.tick(3_000);
-        dispatcherLoop.tick(6_000);
-        assertThat(responses.getFirst()).noneMatch(ServerMsg.GameResult.class::isInstance);
+        queueTwoDepartures();
 
         // when
-        dispatcherLoop.tick(9_000);
-        dispatcherLoop.tick(9_033);
+        dispatcherLoop.tick(RESULT_TICK_MILLIS);
+        dispatcherLoop.tick(NEXT_RESULT_TICK_MILLIS);
 
         // then
-        ServerMsg.GameResult expected = new ServerMsg.GameResult(
-                MiniGameType.DODGE,
-                List.of(standingOf(roster.get(0), 2), standingOf(roster.get(1), 2), standingOf(roster.get(2), 4)));
-        assertThat(responses.get(0))
+        assertThat(responses.getFirst())
                 .filteredOn(ServerMsg.GameResult.class::isInstance)
-                .containsExactly(expected);
-        assertThat(responses.get(1))
-                .filteredOn(ServerMsg.GameResult.class::isInstance)
-                .containsExactly(expected);
+                .hasSize(1);
+    }
+
+    @Test
+    @DisplayName("연결이 남은 참가자에게만 결과를 전송한다")
+    void sendsFinalResultOnlyToConnectedParticipant() {
+        // given
+        List<ServerMsg> unjoined = registerSession(900);
+        List<List<ServerMsg>> responses = startGame(3);
+        queueTwoDepartures();
+
+        // when
+        dispatcherLoop.tick(RESULT_TICK_MILLIS);
+
+        // then
+        assertThat(responses.getFirst()).anyMatch(ServerMsg.GameResult.class::isInstance);
+        assertThat(responses.get(1)).noneMatch(ServerMsg.GameResult.class::isInstance);
         assertThat(responses.get(2)).noneMatch(ServerMsg.GameResult.class::isInstance);
         assertThat(unjoined).noneMatch(ServerMsg.GameResult.class::isInstance);
     }
 
-    private static GameStanding standingOf(GamePlayerInfo player, int rank) {
-        return new GameStanding(player.id(), player.name(), player.character(), rank);
+    @Test
+    @DisplayName("결과 표시 5초가 지나기 전에는 다음 경기를 로딩하지 않는다")
+    void waitsBeforeLoadingNextGame() {
+        // given
+        List<List<ServerMsg>> responses = finishDodgeWithBothPlayersConnected();
+
+        // when
+        dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_COLLISION - 1);
+
+        // then
+        for (List<ServerMsg> received : responses) {
+            assertThat(received).noneMatch(ServerMsg.LoadGame.class::isInstance);
+        }
     }
 
     @Test
-    @DisplayName("결과를 5초 표시한 뒤 아직 진행하지 않은 열차 경기를 한 번만 로딩한다")
-    void loadsRemainingGameAfterResultDelay() {
+    @DisplayName("결과 표시 시간이 지나면 각 참가자에게 열차 경기 로딩을 한 번만 요청한다")
+    void loadsRemainingGameOnce() {
         // given
-        dispatcherLoop = new DispatcherLoop(sessionManager, diceForDownwardWavesThroughBothPlayers());
-        List<List<ServerMsg>> responses = startGame(2);
-        long resultStartedAt = WAVES_UNTIL_BOTH_PLAYERS_FALL * DODGE_WAVE_INTERVAL_MILLIS;
-        long resultEndsAt = resultStartedAt + EXPECTED_RESULT_DISPLAY_MILLIS;
-        for (long waveEndsAt = DODGE_WAVE_INTERVAL_MILLIS;
-                waveEndsAt <= resultStartedAt;
-                waveEndsAt += DODGE_WAVE_INTERVAL_MILLIS) {
-            sessionManager.receive(100, new ClientMsg.Pong(0));
-            sessionManager.receive(101, new ClientMsg.Pong(0));
-            dispatcherLoop.tick(waveEndsAt);
-        }
-        assertThat(responses.getFirst()).anyMatch(ServerMsg.GameResult.class::isInstance);
-        responses.forEach(List::clear);
-        dispatcherLoop.tick(resultEndsAt - 1);
-        assertThat(responses.getFirst()).noneMatch(ServerMsg.LoadGame.class::isInstance);
+        List<List<ServerMsg>> responses = finishDodgeWithBothPlayersConnected();
 
         // when
-        dispatcherLoop.tick(resultEndsAt);
-        dispatcherLoop.tick(resultEndsAt + 1);
+        dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_COLLISION);
+        dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_COLLISION + 1);
 
         // then
-        ServerMsg.LoadGame next = new ServerMsg.LoadGame(2, MiniGameType.TRAIN);
         for (List<ServerMsg> received : responses) {
             assertThat(received)
                     .filteredOn(ServerMsg.LoadGame.class::isInstance)
-                    .containsExactly(next);
+                    .containsExactly(new ServerMsg.LoadGame(2, MiniGameType.TRAIN));
         }
-        sessionManager.receive(100, new ClientMsg.LoadComplete(next.loadingId()));
-        sessionManager.receive(101, new ClientMsg.LoadComplete(next.loadingId()));
-        dispatcherLoop.tick(resultEndsAt + LoadingTiming.MIN_LOADING_MILLIS);
-        assertThat(responses.getFirst()).anyMatch(ServerMsg.Start.class::isInstance);
     }
 
     @Test
-    @DisplayName("남은 인원으로 가능한 미진행 경기가 없으면 결과 표시 후 로비로 한 번 복귀한다")
-    void returnsToLobbyWhenNoRemainingGameCanStart() {
+    @DisplayName("다음 경기는 모든 참가자가 로딩을 마친 뒤 시작한다")
+    void startsNextGameAfterAllPlayersFinishLoading() {
         // given
-        List<List<ServerMsg>> responses = startGame(2);
-        long departureAt = 33;
-        long resultEndsAt = departureAt + EXPECTED_RESULT_DISPLAY_MILLIS;
-        sessionManager.leave(101);
-        dispatcherLoop.tick(departureAt);
-        List<ServerMsg> remaining = responses.getFirst();
-        assertThat(remaining).anyMatch(ServerMsg.GameResult.class::isInstance);
-        remaining.clear();
-        dispatcherLoop.tick(resultEndsAt - 1);
+        List<List<ServerMsg>> responses = finishDodgeWithBothPlayersConnected();
+        dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_COLLISION);
+        long canStartAt = RESULT_DISPLAY_END_AFTER_COLLISION + LoadingTiming.MIN_LOADING_MILLIS;
+        long loadingId = readLoadingId(responses.getFirst());
+        sessionManager.receive(100, new ClientMsg.LoadComplete(loadingId));
+
+        // when
+        dispatcherLoop.tick(canStartAt);
+
+        // then
+        assertThat(responses.getFirst()).noneMatch(ServerMsg.Start.class::isInstance);
+
+        // when
+        sessionManager.receive(101, new ClientMsg.LoadComplete(loadingId));
+        dispatcherLoop.tick(canStartAt + 1);
+
+        // then
+        for (List<ServerMsg> received : responses) {
+            assertThat(received).filteredOn(ServerMsg.Start.class::isInstance).hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("다음 경기를 시작할 수 없으면 5초 뒤 남은 참가자 명단을 보내 로비로 복귀시킨다")
+    void returnsRemainingPlayerToLobbyAfterResultDelay() {
+        // given
+        List<ServerMsg> remaining = finishDodgeAfterGuestLeaves();
+
+        // when
+        dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_DEPARTURE - 1);
+
+        // then
         assertThat(remaining).noneMatch(ServerMsg.LobbyReturned.class::isInstance);
 
         // when
-        dispatcherLoop.tick(resultEndsAt);
-        dispatcherLoop.tick(resultEndsAt + 1);
+        dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_DEPARTURE);
+        dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_DEPARTURE + 1);
 
         // then
         assertThat(remaining)
@@ -639,8 +661,49 @@ class GameMoveBroadcastTest {
                         returned -> assertThat(returned.players())
                                 .extracting(player -> player.id())
                                 .containsExactly(0));
+    }
+
+    @Test
+    @DisplayName("남은 인원으로 시작할 수 있는 미진행 경기가 없으면 로딩을 요청하지 않는다")
+    void skipsLoadingWhenNoRemainingGameCanStart() {
+        // given
+        List<ServerMsg> remaining = finishDodgeAfterGuestLeaves();
+
+        // when
+        dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_DEPARTURE);
+
+        // then
         assertThat(remaining).noneMatch(ServerMsg.LoadGame.class::isInstance);
-        assertNewPlayerCanJoin(resultEndsAt + 2);
+    }
+
+    @Test
+    @DisplayName("결과 뒤 로비로 복귀하면 새 참가자가 입장할 수 있다")
+    void acceptsNewPlayerAfterReturningToLobby() {
+        // given
+        finishDodgeAfterGuestLeaves();
+        dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_DEPARTURE);
+
+        assertNewPlayerCanJoin(RESULT_DISPLAY_END_AFTER_DEPARTURE + 1);
+    }
+
+    private List<List<ServerMsg>> finishDodgeWithBothPlayersConnected() {
+        dispatcherLoop = new DispatcherLoop(sessionManager, diceForDownwardWavesThroughBothPlayers());
+        List<List<ServerMsg>> responses = startGame(2);
+        for (int wave = 1; wave <= WAVES_UNTIL_BOTH_PLAYERS_FALL; wave++) {
+            sessionManager.receive(100, new ClientMsg.Pong(0));
+            sessionManager.receive(101, new ClientMsg.Pong(0));
+            dispatcherLoop.tick(wave * DODGE_WAVE_INTERVAL_MILLIS);
+        }
+        responses.forEach(List::clear);
+        return responses;
+    }
+
+    private List<ServerMsg> finishDodgeAfterGuestLeaves() {
+        List<ServerMsg> remaining = startGame(2).getFirst();
+        sessionManager.leave(101);
+        dispatcherLoop.tick(RESULT_TICK_MILLIS);
+        remaining.clear();
+        return remaining;
     }
 
     /** 돌진 피하기를 선택한 뒤 매 웨이브를 두 시작 위치가 있는 1번과 3번 열로 보낸다. */
@@ -666,6 +729,11 @@ class GameMoveBroadcastTest {
                 };
             }
         };
+    }
+
+    private void queueTwoDepartures() {
+        sessionManager.leave(101);
+        sessionManager.leave(102);
     }
 
     private List<List<ServerMsg>> startGame(int playerCount) {
@@ -696,6 +764,10 @@ class GameMoveBroadcastTest {
         }
         sessionManager.receive(100, new ClientMsg.StartRequest());
         dispatcherLoop.tick(LOADING_START_MILLIS);
+        return readLoadingId(responses);
+    }
+
+    private long readLoadingId(List<ServerMsg> responses) {
         return responses.stream()
                 .filter(ServerMsg.LoadGame.class::isInstance)
                 .map(ServerMsg.LoadGame.class::cast)

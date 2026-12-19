@@ -21,6 +21,7 @@ import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -41,6 +42,13 @@ class LobbyControllerTest {
     static void loadAssets() throws IOException {
         assets = LobbyAssetLoader.load();
         cats = CatAssets.load();
+    }
+
+    // static 필드는 클래스가 끝나도 남아서, 큰 그림을 다음 테스트 클래스까지 들고 가지 않게 놓아 준다.
+    @AfterAll
+    static void releaseAssets() {
+        assets = null;
+        cats = null;
     }
 
     @BeforeEach
@@ -279,30 +287,41 @@ class LobbyControllerTest {
     }
 
     @Test
-    @DisplayName("결과 뒤 돌아오면 서버 명단으로 교체하고 로비 이동 전송을 재개한다")
-    void refreshesRosterAndResumesMovementAfterResult() throws Exception {
+    @DisplayName("결과 뒤 돌아오면 서버가 보낸 명단으로 갱신한다")
+    void resetsPlayersAfterReturningFromResult() throws Exception {
         // given
         PlayerInfo localPlayer = TWO_PLAYERS.getFirst();
         PlayerInfo replacement = new PlayerInfo(2, "나비", 2, 956, 470, Direction.DOWN);
-        ClientMsg.Move lobbyPosition = new ClientMsg.Move(localPlayer.x(), localPlayer.y(), localPlayer.direction());
         receive(new ServerMsg.Welcome(localPlayer.id(), TWO_PLAYERS));
-        SwingUtilities.invokeAndWait(() -> {
-            controller.sendPendingInput(Set.of());
-            controller.updateFrame(Set.of(Direction.RIGHT));
-            controller.deactivate();
-            controller.sendPendingInput(Set.of());
-        });
-        assertThat(sent).containsExactly(lobbyPosition);
-        sent.clear();
+        SwingUtilities.invokeAndWait(controller::deactivate);
 
         // when
         receive(
                 new ServerMsg.LobbyReturned(List.of(localPlayer, replacement)),
                 new ServerMsg.ReadyState(localPlayer.id(), List.of(localPlayer.id(), replacement.id())));
-        SwingUtilities.invokeAndWait(() -> controller.sendPendingInput(Set.of()));
 
         // then
         SwingUtilities.invokeAndWait(() -> assertThat(startButton.isEnabled()).isTrue());
+    }
+
+    @Test
+    @DisplayName("결과 뒤 돌아오면 마지막으로 전송한 위치에서도 이동 전송을 재개한다")
+    void resumesMovementAfterReturningFromResult() throws Exception {
+        // given
+        PlayerInfo localPlayer = TWO_PLAYERS.getFirst();
+        ClientMsg.Move lobbyPosition = new ClientMsg.Move(localPlayer.x(), localPlayer.y(), localPlayer.direction());
+        receive(new ServerMsg.Welcome(localPlayer.id(), TWO_PLAYERS));
+        SwingUtilities.invokeAndWait(() -> {
+            controller.sendPendingInput(Set.of());
+            controller.deactivate();
+        });
+        sent.clear();
+
+        // when
+        receive(new ServerMsg.LobbyReturned(TWO_PLAYERS));
+        SwingUtilities.invokeAndWait(() -> controller.sendPendingInput(Set.of()));
+
+        // then
         assertThat(sent).containsExactly(lobbyPosition);
     }
 

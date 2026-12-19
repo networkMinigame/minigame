@@ -54,6 +54,7 @@ import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
 import networkgame.util.Utf8LineReader;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -80,6 +81,12 @@ class DodgeScreenIntegrationTest {
                 TrainAssets.load(),
                 QuitDialogAssets.load(),
                 ResourceImages.read("map/loading-noticeboard.png"));
+    }
+
+    // static 필드는 클래스가 끝나도 남아서, 큰 그림을 다음 테스트 클래스까지 들고 가지 않게 놓아 준다.
+    @AfterAll
+    static void releaseAssets() {
+        assets = null;
     }
 
     @BeforeEach
@@ -116,8 +123,7 @@ class DodgeScreenIntegrationTest {
                     factories,
                     gameFactories,
                     client::send,
-                    result -> new ResultController(
-                            result, character -> assets.cats().sprite(character, Direction.DOWN, false, 0)));
+                    result -> new ResultController(result, assets.cats()::frontFacingSprite));
             new ClientFrontController(
                             window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
                     .start();

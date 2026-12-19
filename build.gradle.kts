@@ -28,6 +28,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // gradle.properties의 -Xmx는 Gradle 데몬 설정이라 테스트 JVM의 힙 한도는 여기서 정한다.
+    maxHeapSize = "512m"
 }
 
 // IntelliJ가 Gradle로 main()을 실행할 때도 이 설정을 탄다. Windows 한국어 기본(코드 페이지 949)에서는
