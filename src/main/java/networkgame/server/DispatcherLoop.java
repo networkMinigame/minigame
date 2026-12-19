@@ -90,7 +90,10 @@ public final class DispatcherLoop implements Runnable {
         disconnectTimedOut(nowMillis);
         gameManager
                 .finishDodgeRoundIfReady(playerManager.sessionIds().isEmpty())
-                .ifPresent(this::sendFinalDodgeStateAndResult);
+                .ifPresent(match -> {
+                    broadcastGameMoveState(match);
+                    broadcastDodgeResult(match);
+                });
         sendGameStatesIfDue(nowMillis);
         sendPingIfDue(nowMillis);
     }
@@ -151,20 +154,28 @@ public final class DispatcherLoop implements Runnable {
         log.trace("경기 이동 상태 전송 playerCount={}", playerMoveStates.size());
     }
 
-    /** 결과 단계로 넘어가는 주기에만 마지막 상태와 동일한 순위 메시지를 전달한다. */
-    private void sendFinalDodgeStateAndResult(DodgeMatch match) {
-        broadcastGameMoveState(match);
+    /** 연결된 참가자에게 동일한 순위 메시지를 전달한다. */
+    private void broadcastDodgeResult(DodgeMatch match) {
         ServerMsg.GameResult result = new ServerMsg.GameResult(MiniGameType.DODGE, match.standings());
+        for (long sessionId : resultRecipientSessionIds(result.standings())) {
+            sessionManager.send(sessionId, result);
+        }
+    }
+
+    private List<Long> resultRecipientSessionIds(List<GameStanding> standings) {
+        Set<Integer> participantIds = resultParticipantIds(standings);
+        return playerManager.sessionIds().stream()
+                .filter(sessionId -> participantIds.contains(
+                        playerManager.findBySessionId(sessionId).id()))
+                .toList();
+    }
+
+    private static Set<Integer> resultParticipantIds(List<GameStanding> standings) {
         Set<Integer> participantIds = new HashSet<>();
-        for (GameStanding standing : result.standings()) {
+        for (GameStanding standing : standings) {
             participantIds.add(standing.playerId());
         }
-        for (long sessionId : playerManager.sessionIds()) {
-            PlayerInfo player = playerManager.findBySessionId(sessionId);
-            if (participantIds.contains(player.id())) {
-                sessionManager.send(sessionId, result);
-            }
-        }
+        return participantIds;
     }
 
     private List<GamePlayerState> joinedPlayerMoveStates(MiniGame game) {

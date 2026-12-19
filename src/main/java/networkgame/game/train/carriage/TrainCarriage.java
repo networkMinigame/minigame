@@ -1,4 +1,4 @@
-package networkgame.game.train;
+package networkgame.game.train.carriage;
 
 import java.util.List;
 import networkgame.protocol.Direction;

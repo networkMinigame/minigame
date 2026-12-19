@@ -7,12 +7,13 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.function.IntFunction;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import javax.swing.*;
 import networkgame.client.minigame.train.model.TrainPlayer;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
-import networkgame.game.train.TrainCarriage;
-import networkgame.game.train.TrainPerspective;
+import networkgame.game.train.carriage.TrainCarriage;
+import networkgame.game.train.carriage.TrainPerspective;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PassengerState;
 
@@ -39,24 +40,43 @@ public final class TrainView extends JPanel {
     private static final BasicStroke FOOT_CIRCLE_STROKE = new BasicStroke(4);
     // 로비와 같은 빠르기다. 로비는 16ms 프레임 3번마다 걷기 그림을 넘긴다.
     private static final long RUN_FRAME_NANOS = 48_000_000;
+    // 카운터는 카메라를 따라가지 않고 내 칸 오른쪽 위에 고정한다. 칸 픽셀 기준이다.
+    private static final int COUNTER_CENTER_X = CELL_WIDTH - 110;
+    private static final int COUNTER_TOP = 54;
+    private static final int COUNTER_HEIGHT = 172;
+    private static final int COUNTER_ARROW_SCALE = 2;
+    private static final float COUNTER_FONT_SIZE = 84f;
+    // 판 없이 객차 위에 바로 그리므로 숫자에 어두운 외곽선을 둘러 밝은 배경에서도 읽히게 한다.
+    private static final Color COUNTER_TEXT_OUTLINE = new Color(0x3A, 0x1E, 0x0E);
+    private static final BasicStroke COUNTER_TEXT_STROKE =
+            new BasicStroke(8, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    // 화살표는 그림이라 획을 둘 수 없어, 한 색으로 칠한 복사본을 이만큼씩 여덟 방향으로 밀어 그려 외곽선을 만든다.
+    private static final int COUNTER_ARROW_OUTLINE = 3;
 
     private final TrainAssets trainAssets;
     private final CatSpriteLookup catSprites;
     private final int localPlayerId;
     private final Supplier<List<TrainPlayer>> participants;
     private final IntFunction<List<PassengerState>> passengersOfPlayer;
+    private final IntSupplier localCount;
+    private final BufferedImage counterUpOutline;
+    private final BufferedImage counterDownOutline;
 
     public TrainView(
             TrainAssets trainAssets,
             CatSpriteLookup catSprites,
             int localPlayerId,
             Supplier<List<TrainPlayer>> participants,
-            IntFunction<List<PassengerState>> passengersOfPlayer) {
+            IntFunction<List<PassengerState>> passengersOfPlayer,
+            IntSupplier localCount) {
         this.trainAssets = trainAssets;
         this.catSprites = catSprites;
         this.localPlayerId = localPlayerId;
         this.participants = participants;
         this.passengersOfPlayer = passengersOfPlayer;
+        this.localCount = localCount;
+        counterUpOutline = solidColorCopy(trainAssets.counterUp(), COUNTER_TEXT_OUTLINE);
+        counterDownOutline = solidColorCopy(trainAssets.counterDown(), COUNTER_TEXT_OUTLINE);
         // PR #86 로딩 화면과 같은 색이라 넘어올 때 남는 영역 색이 바뀌지 않는다.
         setBackground(Color.BLACK);
     }
@@ -97,8 +117,10 @@ public final class TrainView extends JPanel {
     private void drawPlayerCell(Graphics2D canvas, TrainPlayer player) {
         Graphics2D cell = openCell(canvas, player.startOrder());
         try {
-            followWithCamera(cell, player);
             drawCarriageScene(cell, player);
+            if (isLocalPlayer(player)) {
+                drawCounter(cell);
+            }
         } finally {
             cell.dispose();
         }
@@ -121,10 +143,94 @@ public final class TrainView extends JPanel {
         cell.translate(-TrainCamera.leftXFollowing(player.x()), 0);
     }
 
+    // 카메라 이동은 복사본에만 걸어, 이후 칸에 고정해 그리는 카운터가 객차와 함께 밀리지 않게 한다.
     private void drawCarriageScene(Graphics2D cell, TrainPlayer player) {
-        cell.drawImage(trainAssets.carriage(), 0, 0, null);
-        drawPassengers(cell, passengersOfPlayer.apply(player.playerId()));
-        drawPlayer(cell, player);
+        Graphics2D scene = (Graphics2D) cell.create();
+        try {
+            followWithCamera(scene, player);
+            scene.drawImage(trainAssets.carriage(), 0, 0, null);
+            drawPassengers(scene, passengersOfPlayer.apply(player.playerId()));
+            drawPlayer(scene, player);
+        } finally {
+            scene.dispose();
+        }
+    }
+
+    // 숫자 위아래 화살표는 위 키로 올리고 아래 키로 내린다는 안내다.
+    private void drawCounter(Graphics2D cell) {
+        int downArrowTop = COUNTER_TOP + COUNTER_HEIGHT - arrowHeight(trainAssets.counterDown());
+        drawCounterArrow(cell, trainAssets.counterUp(), counterUpOutline, COUNTER_TOP);
+        drawCounterArrow(cell, trainAssets.counterDown(), counterDownOutline, downArrowTop);
+        drawCountText(cell, COUNTER_TOP + COUNTER_HEIGHT / 2);
+    }
+
+    private static void drawCounterArrow(Graphics2D cell, BufferedImage arrow, BufferedImage outline, int top) {
+        Rectangle arrowBounds = counterArrowBounds(arrow, top);
+        drawArrowOutline(cell, outline, arrowBounds);
+        drawImageIn(cell, arrow, arrowBounds);
+    }
+
+    private static Rectangle counterArrowBounds(BufferedImage arrow, int top) {
+        int width = arrow.getWidth() * COUNTER_ARROW_SCALE;
+        int left = COUNTER_CENTER_X - width / 2;
+        return new Rectangle(left, top, width, arrowHeight(arrow));
+    }
+
+    private static void drawArrowOutline(Graphics2D cell, BufferedImage outline, Rectangle arrowBounds) {
+        for (int offsetX = -1; offsetX <= 1; offsetX++) {
+            for (int offsetY = -1; offsetY <= 1; offsetY++) {
+                Rectangle shiftedBounds = new Rectangle(arrowBounds);
+                shiftedBounds.translate(offsetX * COUNTER_ARROW_OUTLINE, offsetY * COUNTER_ARROW_OUTLINE);
+                drawImageIn(cell, outline, shiftedBounds);
+            }
+        }
+    }
+
+    private static void drawImageIn(Graphics2D cell, BufferedImage image, Rectangle bounds) {
+        cell.drawImage(image, bounds.x, bounds.y, bounds.width, bounds.height, null);
+    }
+
+    // 모양(투명도)은 그대로 두고 색만 바꾼 그림이다.
+    private static BufferedImage solidColorCopy(BufferedImage image, Color color) {
+        BufferedImage copy = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D canvas = copy.createGraphics();
+        try {
+            canvas.drawImage(image, 0, 0, null);
+            canvas.setComposite(AlphaComposite.SrcIn);
+            canvas.setColor(color);
+            canvas.fillRect(0, 0, image.getWidth(), image.getHeight());
+        } finally {
+            canvas.dispose();
+        }
+        return copy;
+    }
+
+    private static int arrowHeight(BufferedImage arrow) {
+        return arrow.getHeight() * COUNTER_ARROW_SCALE;
+    }
+
+    private void drawCountText(Graphics2D cell, int centerY) {
+        String countText = String.valueOf(localCount.getAsInt());
+        Shape countGlyphs = centeredCountGlyphs(cell, countText, centerY);
+        drawOutlinedGlyphs(cell, countGlyphs);
+    }
+
+    // 글자 높이의 가운데가 centerY에 오도록 기준선을 내린다.
+    private Shape centeredCountGlyphs(Graphics2D cell, String countText, int centerY) {
+        Font font = getFont().deriveFont(Font.BOLD, COUNTER_FONT_SIZE);
+        FontMetrics metrics = cell.getFontMetrics(font);
+        int textLeft = COUNTER_CENTER_X - metrics.stringWidth(countText) / 2;
+        int baseline = centerY + (metrics.getAscent() - metrics.getDescent()) / 2;
+        return font.createGlyphVector(cell.getFontRenderContext(), countText).getOutline(textLeft, baseline);
+    }
+
+    // 외곽선을 먼저 그려 흰 글자 안쪽을 덮지 않게 한다.
+    private static void drawOutlinedGlyphs(Graphics2D cell, Shape glyphs) {
+        cell.setColor(COUNTER_TEXT_OUTLINE);
+        cell.setStroke(COUNTER_TEXT_STROKE);
+        cell.draw(glyphs);
+        cell.setColor(Color.WHITE);
+        cell.fill(glyphs);
     }
 
     private void drawPassengers(Graphics2D cell, List<PassengerState> passengers) {

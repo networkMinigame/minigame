@@ -1,6 +1,7 @@
 package networkgame.game.dodge;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,16 @@ class DodgeStandingsTest {
 
         // then
         assertThat(standings).containsExactly(standing(2, 2), standing(7, 2), standing(4, 4));
+    }
+
+    @Test
+    @DisplayName("탈락 기록이 빠지면 해당 참가자 ID를 알려준다")
+    void reportsPlayerIdWhenEliminationTimeIsMissing() {
+        List<PlayerInfo> roster = List.of(player(4), player(7));
+
+        assertThatThrownBy(() -> DodgeStandings.calculate(roster, Map.of(), OptionalInt.of(4)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("탈락 기록이 없는 참가자 ID 7");
     }
 
     private static PlayerInfo player(int id) {

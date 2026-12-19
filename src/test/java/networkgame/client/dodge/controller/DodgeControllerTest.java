@@ -17,6 +17,7 @@ import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.ServerMsg;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,12 @@ class DodgeControllerTest {
     @BeforeAll
     static void loadDogs() throws Exception {
         dogs = DodgeAssetLoader.load().dogs();
+    }
+
+    // static 필드는 클래스가 끝나도 남아서, 큰 그림을 다음 테스트 클래스까지 들고 가지 않게 놓아 준다.
+    @AfterAll
+    static void releaseDogs() {
+        dogs = null;
     }
 
     private static DodgeAssets assets(BufferedImage background) {
