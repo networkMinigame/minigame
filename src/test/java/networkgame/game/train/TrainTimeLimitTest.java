@@ -1,0 +1,87 @@
+package networkgame.game.train;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Set;
+import java.util.SplittableRandom;
+import networkgame.game.train.carriage.TrainCarriage;
+import networkgame.protocol.Direction;
+import networkgame.protocol.PlayerInfo;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class TrainTimeLimitTest {
+    private static final long TIME_LIMIT_MILLIS = TrainCarriage.TIME_LIMIT_MILLIS;
+    private static final int PLAYER_ID = 7;
+
+    private TrainMatch match;
+
+    @BeforeEach
+    void createMatch() {
+        match = new TrainMatch(
+                List.of(
+                        new PlayerInfo(PLAYER_ID, "첫째", 0, 0, 0, Direction.DOWN),
+                        new PlayerInfo(3, "둘째", 1, 0, 0, Direction.DOWN)),
+                new SplittableRandom(1));
+    }
+
+    @Test
+    @DisplayName("제한 시간 전에는 마감하지 않는다")
+    void notTimeUpBeforeLimit() {
+        // when
+        match.updateGame(TIME_LIMIT_MILLIS - 1);
+
+        // then
+        assertThat(match.isTimeUp()).isFalse();
+    }
+
+    @Test
+    @DisplayName("제한 시간이 지나면 마감한다")
+    void timeUpAtLimit() {
+        // when
+        match.updateGame(TIME_LIMIT_MILLIS);
+
+        // then
+        assertThat(match.isTimeUp()).isTrue();
+    }
+
+    @Test
+    @DisplayName("마감 뒤에는 방향키를 눌러도 움직이지 않는다")
+    void staysAfterTimeUp() {
+        // given
+        match.updateGame(TIME_LIMIT_MILLIS);
+        match.setPressedDirections(PLAYER_ID, Set.of(Direction.RIGHT));
+
+        // when
+        match.updateGame(1_000);
+
+        // then
+        assertThat(footX()).isEqualTo(TrainCarriage.START.x());
+    }
+
+    @Test
+    @DisplayName("마감을 넘기는 갱신은 남은 시간만큼만 걷는다")
+    void walksOnlyRemainingTime() {
+        // given
+        match.updateGame(TIME_LIMIT_MILLIS - 500);
+        match.setPressedDirections(PLAYER_ID, Set.of(Direction.RIGHT));
+
+        // when
+        match.updateGame(1_000);
+
+        // then
+        double halfSecondWalk = TrainCarriage.PLAYER_PIXELS_PER_SECOND / 2;
+        assertThat(footX()).isEqualTo(TrainCarriage.START.x() + halfSecondWalk);
+    }
+
+    private double footX() {
+        return match.participants().stream()
+                .filter(participant -> participant.playerId() == PLAYER_ID)
+                .findFirst()
+                .orElseThrow()
+                .foot()
+                .x();
+    }
+}

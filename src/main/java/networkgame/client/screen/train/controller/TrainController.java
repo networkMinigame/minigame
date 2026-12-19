@@ -27,7 +27,13 @@ public final class TrainController implements ScreenController {
             TrainAssets trainAssets, CatSpriteLookup catSprites, int localPlayerId, Consumer<ClientMsg> send) {
         this.send = send;
         view = new TrainView(
-                trainAssets, catSprites, localPlayerId, state::findAll, state::passengersOf, state::localCount);
+                trainAssets,
+                catSprites,
+                localPlayerId,
+                state::findAll,
+                state::passengersOf,
+                state::localCount,
+                this::remainingSeconds);
         log.info("열차 경기 화면 준비 완료 localPlayerId={}", localPlayerId);
     }
 
@@ -65,6 +71,7 @@ public final class TrainController implements ScreenController {
             log.debug("중복 START 무시");
             return;
         }
+        state.startTimer(System.nanoTime());
         moveInputActive = true;
         log.info("열차 경기 시작 상태 반영 participants={}", state.findAll());
     }
@@ -92,6 +99,10 @@ public final class TrainController implements ScreenController {
 
     private static boolean isNewlyPressed(Direction key, Set<Direction> pressed, Set<Direction> previousPressed) {
         return pressed.contains(key) && !previousPressed.contains(key);
+    }
+
+    private int remainingSeconds() {
+        return state.remainingSeconds(System.nanoTime());
     }
 
     int localCount() {

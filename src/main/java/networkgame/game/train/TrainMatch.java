@@ -31,6 +31,7 @@ public final class TrainMatch implements MiniGame {
     private final Map<Integer, Set<Direction>> pressedDirectionsByPlayerId = new HashMap<>();
     private final int passengerCount;
     private final Map<Integer, List<Passenger>> passengersByPlayerId;
+    private long playedMillis;
 
     public TrainMatch(List<PlayerInfo> lobbyPlayers, RandomGenerator randomGenerator) {
         List<PlayerInfo> playersAtStart = List.copyOf(lobbyPlayers);
@@ -113,9 +114,34 @@ public final class TrainMatch implements MiniGame {
         if (elapsedMillis < 0) {
             throw new IllegalArgumentException("경과 시간은 음수일 수 없습니다.");
         }
+        long playableMillis = Math.min(elapsedMillis, remainingMillis());
+        if (playableMillis == 0) {
+            return;
+        }
+        playedMillis += playableMillis;
+        moveAllFor(playableMillis);
+        logIfTimeUp();
+    }
+
+    private void moveAllFor(long elapsedMillis) {
         participants = participants.stream()
                 .map(participant -> moveHorizontally(participant, elapsedMillis))
                 .toList();
+    }
+
+    private long remainingMillis() {
+        return TrainCarriage.TIME_LIMIT_MILLIS - playedMillis;
+    }
+
+    private void logIfTimeUp() {
+        if (isTimeUp()) {
+            log.info("열차 경기 마감 playedMillis={}", playedMillis);
+        }
+    }
+
+    /** 제한 시간이 지나면 더는 움직이지 않는다. */
+    public boolean isTimeUp() {
+        return remainingMillis() == 0;
     }
 
     private Participant moveHorizontally(Participant participant, long elapsedMillis) {
