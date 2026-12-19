@@ -139,7 +139,7 @@ jobs:
           test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "${TAG#v}"
           for binary in "$launcher" "$java"; do
             test -x "$binary"
-            lipo -verify_arch "$ARCH" "$binary"
+            lipo "$binary" -verify_arch "$ARCH"
           done
           "$java" -version
           "$launcher" &
