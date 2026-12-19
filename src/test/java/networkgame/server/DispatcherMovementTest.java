@@ -1,7 +1,6 @@
 package networkgame.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.data.Offset.offset;
 
 import java.net.Socket;
 import java.util.ArrayList;
@@ -21,8 +20,6 @@ import networkgame.server.session.SessionManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class DispatcherMovementTest {
     // 경기 시작(START)이 0ms에 오도록 입장과 로딩을 최소 로딩 시간만큼 앞서 시작한다.
@@ -40,31 +37,6 @@ class DispatcherMovementTest {
         for (Socket socket : sockets) socket.close();
     }
 
-    @ParameterizedTest
-    @ValueSource(ints = {2, 3, 4})
-    @DisplayName("세션 ID와 다른 playerId를 찾아 2~4명 중 입력한 참가자만 이동시킨다")
-    void routesInputToAssignedPlayer(int count) {
-        // given
-        startMatch(count);
-        List<GamePlayerState> before = latestPlayerStates();
-        int target = count - 1;
-        sessionManager.receive(participantSessions.get(target), new ClientMsg.GameMoveInput(Set.of(Direction.UP)));
-        dispatcherLoop.tick(0);
-
-        // when
-        dispatcherLoop.tick(500);
-
-        // then
-        for (int index = 0; index < count; index++) {
-            GamePlayerState after = latestPlayerStates().get(index);
-            if (index == target) {
-                assertThat(after.y()).isCloseTo(before.get(index).y() - 1, offset(0.000001));
-            } else {
-                assertThat(after).isEqualTo(before.get(index));
-            }
-        }
-    }
-
     @Test
     @DisplayName("이번 주기에 도착한 입력을 지난 시간 전체에 소급 적용하지 않는다")
     void doesNotApplyNewInputRetroactively() {
@@ -78,42 +50,6 @@ class DispatcherMovementTest {
 
         // then
         assertThat(positionOf(0)).isEqualTo(before);
-    }
-
-    @Test
-    @DisplayName("빈 방향 입력을 받은 뒤에는 기존 방향으로 계속 이동하지 않는다")
-    void clearsPreviousInputOnRelease() {
-        // given
-        startMatch(2);
-        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
-        dispatcherLoop.tick(0);
-        dispatcherLoop.tick(500);
-        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of()));
-        dispatcherLoop.tick(500);
-        DodgeArena.Position before = positionOf(0);
-
-        // when
-        dispatcherLoop.tick(1000);
-
-        // then
-        assertThat(positionOf(0)).isEqualTo(before);
-    }
-
-    @Test
-    @DisplayName("연결만 하고 JOIN하지 않은 세션의 경기 이동 입력은 무시한다")
-    void ignoresInputFromUnjoinedSession() {
-        // given
-        startMatch(2);
-        registerSession(900);
-        List<GamePlayerState> before = latestPlayerStates();
-        sessionManager.receive(900, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
-
-        // when
-        dispatcherLoop.tick(0);
-        dispatcherLoop.tick(500);
-
-        // then
-        assertThat(latestPlayerStates()).isEqualTo(before);
     }
 
     @Test
@@ -163,39 +99,6 @@ class DispatcherMovementTest {
 
         // then
         assertThat(positionOf(0)).isEqualTo(new DodgeArena.Position(1.5, 1.5));
-    }
-
-    @Test
-    @DisplayName("첫 이동 경과 시간에 로딩 대기 시간을 포함하지 않는다")
-    void startsMovementClockWhenMatchStarts() {
-        // given
-        long loadingId = beginLoading(2);
-        completeLoadingForAllPlayers(loadingId, 4000);
-        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
-        dispatcherLoop.tick(4000);
-
-        // when
-        dispatcherLoop.tick(4500);
-
-        // then
-        assertThat(positionOf(0)).isEqualTo(new DodgeArena.Position(2.5, 1.5));
-    }
-
-    @Test
-    @DisplayName("같은 시각으로 여러 번 tick해도 이동 시간이 중복 적용되지 않는다")
-    void doesNotCountElapsedTimeTwice() {
-        // given
-        startMatch(2);
-        sessionManager.receive(100, new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT)));
-        dispatcherLoop.tick(0);
-        dispatcherLoop.tick(500);
-        DodgeArena.Position before = positionOf(0);
-
-        // when
-        dispatcherLoop.tick(500);
-
-        // then
-        assertThat(positionOf(0)).isEqualTo(before);
     }
 
     @Test

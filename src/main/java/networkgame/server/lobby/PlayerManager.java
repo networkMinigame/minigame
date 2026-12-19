@@ -19,7 +19,7 @@ public final class PlayerManager {
 
     private final LobbyWalkArea walkArea = LobbyWalkArea.standard();
 
-    private final Map<Long, PlayerInfo> players = new LinkedHashMap<>();
+    private final SequencedMap<Long, PlayerInfo> players = new LinkedHashMap<>();
 
     private final Set<Long> movedSessionIds = new LinkedHashSet<>();
 
@@ -98,6 +98,10 @@ public final class PlayerManager {
      */
     public PlayerInfo findBySessionId(long sessionId) {
         return players.get(sessionId);
+    }
+
+    SequencedMap<Long, PlayerInfo> joinedPlayers() {
+        return Collections.unmodifiableSequencedMap(players);
     }
 
     /** 현재 입장자 정보를 등록 순서대로 복사해 반환한다. */

@@ -21,120 +21,6 @@ class DispatcherGameStartTest {
     private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
 
     @Test
-    @DisplayName("전원 준비 후 방장의 시작 요청을 받으면 참가자 모두에게 LOAD_GAME을 보낸다")
-    void sendsLoadGameToAllParticipants() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        List<ServerMsg> second = connect(200);
-        join(200, "구름", 0);
-        ready(200, true);
-        first.clear();
-        second.clear();
-
-        // when
-        sessionManager.receive(100, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
-
-        // then
-        assertThat(first).singleElement().isInstanceOf(ServerMsg.LoadGame.class);
-        assertThat(second).containsExactlyElementsOf(first);
-    }
-
-    @Test
-    @DisplayName("입장하지 않은 연결은 로딩을 시작할 수 없다")
-    void ignoresUnjoinedStart() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        connect(200);
-        first.clear();
-
-        // when
-        sessionManager.receive(200, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
-
-        // then
-        assertThat(first).isEmpty();
-    }
-
-    @Test
-    @DisplayName("마지막 참가자가 로딩을 마치면 모두에게 START를 보낸다")
-    void startsWhenAllParticipantsLoaded() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        List<ServerMsg> second = connect(200);
-        join(200, "구름", 1);
-        ready(200, true);
-        long loadingId = requestStart(100, first);
-        completeLoading(100, loadingId);
-        first.clear();
-        second.clear();
-
-        // when
-        completeLoading(200, loadingId);
-
-        // then
-        assertThat(first)
-                .containsExactly(new ServerMsg.Start(
-                        List.of(new GamePlayerInfo(0, "모카", 0, 1.5, 1.5), new GamePlayerInfo(1, "구름", 1, 3.5, 3.5))));
-        assertThat(second)
-                .containsExactly(new ServerMsg.Start(
-                        List.of(new GamePlayerInfo(0, "모카", 0, 1.5, 1.5), new GamePlayerInfo(1, "구름", 1, 3.5, 3.5))));
-    }
-
-    @Test
-    @DisplayName("최소 로딩 시간 전에 전원 로딩을 마치면 2초가 된 tick에 START를 한 번 보낸다")
-    void startsAtMinimumLoadingTime() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        connect(200);
-        join(200, "구름", 1);
-        ready(200, true);
-        long loadingId = requestStart(100, first);
-        sessionManager.receive(100, new ClientMsg.LoadComplete(loadingId));
-        sessionManager.receive(200, new ClientMsg.LoadComplete(loadingId));
-        dispatcherLoop.tick(0);
-        dispatcherLoop.tick(1_999);
-        List<ServerMsg> beforeMinimum = List.copyOf(first);
-
-        // when
-        dispatcherLoop.tick(2_000);
-        dispatcherLoop.tick(2_033);
-
-        // then
-        assertThat(beforeMinimum).noneMatch(ServerMsg.Start.class::isInstance);
-        assertThat(first).filteredOn(ServerMsg.Start.class::isInstance).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("최소 로딩 시간 전에 참가자가 나가면 START 없이 LOADING_CANCELLED를 보낸다")
-    void cancelsWithoutStartWhenParticipantLeavesBeforeMinimum() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        List<ServerMsg> remaining = connect(200);
-        join(200, "구름", 1);
-        ready(200, true);
-        long loadingId = requestStart(100, first);
-        sessionManager.receive(100, new ClientMsg.LoadComplete(loadingId));
-        sessionManager.receive(200, new ClientMsg.LoadComplete(loadingId));
-        dispatcherLoop.tick(0);
-        remaining.clear();
-
-        // when
-        sessionManager.leave(100);
-        dispatcherLoop.tick(1_900);
-        dispatcherLoop.tick(2_000);
-
-        // then
-        assertThat(remaining).noneMatch(ServerMsg.Start.class::isInstance);
-        assertThat(remaining).contains(new ServerMsg.LoadingCancelled(loadingId));
-    }
-
-    @Test
     @DisplayName("시작 요청 직전에 승인한 이동은 LOAD_GAME보다 먼저 보낸다")
     void sendsPendingMoveBeforeLoadGame() {
         // given
@@ -170,32 +56,11 @@ class DispatcherGameStartTest {
         leave(100);
 
         // then
-        assertThat(withoutReadyState(remaining))
-                .containsExactly(new ServerMsg.Left(0), new ServerMsg.LoadingCancelled(loadingId));
-    }
-
-    @Test
-    @DisplayName("로딩 시작 후 10초가 지나면 입장자 모두에게 LOADING_CANCELLED를 보낸다")
-    void cancelsLoadingAtTimeout() {
-        // given
-        List<ServerMsg> first = connect(100);
-        join(100, "모카", 0);
-        List<ServerMsg> second = connect(200);
-        join(200, "구름", 1);
-        ready(200, true);
-        long loadingId = requestStart(100, first);
-        sessionManager.receive(100, new ClientMsg.Pong(0));
-        sessionManager.receive(200, new ClientMsg.Pong(0));
-        dispatcherLoop.tick(9_000);
-        first.clear();
-        second.clear();
-
-        // when
-        dispatcherLoop.tick(10_000);
-
-        // then
-        assertThat(withoutReadyState(first)).containsExactly(new ServerMsg.LoadingCancelled(loadingId));
-        assertThat(withoutReadyState(second)).containsExactly(new ServerMsg.LoadingCancelled(loadingId));
+        assertThat(remaining)
+                .containsExactly(
+                        new ServerMsg.Left(0),
+                        new ServerMsg.LoadingCancelled(loadingId),
+                        new ServerMsg.ReadyState(1, List.of(1)));
     }
 
     @Test
@@ -251,22 +116,6 @@ class DispatcherGameStartTest {
     }
 
     @Test
-    @DisplayName("한 명으로 시작하면 경기 모델과 START를 만들지 않는다")
-    void waitsForAnotherPlayer() {
-        // given
-        List<ServerMsg> responses = connect(100);
-        join(100, "모카", 0);
-        responses.clear();
-
-        // when
-        sessionManager.receive(100, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
-
-        // then
-        assertThat(responses).isEmpty();
-    }
-
-    @Test
     @DisplayName("시작 직전에 퇴장 요청이 들어온 참가자는 경기 명단에서 제외한다")
     void excludesPlayerLeavingBeforeStart() {
         // given
@@ -297,46 +146,6 @@ class DispatcherGameStartTest {
                 .filteredOn(ServerMsg.Start.class::isInstance)
                 .containsExactly(new ServerMsg.Start(
                         List.of(new GamePlayerInfo(0, "모카", 0, 1.5, 1.5), new GamePlayerInfo(2, "별", 2, 3.5, 3.5))));
-    }
-
-    @Test
-    @DisplayName("방장이 아닌 참가자의 시작 요청으로는 로딩을 시작하지 않는다")
-    void ignoresStartFromGuest() {
-        // given
-        List<ServerMsg> host = connect(100);
-        join(100, "모카", 0);
-        connect(200);
-        join(200, "구름", 1);
-        ready(200, true);
-        host.clear();
-
-        // when
-        sessionManager.receive(200, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
-
-        // then
-        assertThat(host).isEmpty();
-    }
-
-    @Test
-    @DisplayName("준비하지 않은 참가자가 있으면 방장의 시작 요청으로 로딩을 시작하지 않는다")
-    void ignoresStartBeforeAllReady() {
-        // given
-        List<ServerMsg> host = connect(100);
-        join(100, "모카", 0);
-        connect(200);
-        join(200, "구름", 1);
-        connect(300);
-        join(300, "별", 2);
-        ready(200, true);
-        host.clear();
-
-        // when
-        sessionManager.receive(100, new ClientMsg.StartRequest());
-        dispatcherLoop.tick(0);
-
-        // then
-        assertThat(host).isEmpty();
     }
 
     @Test

@@ -3,6 +3,7 @@ package networkgame.server.lobby;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.SequencedMap;
 import java.util.Set;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.PlayerInfo;
@@ -23,8 +24,9 @@ public final class Lobby {
         return playerManager.sessionIds();
     }
 
-    public List<PlayerInfo> players() {
-        return playerManager.players();
+    /** 입장 순서대로 조회하는 읽기 전용 뷰다. 퇴장과 이동도 바로 반영된다. */
+    public SequencedMap<Long, PlayerInfo> joinedPlayers() {
+        return playerManager.joinedPlayers();
     }
 
     public PlayerInfo player(long sessionId) {
@@ -105,8 +107,9 @@ public final class Lobby {
         return true;
     }
 
-    public void resetReady() {
+    public List<Outbound> resetReadyState() {
         hostAndReady.resetGuestsToNotReady();
+        return readyState();
     }
 
     public void move(long sessionId, ClientMsg.Move move) {
