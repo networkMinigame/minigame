@@ -52,6 +52,12 @@ public final class TrainView extends JPanel {
             new BasicStroke(8, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     // 화살표는 그림이라 획을 둘 수 없어, 한 색으로 칠한 복사본을 이만큼씩 여덟 방향으로 밀어 그려 외곽선을 만든다.
     private static final int COUNTER_ARROW_OUTLINE = 3;
+    // 남은 시간은 모든 칸이 함께 보도록 위쪽 두 칸 사이에 둔다. 2×2 전체 픽셀 기준이다.
+    private static final int TIMER_CENTER_X = GRID_WIDTH / 2;
+    private static final int TIMER_CENTER_Y = 90;
+    private static final float TIMER_FONT_SIZE = 96f;
+    private static final int TIMER_BADGE_RADIUS = 72;
+    private static final Color TIMER_BADGE_FILL = new Color(0x3A, 0x1E, 0x0E, 200);
 
     private final TrainAssets trainAssets;
     private final CatSpriteLookup catSprites;
@@ -59,6 +65,7 @@ public final class TrainView extends JPanel {
     private final Supplier<List<TrainPlayer>> participants;
     private final IntFunction<List<PassengerState>> passengersOfPlayer;
     private final IntSupplier localCount;
+    private final IntSupplier remainingSeconds;
     private final BufferedImage counterUpOutline;
     private final BufferedImage counterDownOutline;
 
@@ -68,13 +75,15 @@ public final class TrainView extends JPanel {
             int localPlayerId,
             Supplier<List<TrainPlayer>> participants,
             IntFunction<List<PassengerState>> passengersOfPlayer,
-            IntSupplier localCount) {
+            IntSupplier localCount,
+            IntSupplier remainingSeconds) {
         this.trainAssets = trainAssets;
         this.catSprites = catSprites;
         this.localPlayerId = localPlayerId;
         this.participants = participants;
         this.passengersOfPlayer = passengersOfPlayer;
         this.localCount = localCount;
+        this.remainingSeconds = remainingSeconds;
         counterUpOutline = solidColorCopy(trainAssets.counterUp(), COUNTER_TEXT_OUTLINE);
         counterDownOutline = solidColorCopy(trainAssets.counterDown(), COUNTER_TEXT_OUTLINE);
         // PR #86 로딩 화면과 같은 색이라 넘어올 때 남는 영역 색이 바뀌지 않는다.
@@ -89,8 +98,12 @@ public final class TrainView extends JPanel {
         try {
             fitGridToPanel(canvas);
             // START 전에는 참가자가 없어 모든 칸이 배경색으로 남는다.
-            for (TrainPlayer player : participants.get()) {
+            List<TrainPlayer> players = participants.get();
+            for (TrainPlayer player : players) {
                 drawPlayerCell(canvas, player);
+            }
+            if (!players.isEmpty()) {
+                drawTimer(canvas);
             }
         } finally {
             canvas.dispose();
@@ -211,17 +224,31 @@ public final class TrainView extends JPanel {
 
     private void drawCountText(Graphics2D cell, int centerY) {
         String countText = String.valueOf(localCount.getAsInt());
-        Shape countGlyphs = centeredCountGlyphs(cell, countText, centerY);
-        drawOutlinedGlyphs(cell, countGlyphs);
+        Font font = getFont().deriveFont(Font.BOLD, COUNTER_FONT_SIZE);
+        drawOutlinedGlyphs(cell, centeredGlyphs(cell, font, countText, new Point(COUNTER_CENTER_X, centerY)));
     }
 
-    // 글자 높이의 가운데가 centerY에 오도록 기준선을 내린다.
-    private Shape centeredCountGlyphs(Graphics2D cell, String countText, int centerY) {
-        Font font = getFont().deriveFont(Font.BOLD, COUNTER_FONT_SIZE);
-        FontMetrics metrics = cell.getFontMetrics(font);
-        int textLeft = COUNTER_CENTER_X - metrics.stringWidth(countText) / 2;
-        int baseline = centerY + (metrics.getAscent() - metrics.getDescent()) / 2;
-        return font.createGlyphVector(cell.getFontRenderContext(), countText).getOutline(textLeft, baseline);
+    private void drawTimer(Graphics2D canvas) {
+        drawTimerBadge(canvas);
+        String timerText = String.valueOf(remainingSeconds.getAsInt());
+        Font font = getFont().deriveFont(Font.BOLD, TIMER_FONT_SIZE);
+        Point center = new Point(TIMER_CENTER_X, TIMER_CENTER_Y);
+        drawOutlinedGlyphs(canvas, centeredGlyphs(canvas, font, timerText, center));
+    }
+
+    // 승객 수 카운터와 헷갈리지 않게 남은 시간은 어두운 원 위에 그린다.
+    private static void drawTimerBadge(Graphics2D canvas) {
+        int diameter = TIMER_BADGE_RADIUS * 2;
+        canvas.setColor(TIMER_BADGE_FILL);
+        canvas.fillOval(TIMER_CENTER_X - TIMER_BADGE_RADIUS, TIMER_CENTER_Y - TIMER_BADGE_RADIUS, diameter, diameter);
+    }
+
+    // 글자 높이의 가운데가 center에 오도록 기준선을 내린다.
+    private static Shape centeredGlyphs(Graphics2D graphics, Font font, String text, Point center) {
+        FontMetrics metrics = graphics.getFontMetrics(font);
+        int textLeft = center.x - metrics.stringWidth(text) / 2;
+        int baseline = center.y + (metrics.getAscent() - metrics.getDescent()) / 2;
+        return font.createGlyphVector(graphics.getFontRenderContext(), text).getOutline(textLeft, baseline);
     }
 
     // 외곽선을 먼저 그려 흰 글자 안쪽을 덮지 않게 한다.
