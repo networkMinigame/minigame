@@ -1,23 +1,39 @@
 package networkgame.client.screen.loading.controller;
 
 import java.awt.image.BufferedImage;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 import javax.swing.JComponent;
-import networkgame.client.controller.ScreenController;
+import networkgame.client.controller.LoadingScreen;
 import networkgame.client.screen.loading.model.LoadingProgress;
-import networkgame.client.screen.loading.view.LoadingView;
+import networkgame.client.screen.loading.view.LoadingStageView;
 import networkgame.protocol.Direction;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 
-/** 공용 프레임 타이머에 맞춰 로딩 진행률을 갱신한다. */
-public final class LoadingController implements ScreenController {
-    private final LoadingView view;
-    private final long loadingStartedNanos;
+/** 로딩 진행 표시와 튜토리얼 카운트다운을 공용 프레임 타이머로 갱신한다. */
+public final class LoadingController implements LoadingScreen {
+    private final LoadingStageView view;
+    private final Map<MiniGameType, BufferedImage> tutorials;
+    private final LongSupplier nowNanos;
+    private final LoadingProgress progress;
+    private BufferedImage tutorialImage;
+    private Runnable onTutorialFinished;
 
-    public LoadingController(BufferedImage loadingBackground, long loadingStartedNanos) {
-        this.loadingStartedNanos = loadingStartedNanos;
-        this.view = new LoadingView(loadingBackground);
+    public LoadingController(
+            BufferedImage loadingBackground, Map<MiniGameType, BufferedImage> tutorials, LongSupplier nowNanos) {
+        this.tutorials = Map.copyOf(tutorials);
+        this.nowNanos = nowNanos;
+        progress = new LoadingProgress(nowNanos.getAsLong());
+        view = new LoadingStageView(loadingBackground);
+    }
+
+    @Override
+    public void prepareTutorial(MiniGameType gameType, Runnable onTutorialFinished) {
+        tutorialImage = Objects.requireNonNull(tutorials.get(gameType), "경기 튜토리얼 이미지가 필요합니다.");
+        this.onTutorialFinished = onTutorialFinished;
     }
 
     @Override
@@ -35,8 +51,39 @@ public final class LoadingController implements ScreenController {
 
     @Override
     public void updateFrame(Set<Direction> pressed) {
-        long elapsedNanos = System.nanoTime() - loadingStartedNanos;
-        long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
-        view.setProgress(LoadingProgress.fractionAt(elapsedMillis));
+        long now = nowNanos.getAsLong();
+        if (progress.hasStartedTutorial()) {
+            updateCountdown(now);
+            return;
+        }
+        view.showLoadingProgress(progress.loadingFraction(now));
+        if (canStartTutorial(now)) startTutorial(now);
+    }
+
+    private boolean canStartTutorial(long nowNanos) {
+        return onTutorialFinished != null && progress.hasFinishedLoading(nowNanos);
+    }
+
+    private void startTutorial(long nowNanos) {
+        progress.startTutorial(nowNanos);
+        view.showTutorial(tutorialImage);
+    }
+
+    private void updateCountdown(long now) {
+        if (onTutorialFinished == null) return;
+        long remainingMillis = progress.remainingTutorialMillis(now);
+        view.showTutorialTime(remainingMillis);
+        if (remainingMillis == 0) finishTutorial();
+    }
+
+    private void finishTutorial() {
+        Runnable complete = onTutorialFinished;
+        onTutorialFinished = null;
+        complete.run();
+    }
+
+    @Override
+    public void deactivate() {
+        onTutorialFinished = null;
     }
 }

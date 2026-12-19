@@ -11,7 +11,7 @@ import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Outbound;
 
 final class MatchRunnerFixture {
-    static final long LOADING_DEADLINE = 10_000 - LoadingTiming.MIN_LOADING_MILLIS;
+    static final long LOADING_DEADLINE = LoadingTiming.LOADING_TIMEOUT_MILLIS - LoadingTiming.MIN_LOADING_MILLIS;
     static final long SEND_INTERVAL = 33;
     final SequencedMap<Long, PlayerInfo> joinedPlayers = new LinkedHashMap<>();
     final GameManager gameManager;

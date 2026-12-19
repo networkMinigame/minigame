@@ -10,6 +10,7 @@ import networkgame.game.dodge.DodgeMatch;
 import networkgame.game.train.TrainMatch;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
@@ -29,10 +30,10 @@ class GameManagerTest {
     @DisplayName("로비에서는 진행 중인 경기를 반환하지 않는다")
     void hasNoPlayingGameInLobby() {
         // given
-        GameManager manager = new GameManager();
+        GameManager gameManager = new GameManager();
 
         // when
-        MiniGame playingGame = manager.playingGame();
+        MiniGame playingGame = gameManager.playingGame();
 
         // then
         assertThat(playingGame).isNull();
@@ -231,7 +232,8 @@ class GameManagerTest {
                 .loadingId();
 
         // when
-        Optional<ServerMsg.LoadingCancelled> result = gameManager.cancelLoadingIfTimedOut(10_000);
+        Optional<ServerMsg.LoadingCancelled> result =
+                gameManager.cancelLoadingIfTimedOut(LoadingTiming.LOADING_TIMEOUT_MILLIS);
 
         // then
         assertThat(result).contains(new ServerMsg.LoadingCancelled(loadingId));
@@ -272,7 +274,8 @@ class GameManagerTest {
         MiniGame original = gameManager.currentGame();
 
         // when
-        Optional<ServerMsg.LoadingCancelled> result = gameManager.cancelLoadingIfTimedOut(10_000);
+        Optional<ServerMsg.LoadingCancelled> result =
+                gameManager.cancelLoadingIfTimedOut(LoadingTiming.LOADING_TIMEOUT_MILLIS);
 
         // then
         assertThat(result).isEmpty();

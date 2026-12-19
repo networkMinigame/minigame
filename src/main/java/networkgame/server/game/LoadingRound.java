@@ -10,7 +10,6 @@ import org.slf4j.LoggerFactory;
 
 final class LoadingRound {
     private static final Logger log = LoggerFactory.getLogger(LoadingRound.class);
-    private static final long TIMEOUT_MILLIS = 10_000;
 
     private final long loadingId;
     private final List<Long> participantSessionIds;
@@ -43,7 +42,7 @@ final class LoadingRound {
     }
 
     boolean hasTimedOut(long nowMillis) {
-        return nowMillis - startedMillis >= TIMEOUT_MILLIS;
+        return nowMillis - startedMillis >= LoadingTiming.LOADING_TIMEOUT_MILLIS;
     }
 
     boolean hasReachedMinimumDuration(long nowMillis) {

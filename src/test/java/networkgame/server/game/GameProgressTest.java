@@ -3,6 +3,7 @@ package networkgame.server.game;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import networkgame.protocol.LoadingTiming;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -196,14 +197,14 @@ class GameProgressTest {
     }
 
     @Test
-    @DisplayName("로딩 시작 후 10초가 지나면 로비로 돌아간다")
+    @DisplayName("로딩 시간 제한을 넘으면 로비로 돌아간다")
     void returnsToLobbyAtLoadingTimeout() {
         // given
         GameProgress progress = new GameProgress();
         LoadingRound round = progress.startLoadingFromLobby(List.of(10L, 20L), 0L);
 
         // when
-        LoadingRound cancelledRound = progress.cancelLoadingIfTimedOut(10_000L);
+        LoadingRound cancelledRound = progress.cancelLoadingIfTimedOut(LoadingTiming.LOADING_TIMEOUT_MILLIS);
 
         // then
         assertThat(cancelledRound).isSameAs(round);
@@ -211,7 +212,7 @@ class GameProgressTest {
     }
 
     @Test
-    @DisplayName("경기 시작 후에는 10초가 지나도 취소하지 않는다")
+    @DisplayName("경기 시작 후에는 로딩 시간 제한을 넘겨도 취소하지 않는다")
     void keepsPlayingAfterLoadingTimeout() {
         // given
         GameProgress progress = new GameProgress();
@@ -220,7 +221,7 @@ class GameProgressTest {
         progress.startIfLoaded(2_000L);
 
         // when
-        LoadingRound cancelledRound = progress.cancelLoadingIfTimedOut(10_000L);
+        LoadingRound cancelledRound = progress.cancelLoadingIfTimedOut(LoadingTiming.LOADING_TIMEOUT_MILLIS);
 
         // then
         assertThat(cancelledRound).isNull();

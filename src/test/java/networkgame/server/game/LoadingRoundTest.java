@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
+import networkgame.protocol.LoadingTiming;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -98,7 +99,7 @@ class LoadingRoundTest {
         LoadingRound round = new LoadingRound(1L, List.of(10L), 0L);
 
         // when
-        boolean timedOut = round.hasTimedOut(9_999L);
+        boolean timedOut = round.hasTimedOut(LoadingTiming.LOADING_TIMEOUT_MILLIS - 1);
 
         // then
         assertThat(timedOut).isFalse();
@@ -111,7 +112,7 @@ class LoadingRoundTest {
         LoadingRound round = new LoadingRound(1L, List.of(10L), 0L);
 
         // when
-        boolean timedOut = round.hasTimedOut(10_000L);
+        boolean timedOut = round.hasTimedOut(LoadingTiming.LOADING_TIMEOUT_MILLIS);
 
         // then
         assertThat(timedOut).isTrue();
