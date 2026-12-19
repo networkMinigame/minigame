@@ -72,10 +72,9 @@ public final class ReconnectController {
         }
         try {
             startClient.accept(reconnected);
-        } catch (RuntimeException error) {
-            reconnected.close();
-            log.error("재접속 화면 초기화 실패", error);
-            if (window.isDisplayable()) showReconnectOptions("화면을 시작하지 못했습니다.");
+        } catch (IllegalArgumentException error) {
+            log.error("재접속 화면 설정 오류", error);
+            if (window.isDisplayable()) showReconnectOptions("화면 설정을 확인해 주세요.");
             return;
         }
         log.info("재접속한 클라이언트 시작 완료");

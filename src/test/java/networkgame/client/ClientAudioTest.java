@@ -1,11 +1,16 @@
 package networkgame.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.awt.GraphicsEnvironment;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowEvent;
+import java.lang.reflect.InvocationTargetException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JToggleButton;
@@ -13,6 +18,7 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import networkgame.client.audio.RecordingAudio;
 import networkgame.client.audio.SoundPlayer;
+import networkgame.client.network.Client;
 import networkgame.client.view.MuteButton;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -57,6 +63,33 @@ class ClientAudioTest {
             assertThat(button.isSelected()).isFalse();
             assertThat(sounds.isMuted()).isFalse();
         });
+    }
+
+    @Test
+    @DisplayName("새 창 시작 중 예상하지 못한 예외가 나도 연결을 닫고 예외는 호출자에게 전달한다")
+    void closesNewConnectionWhenWindowStartFails() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
+        try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            // given
+            Client client = new Client(listener.getInetAddress().getHostAddress(), listener.getLocalPort());
+            try (Socket peer = listener.accept()) {
+                peer.setSoTimeout(3000);
+                ClientMain app = new ClientMain(new RecordingAudio().player());
+                IllegalStateException failure = new IllegalStateException("창 시작 실패");
+
+                // when
+                Throwable error =
+                        catchThrowable(() -> SwingUtilities.invokeAndWait(() -> app.startWindow(client, window -> {
+                            throw failure;
+                        })));
+
+                // then
+                assertThat(error).isInstanceOf(InvocationTargetException.class).hasCause(failure);
+                assertThat(peer.getInputStream().read()).isEqualTo(-1);
+            } finally {
+                client.close();
+            }
+        }
     }
 
     @Test
