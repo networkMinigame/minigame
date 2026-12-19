@@ -1,16 +1,15 @@
 package networkgame.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.awt.GraphicsEnvironment;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowEvent;
-import java.lang.reflect.InvocationTargetException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.concurrent.FutureTask;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JToggleButton;
@@ -66,7 +65,7 @@ class ClientAudioTest {
     }
 
     @Test
-    @DisplayName("새 창 시작 중 예상하지 못한 예외가 나도 연결을 닫고 예외는 호출자에게 전달한다")
+    @DisplayName("새 창 초기화 중 예외가 발생하면 새 연결을 닫고 시작 실패를 반환한다")
     void closesNewConnectionWhenWindowStartFails() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless());
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
@@ -75,16 +74,16 @@ class ClientAudioTest {
             try (Socket peer = listener.accept()) {
                 peer.setSoTimeout(3000);
                 ClientMain app = new ClientMain(new RecordingAudio().player());
-                IllegalStateException failure = new IllegalStateException("창 시작 실패");
+                FutureTask<Boolean> attempt = new FutureTask<>(() -> app.startWindow(client, window -> {
+                    throw new IllegalStateException("창 시작 실패");
+                }));
 
                 // when
-                Throwable error =
-                        catchThrowable(() -> SwingUtilities.invokeAndWait(() -> app.startWindow(client, window -> {
-                            throw failure;
-                        })));
+                SwingUtilities.invokeAndWait(attempt);
+                boolean started = attempt.get();
 
                 // then
-                assertThat(error).isInstanceOf(InvocationTargetException.class).hasCause(failure);
+                assertThat(started).isFalse();
                 assertThat(peer.getInputStream().read()).isEqualTo(-1);
             } finally {
                 client.close();

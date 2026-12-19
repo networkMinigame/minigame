@@ -115,6 +115,7 @@ class ReconnectControllerTest {
                     new RecordingAudio().player());
             new ClientFrontController(nextWindow, connected, join, router, quitDialogAssets, () -> {}).start();
             started.countDown();
+            return true;
         });
 
         // when
@@ -142,6 +143,7 @@ class ReconnectControllerTest {
         ReconnectController reconnect = new ReconnectController(window, client, connected -> {
             starts.incrementAndGet();
             reconnectedClient.set(connected);
+            return true;
         });
 
         // when

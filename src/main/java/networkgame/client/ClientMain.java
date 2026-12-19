@@ -109,17 +109,15 @@ public class ClientMain {
         });
     }
 
-    private void startClient(Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
-        try {
-            startWindow(client, window -> startFrontController(window, client, assets, walkArea, join));
-        } catch (IllegalArgumentException error) {
-            if (activeWindow != null) throw error;
-            log.error("최초 접속 화면 설정 오류", error);
-            JOptionPane.showMessageDialog(null, "화면 설정을 확인해 주세요.", "화면 오류", JOptionPane.ERROR_MESSAGE);
+    private boolean startClient(Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
+        boolean started = startWindow(client, window -> startFrontController(window, client, assets, walkArea, join));
+        if (!started && activeWindow == null) {
+            JOptionPane.showMessageDialog(null, "화면을 시작하지 못했습니다.", "화면 오류", JOptionPane.ERROR_MESSAGE);
         }
+        return started;
     }
 
-    void startWindow(Client client, Consumer<JFrame> start) {
+    boolean startWindow(Client client, Consumer<JFrame> start) {
         JFrame window = null;
         boolean started = false;
         try {
@@ -128,6 +126,10 @@ public class ClientMain {
             // 새 창이 정상적으로 시작된 뒤에만 이전 창에서 음원 관리를 넘겨받는다.
             installAudio(window);
             started = true;
+            return true;
+        } catch (RuntimeException error) {
+            log.error("클라이언트 화면 시작 실패 reconnect={}", activeWindow != null, error);
+            return false;
         } finally {
             if (!started) {
                 if (window != null) window.dispose();
