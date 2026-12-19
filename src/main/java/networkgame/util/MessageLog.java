@@ -21,6 +21,8 @@ public final class MessageLog {
             case ServerMsg.Moved moved -> Level.TRACE;
             case ServerMsg.GameMoveState gameMoveState -> Level.TRACE;
             case ServerMsg.DogWaveState dogWaveState -> Level.TRACE;
+            // 승객이 많아 한 줄이 길다. 보낸 사실은 DispatcherLoop가 INFO로 요약해 남긴다.
+            case ServerMsg.TrainPassengers trainPassengers -> Level.TRACE;
             default -> Level.DEBUG;
         };
     }

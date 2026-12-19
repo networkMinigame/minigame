@@ -9,10 +9,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import javax.swing.SwingUtilities;
+import networkgame.client.minigame.train.view.CatSpriteLookup;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.PassengerState;
+import networkgame.protocol.PlayerPassengers;
 import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -29,6 +32,14 @@ class TrainControllerTest {
     private static final int RIGHT_CELL_CENTER_X = 750;
     private static final int TOP_CELL_CENTER_Y = 160;
     private static final int BOTTOM_CELL_CENTER_Y = 440;
+    // 참가자가 첫 화면 가운데에 있으면 칸 가운데는 객차 (640, 360)이다. 이 발 위치의 승객 그림은 그 점을 덮는다.
+    private static final PassengerState PASSENGER_OVER_CELL_CENTER =
+            new PassengerState(0, 0, 640, 420, 600, Direction.RIGHT);
+    private static final ServerMsg.TrainPassengers PASSENGERS_OF_SECOND_PLAYER =
+            new ServerMsg.TrainPassengers(List.of(new PlayerPassengers(1, List.of(PASSENGER_OVER_CELL_CENTER))));
+
+    // 칸에 무언가 그려졌는지만 보므로 고양이는 단색 그림 하나로 대신한다.
+    private static final CatSpriteLookup ANY_CAT = (character, direction, walking, tick) -> solidCat();
 
     private static TrainAssets trainAssets;
 
@@ -43,7 +54,7 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, sent::add);
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
 
             // when
             controller.sendPendingInput(Set.of(Direction.RIGHT));
@@ -59,7 +70,7 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, sent::add);
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
@@ -76,7 +87,7 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, sent::add);
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
             controller.sendPendingInput(Set.of(Direction.RIGHT));
 
@@ -94,7 +105,7 @@ class TrainControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, sent::add);
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
             controller.sendPendingInput(Set.of(Direction.RIGHT));
 
@@ -116,7 +127,7 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, serverMsg -> {});
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
 
             // when
             rendered[0] = render(controller);
@@ -132,7 +143,7 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, serverMsg -> {});
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
@@ -149,7 +160,7 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, serverMsg -> {});
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
@@ -166,7 +177,7 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, serverMsg -> {});
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
@@ -183,7 +194,7 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, serverMsg -> {});
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
             controller.handleServerMessage(new ServerMsg.Left(LOCAL_PLAYER_ID));
 
@@ -201,7 +212,7 @@ class TrainControllerTest {
         // given
         BufferedImage[] rendered = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            TrainController controller = new TrainController(trainAssets, LOCAL_PLAYER_ID, serverMsg -> {});
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
             controller.handleServerMessage(new ServerMsg.Left(LOCAL_PLAYER_ID));
 
@@ -211,6 +222,70 @@ class TrainControllerTest {
 
         // then
         assertThat(topRightCellCenter(rendered[0])).isNotEqualTo(Color.BLACK);
+    }
+
+    @Test
+    @DisplayName("한 프레임을 그릴 때 참가자마다 고른 고양이 번호를 START 순서대로 넘긴다")
+    void looksUpEachChosenCatInStartOrder() throws Exception {
+        // given: 순서가 뒤바뀌거나 한 번호로 고정되면 드러나도록 서로 다른 고양이를 START 순서와 다르게 고른다.
+        ServerMsg.Start startWithDistinctCats = new ServerMsg.Start(List.of(
+                new GamePlayerInfo(0, "모카", 2, 640, 676),
+                new GamePlayerInfo(1, "구름", 0, 640, 676),
+                new GamePlayerInfo(2, "강", 3, 640, 676)));
+        List<Integer> requestedCats = new ArrayList<>();
+        CatSpriteLookup recordingCats = (character, direction, walking, tick) -> {
+            requestedCats.add(character);
+            return solidCat();
+        };
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller =
+                    new TrainController(trainAssets, recordingCats, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(startWithDistinctCats);
+
+            // when
+            render(controller);
+        });
+
+        // then
+        assertThat(requestedCats).containsExactly(2, 0, 3);
+    }
+
+    @Test
+    @DisplayName("서버에서 받은 승객을 그 참가자의 칸에 그린다")
+    void drawsReceivedPassengersInTheirPlayerCell() throws Exception {
+        // given
+        BufferedImage[] rendered = new BufferedImage[2];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            rendered[0] = render(controller);
+
+            // when
+            controller.handleServerMessage(PASSENGERS_OF_SECOND_PLAYER);
+            rendered[1] = render(controller);
+        });
+
+        // then
+        assertThat(topRightCellCenter(rendered[1])).isNotEqualTo(topRightCellCenter(rendered[0]));
+    }
+
+    @Test
+    @DisplayName("다른 참가자의 승객은 내 칸에 그리지 않는다")
+    void doesNotDrawOtherPlayersPassengersInLocalCell() throws Exception {
+        // given
+        BufferedImage[] rendered = new BufferedImage[2];
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+            rendered[0] = render(controller);
+
+            // when
+            controller.handleServerMessage(PASSENGERS_OF_SECOND_PLAYER);
+            rendered[1] = render(controller);
+        });
+
+        // then
+        assertThat(topLeftCellCenter(rendered[1])).isEqualTo(topLeftCellCenter(rendered[0]));
     }
 
     private static BufferedImage render(TrainController controller) {
@@ -223,6 +298,15 @@ class TrainControllerTest {
             graphics.dispose();
         }
         return image;
+    }
+
+    private static BufferedImage solidCat() {
+        BufferedImage cat = new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = cat.createGraphics();
+        graphics.setColor(Color.WHITE);
+        graphics.fillRect(0, 0, 8, 8);
+        graphics.dispose();
+        return cat;
     }
 
     private static Color topLeftCellCenter(BufferedImage image) {

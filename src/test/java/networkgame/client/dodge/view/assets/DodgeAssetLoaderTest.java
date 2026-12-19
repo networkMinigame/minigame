@@ -17,16 +17,13 @@ import org.slf4j.LoggerFactory;
 
 class DodgeAssetLoaderTest {
     @Test
-    @DisplayName("이미 읽은 경기장 객체를 복사하거나 다시 읽지 않고 그대로 사용한다")
-    void reusesProvidedArena() throws IOException {
-        // given
-        BufferedImage arena = new BufferedImage(32, 18, BufferedImage.TYPE_INT_ARGB);
-
+    @DisplayName("경기장 그림과 강아지 그림을 함께 읽는다")
+    void loadsArenaWithDogs() throws IOException {
         // when
-        DodgeAssets assets = DodgeAssetLoader.load(arena);
+        DodgeAssets assets = DodgeAssetLoader.load();
 
         // then
-        assertThat(assets.arena()).isSameAs(arena);
+        assertThat(assets.arena()).isNotNull();
         assertThat(assets.dogs().ready(Direction.DOWN)).isNotNull();
     }
 

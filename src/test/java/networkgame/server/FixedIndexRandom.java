@@ -21,6 +21,10 @@ final class FixedIndexRandom implements RandomGenerator {
         return new FixedIndexRandom(0);
     }
 
+    static FixedIndexRandom pickingTrain() {
+        return new FixedIndexRandom(1);
+    }
+
     @Override
     public int nextInt(int bound) {
         if (indexPicked) {

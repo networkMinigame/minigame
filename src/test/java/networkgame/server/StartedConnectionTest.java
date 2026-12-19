@@ -77,11 +77,22 @@ class StartedConnectionTest {
                 send(socket, new ClientMsg.Pong(ping.t()));
             } else if (expected.isInstance(message)) {
                 return expected.cast(message);
-            } else if (!(message instanceof ServerMsg.ReadyState)) {
+            } else if (!isUnrelatedToConnection(message)) {
                 throw new IOException("예상하지 않은 응답: " + message);
             }
         }
         throw new IOException("응답 시간 초과: " + expected.getSimpleName());
+    }
+
+    // 경기 종류는 무작위로 정해지므로, 종류마다 다른 경기 상태 메시지는 연결 확인과 상관없이 건너뛴다.
+    private static boolean isUnrelatedToConnection(ServerMsg message) {
+        return switch (message) {
+            case ServerMsg.ReadyState readyState -> true;
+            case ServerMsg.GameMoveState gameMoveState -> true;
+            case ServerMsg.DogWaveState dogWaveState -> true;
+            case ServerMsg.TrainPassengers trainPassengers -> true;
+            default -> false;
+        };
     }
 
     /** 준비 목록이 {@code count}명이 될 때까지 READY_STATE를 읽는다. 앞서 온 입장 때의 READY_STATE는 건너뛴다. */

@@ -7,9 +7,11 @@ import java.io.IOException;
 import java.util.List;
 import java.util.SplittableRandom;
 import javax.swing.*;
+import networkgame.client.assets.CatAssets;
 import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.input.ArrowKeys;
 import networkgame.client.minigame.train.model.TrainState;
+import networkgame.client.minigame.train.view.CatSpriteLookup;
 import networkgame.client.minigame.train.view.TrainView;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.view.FullScreenWindow;
@@ -32,24 +34,28 @@ public final class TrainPreview {
     public static void main(String[] args) {
         // 파일 읽기는 EDT를 막지 않게 main 스레드에서 끝내고, 화면만 EDT로 넘긴다.
         TrainAssets trainAssets;
+        CatAssets catAssets;
         QuitDialogAssets quitDialogAssets;
         try {
             trainAssets = TrainAssets.load();
+            catAssets = CatAssets.load();
             quitDialogAssets = QuitDialogAssets.load();
         } catch (IOException exception) {
             log.error("열차 에셋 읽기 실패", exception);
             return;
         }
 
-        SwingUtilities.invokeLater(() -> showFullScreenWindow(trainAssets, quitDialogAssets));
+        SwingUtilities.invokeLater(() -> showFullScreenWindow(trainAssets, catAssets::sprite, quitDialogAssets));
     }
 
-    private static void showFullScreenWindow(TrainAssets trainAssets, QuitDialogAssets quitDialogAssets) {
+    private static void showFullScreenWindow(
+            TrainAssets trainAssets, CatSpriteLookup catSprites, QuitDialogAssets quitDialogAssets) {
         FlatLightLaf.setup();
         JFrame window = new JFrame("열차 승객 세기");
         TrainMatch match = createPreviewMatch();
         TrainState trainState = new TrainState();
         trainState.start(match.startingPlayers());
+        trainState.placePassengers(match.playerPassengers());
         ArrowKeys keys = new ArrowKeys(window);
         Timer frameTimer = new Timer(FRAME_MILLIS, null);
         Runnable onQuitRequested = () -> quitIfConfirmed(window, quitDialogAssets, frameTimer);
@@ -60,7 +66,8 @@ public final class TrainPreview {
                 onQuitRequested.run();
             }
         });
-        TrainView view = new TrainView(trainAssets, FIRST_PLAYER_ID, trainState::findAll, match::passengersOf);
+        TrainView view =
+                new TrainView(trainAssets, catSprites, FIRST_PLAYER_ID, trainState::findAll, trainState::passengersOf);
         window.setContentPane(view);
         FullScreenWindow.coverScreen(window);
         FullScreenWindow.bindEscape(window, onQuitRequested);

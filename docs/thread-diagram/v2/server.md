@@ -60,7 +60,7 @@ sequenceDiagram
         Note over D: ② 경기 시간 진행 (직전 입력 기준)
         Q-->>D: 빌 때까지 poll()
         Note over D: ③ 메시지·퇴장 처리, 끝에 MOVED 전송
-        Note over D: ④ 전원 로딩 완료이고 2초 지났으면 START
+        Note over D: ④ 전원 로딩 완료이고 2초 지났으면 START, 열차 경기는 이어서 승객 배치
         Note over D: ⑤ 응답 10초 없는 연결 퇴장
         Note over D: ⑥ 33ms마다 경기 이동 상태 전송 후 돌진 피하기에서는 강아지 상태 전송
         Note over D: ⑦ 3초마다 PING
@@ -104,6 +104,19 @@ sequenceDiagram
 - `WARNING`은 해당 줄의 돌진 예고다. 같은 ID가 `CHARGING`으로 바뀌면 예고를 끝내고 받은 위치에 강아지를 표시한다.
 - 매번 전체 목록을 교체한다. 누락된 ID는 제거하며 `{"type":"DOG_WAVE_STATE","dogs":[]}`를 받으면 예고와 강아지를 모두 지운다.
 
+## 열차 승객 배치
+
+④에서 열차 경기의 START를 보낸 바로 다음에 TRAIN_PASSENGERS를 참가자 전원에게 한 번 보낸다. 승객은 경기를 만들 때 서버가 정하고 경기 중에는 바뀌지 않는다. START보다 먼저 보내면 아직 로딩 화면이 받아 버리므로 START 뒤에 보낸다.
+
+```json
+{"type":"TRAIN_PASSENGERS","players":[{"playerId":0,"passengers":[{"id":0,"appearance":2,"footX":665.0,"footY":495.0,"depthY":585.0,"facingDirection":"RIGHT"}]},{"playerId":1,"passengers":[{"id":0,"appearance":0,"footX":900.0,"footY":610.0,"depthY":610.0,"facingDirection":"LEFT"}]}]}
+```
+
+- `players`는 START 순서다. 2×2 칸에 모든 참가자의 객차를 그리므로 본인 것만이 아니라 전원의 배치를 보낸다.
+- 참가자마다 승객 위치와 생김새는 다르고 수는 같다.
+- `footX`·`footY`는 객차 픽셀 기준 발밑 가운데다. `depthY`는 그림 크기와 그리는 순서를 정하는 깊이로, 좌석 승객은 발 y와 다르다.
+- 승객이 많아 한 줄이 길어서 송수신 로그는 TRACE로 남기고, DispatcherLoop가 보낸 사실을 INFO로 요약한다.
+
 ## 로딩
 
 ```mermaid
@@ -120,6 +133,10 @@ sequenceDiagram
         Note over D: 참가자 전원 입장 확인, PLAYING
         D->>A: START
         D->>B: START
+        opt 열차 승객 세기
+            D->>A: TRAIN_PASSENGERS
+            D->>B: TRAIN_PASSENGERS
+        end
     else START 전에 A 퇴장
         Note over D: LOBBY
         D->>B: LEFT, LOADING_CANCELLED, READY_STATE

@@ -11,9 +11,10 @@ import java.util.function.Supplier;
 import javax.swing.*;
 import networkgame.client.minigame.train.model.TrainPlayer;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
-import networkgame.game.train.Passenger;
+import networkgame.game.train.TrainCarriage;
 import networkgame.game.train.TrainPerspective;
 import networkgame.protocol.Direction;
+import networkgame.protocol.PassengerState;
 
 /** 열차 승객 세기 화면. 2×2 칸마다 참가자 한 명의 객차를 그 참가자를 따라가며 그린다. 빈 칸은 배경색으로 둔다. */
 public final class TrainView extends JPanel {
@@ -40,16 +41,19 @@ public final class TrainView extends JPanel {
     private static final long RUN_FRAME_NANOS = 48_000_000;
 
     private final TrainAssets trainAssets;
+    private final CatSpriteLookup catSprites;
     private final int localPlayerId;
     private final Supplier<List<TrainPlayer>> participants;
-    private final IntFunction<List<Passenger>> passengersOfPlayer;
+    private final IntFunction<List<PassengerState>> passengersOfPlayer;
 
     public TrainView(
             TrainAssets trainAssets,
+            CatSpriteLookup catSprites,
             int localPlayerId,
             Supplier<List<TrainPlayer>> participants,
-            IntFunction<List<Passenger>> passengersOfPlayer) {
+            IntFunction<List<PassengerState>> passengersOfPlayer) {
         this.trainAssets = trainAssets;
+        this.catSprites = catSprites;
         this.localPlayerId = localPlayerId;
         this.participants = participants;
         this.passengersOfPlayer = passengersOfPlayer;
@@ -123,12 +127,21 @@ public final class TrainView extends JPanel {
         drawPlayer(cell, player);
     }
 
-    private void drawPassengers(Graphics2D cell, List<Passenger> passengers) {
-        for (Passenger passenger : TrainPerspective.backToFront(passengers)) {
-            Rectangle2D bounds = TrainPerspective.passengerBounds(passenger.foot(), passenger.depthY());
-            BufferedImage sprite = trainAssets.passengerIdle(passenger.appearance(), passenger.facingDirection());
-            drawAt(cell, sprite, bounds.getX(), bounds.getY(), bounds.getWidth());
+    private void drawPassengers(Graphics2D cell, List<PassengerState> passengers) {
+        for (PassengerState passenger : PassengerDrawOrder.backToFront(passengers)) {
+            drawPassenger(cell, passenger);
         }
+    }
+
+    private void drawPassenger(Graphics2D cell, PassengerState passenger) {
+        Rectangle2D bounds = boundsOf(passenger);
+        BufferedImage sprite = trainAssets.passengerIdle(passenger.appearance(), passenger.facingDirection());
+        drawAt(cell, sprite, bounds.getX(), bounds.getY(), bounds.getWidth());
+    }
+
+    private static Rectangle2D boundsOf(PassengerState passenger) {
+        TrainCarriage.FootPosition foot = new TrainCarriage.FootPosition(passenger.footX(), passenger.footY());
+        return TrainPerspective.passengerBounds(foot, passenger.depthY());
     }
 
     // 위치는 발밑 가운데라 그림 왼쪽 위는 (발X - 반 폭, 발Y - 높이)다.
@@ -139,7 +152,9 @@ public final class TrainView extends JPanel {
         if (isLocalPlayer(player)) {
             drawFootCircle(cell, player, facingLeft);
         }
-        BufferedImage sprite = player.walking() ? runFrame(facingLeft) : idleFrame(facingLeft);
+        Direction facing = facingLeft ? Direction.LEFT : Direction.RIGHT;
+        long runTick = System.nanoTime() / RUN_FRAME_NANOS;
+        BufferedImage sprite = catSprites.sprite(player.character(), facing, player.walking(), runTick);
         drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
     }
 
@@ -163,15 +178,6 @@ public final class TrainView extends JPanel {
         double circleLeft = player.x() + centerOffsetX - FOOT_CIRCLE_WIDTH / 2;
         double circleTop = player.y() - FOOT_CIRCLE_CENTER_RISE - FOOT_CIRCLE_HEIGHT / 2;
         return new Ellipse2D.Double(circleLeft, circleTop, FOOT_CIRCLE_WIDTH, FOOT_CIRCLE_HEIGHT);
-    }
-
-    private BufferedImage idleFrame(boolean facingLeft) {
-        return facingLeft ? trainAssets.playerIdleLeft() : trainAssets.playerIdleRight();
-    }
-
-    private BufferedImage runFrame(boolean facingLeft) {
-        List<BufferedImage> frames = facingLeft ? trainAssets.playerRunLeft() : trainAssets.playerRunRight();
-        return frames.get((int) ((System.nanoTime() / RUN_FRAME_NANOS) % frames.size()));
     }
 
     // drawImage(int, int)는 좌표를 정수로 잘라 걸을 때 흔들려서, 실수 위치를 변환 행렬로 넘긴다.
