@@ -88,32 +88,6 @@ public class ClientMain {
         });
     }
 
-    private static String runOnEdt(Supplier<String> action) {
-        // invokeAndWait는 반환값이 없는 Runnable을 받으므로 EDT에서 얻은 결과를 여기에 담아 호출 스레드로 넘긴다.
-        AtomicReference<String> result = new AtomicReference<>();
-        try {
-            SwingUtilities.invokeAndWait(() -> result.set(action.get()));
-        } catch (InterruptedException error) {
-            Thread.currentThread().interrupt();
-            log.warn("시작 화면 처리 중단", error);
-            return null;
-        } catch (InvocationTargetException error) {
-            log.error("시작 화면 처리 실패", error.getCause());
-            return null;
-        }
-        return result.get();
-    }
-
-    private static ClientAssets loadClientAssets() throws IOException {
-        return new ClientAssets(
-                CatAssets.load(),
-                LobbyAssetLoader.load(),
-                DodgeAssetLoader.load(),
-                TrainAssets.load(),
-                QuitDialogAssets.load(),
-                ResourceImages.read(LOADING_BACKGROUND));
-    }
-
     private void startClient(Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
         JFrame window = new JFrame();
         installAudio(window);
@@ -160,6 +134,32 @@ public class ClientMain {
                 if (window.equals(activeWindow)) sounds.close();
             }
         });
+    }
+
+    private static String runOnEdt(Supplier<String> action) {
+        // invokeAndWait는 반환값이 없는 Runnable을 받으므로 EDT에서 얻은 결과를 여기에 담아 호출 스레드로 넘긴다.
+        AtomicReference<String> result = new AtomicReference<>();
+        try {
+            SwingUtilities.invokeAndWait(() -> result.set(action.get()));
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            log.warn("시작 화면 처리 중단", error);
+            return null;
+        } catch (InvocationTargetException error) {
+            log.error("시작 화면 처리 실패", error.getCause());
+            return null;
+        }
+        return result.get();
+    }
+
+    private static ClientAssets loadClientAssets() throws IOException {
+        return new ClientAssets(
+                CatAssets.load(),
+                LobbyAssetLoader.load(),
+                DodgeAssetLoader.load(),
+                TrainAssets.load(),
+                QuitDialogAssets.load(),
+                ResourceImages.read(LOADING_BACKGROUND));
     }
 
     private static void scheduleErrorDialog(String title, String message) {
