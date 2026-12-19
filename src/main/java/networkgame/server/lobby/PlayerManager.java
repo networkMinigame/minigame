@@ -20,7 +20,7 @@ public final class PlayerManager {
     private static final int SPAWN_Y = 470;
     private static final int SPAWN_SPACING = 120;
 
-    private final LobbyWalkArea walkArea = LobbyWalkArea.standard();
+    private final LobbyWalkArea lobbyWalkArea = LobbyWalkArea.standard();
 
     private final SequencedMap<Long, PlayerInfo> players = new LinkedHashMap<>();
 
@@ -55,7 +55,7 @@ public final class PlayerManager {
             log.trace("MOVE 무시 sessionId={} reason=NOT_JOINED", sessionId);
             return;
         }
-        if (!walkArea.canMove(playerInfo.x(), playerInfo.y(), x, y)) {
+        if (!lobbyWalkArea.canMove(playerInfo.x(), playerInfo.y(), x, y)) {
             log.trace("MOVE 무시 sessionId={} reason=OUTSIDE_WALK_AREA", sessionId);
             return;
         }

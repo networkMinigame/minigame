@@ -17,35 +17,35 @@ import networkgame.server.session.SessionManager;
 final class DispatcherFixture implements AutoCloseable {
     static final long LOADING_START_MILLIS = -LoadingTiming.MIN_LOADING_MILLIS;
 
-    final SessionManager sessions = new SessionManager();
-    final DispatcherLoop loop;
-    private final Map<Long, RecordingSession> connections = new HashMap<>();
+    final SessionManager sessionManager = new SessionManager();
+    final DispatcherLoop dispatcherLoop;
+    private final Map<Long, RecordingSession> recordingSessions = new HashMap<>();
 
     DispatcherFixture() {
         this(FixedIndexRandom.pickingDodge());
     }
 
     DispatcherFixture(RandomGenerator random) {
-        loop = new DispatcherLoop(sessions, random);
+        dispatcherLoop = new DispatcherLoop(sessionManager, random);
     }
 
     List<ServerMsg> connect(long sessionId) {
-        RecordingSession connection = new RecordingSession(new Socket(), sessionId, sessions);
-        connections.put(sessionId, connection);
-        sessions.register(sessionId, connection);
+        RecordingSession connection = new RecordingSession(new Socket(), sessionId, sessionManager);
+        recordingSessions.put(sessionId, connection);
+        sessionManager.register(sessionId, connection);
         return connection.messages;
     }
 
     List<ServerMsg> messages(long sessionId) {
-        return connections.get(sessionId).messages;
+        return recordingSessions.get(sessionId).messages;
     }
 
     void failOnClose(long sessionId) {
-        connections.get(sessionId).failOnClose = true;
+        recordingSessions.get(sessionId).failOnClose = true;
     }
 
     boolean isClosed(long sessionId) {
-        return connections.get(sessionId).socket.isClosed();
+        return recordingSessions.get(sessionId).socket.isClosed();
     }
 
     List<ServerMsg> join(long sessionId, String name, int character) {
@@ -54,19 +54,19 @@ final class DispatcherFixture implements AutoCloseable {
 
     List<ServerMsg> joinAt(long sessionId, String name, int character, long nowMillis) {
         List<ServerMsg> responses = connect(sessionId);
-        sessions.receive(sessionId, new ClientMsg.Join(name, character));
-        loop.tick(nowMillis);
+        sessionManager.receive(sessionId, new ClientMsg.Join(name, character));
+        dispatcherLoop.tick(nowMillis);
         return responses;
     }
 
     void ready(long sessionId) {
-        sessions.receive(sessionId, new ClientMsg.Ready(true));
-        loop.tick(0);
+        sessionManager.receive(sessionId, new ClientMsg.Ready(true));
+        dispatcherLoop.tick(0);
     }
 
     long requestStart(long hostId, long nowMillis) {
-        sessions.receive(hostId, new ClientMsg.StartRequest());
-        loop.tick(nowMillis);
+        sessionManager.receive(hostId, new ClientMsg.StartRequest());
+        dispatcherLoop.tick(nowMillis);
         return loadingId(hostId);
     }
 
@@ -84,9 +84,9 @@ final class DispatcherFixture implements AutoCloseable {
 
     void completeLoading(long loadingId, long nowMillis, long... sessionIds) {
         for (long sessionId : sessionIds) {
-            sessions.receive(sessionId, new ClientMsg.LoadComplete(loadingId));
+            sessionManager.receive(sessionId, new ClientMsg.LoadComplete(loadingId));
         }
-        loop.tick(nowMillis);
+        dispatcherLoop.tick(nowMillis);
     }
 
     // 최소 로딩 시간만큼 먼저 입장해 START 시각을 0ms로 맞춘다.
@@ -94,26 +94,26 @@ final class DispatcherFixture implements AutoCloseable {
         for (int index = 0; index < sessionIds.length; index++) {
             long sessionId = sessionIds[index];
             connect(sessionId);
-            sessions.receive(sessionId, new ClientMsg.Join("참가자" + index, index));
+            sessionManager.receive(sessionId, new ClientMsg.Join("참가자" + index, index));
             if (index > 0) {
-                sessions.receive(sessionId, new ClientMsg.Ready(true));
+                sessionManager.receive(sessionId, new ClientMsg.Ready(true));
             }
         }
-        loop.tick(LOADING_START_MILLIS);
+        dispatcherLoop.tick(LOADING_START_MILLIS);
     }
 
     void startGameAtZero(long... sessionIds) {
         prepareLobbyBeforeStart(sessionIds);
         long loadingId = requestStart(sessionIds[0], LOADING_START_MILLIS);
         for (long sessionId : sessionIds) {
-            sessions.receive(sessionId, new ClientMsg.Pong(0));
+            sessionManager.receive(sessionId, new ClientMsg.Pong(0));
         }
         completeLoading(loadingId, 0, sessionIds);
     }
 
     @Override
     public void close() throws IOException {
-        for (RecordingSession session : connections.values()) {
+        for (RecordingSession session : recordingSessions.values()) {
             session.socket.close();
         }
     }

@@ -16,21 +16,21 @@ class DispatcherGameStartTest {
     private static final long LOADING_TIMEOUT_MILLIS = 10_000;
 
     @AutoClose
-    private final DispatcherFixture fixture = new DispatcherFixture();
+    private final DispatcherFixture dispatcherFixture = new DispatcherFixture();
 
     @Test
     @DisplayName("시작 요청 직전에 승인한 이동은 LOAD_GAME보다 먼저 보낸다")
     void sendsPendingMoveBeforeLoadGame() {
         // given
-        List<ServerMsg> first = fixture.join(100, "모카", 0);
-        fixture.join(200, "구름", 1);
-        fixture.ready(200);
+        List<ServerMsg> first = dispatcherFixture.join(100, "모카", 0);
+        dispatcherFixture.join(200, "구름", 1);
+        dispatcherFixture.ready(200);
         first.clear();
-        fixture.sessions.receive(200, new ClientMsg.Move(100, 200, Direction.DOWN));
-        fixture.sessions.receive(100, new ClientMsg.StartRequest());
+        dispatcherFixture.sessionManager.receive(200, new ClientMsg.Move(100, 200, Direction.DOWN));
+        dispatcherFixture.sessionManager.receive(100, new ClientMsg.StartRequest());
 
         // when
-        fixture.loop.tick(0);
+        dispatcherFixture.dispatcherLoop.tick(0);
 
         // then
         assertThat(first).hasExactlyElementsOfTypes(ServerMsg.Moved.class, ServerMsg.LoadGame.class);
@@ -40,15 +40,15 @@ class DispatcherGameStartTest {
     @DisplayName("로딩 중 참가자가 나가면 남은 입장자에게 LEFT 다음 LOADING_CANCELLED를 보낸다")
     void cancelsLoadingWhenParticipantLeaves() {
         // given
-        fixture.join(100, "모카", 0);
-        List<ServerMsg> remaining = fixture.join(200, "구름", 1);
-        fixture.ready(200);
-        long loadingId = fixture.requestStart(100, 0);
+        dispatcherFixture.join(100, "모카", 0);
+        List<ServerMsg> remaining = dispatcherFixture.join(200, "구름", 1);
+        dispatcherFixture.ready(200);
+        long loadingId = dispatcherFixture.requestStart(100, 0);
         remaining.clear();
 
         // when
-        fixture.sessions.leave(100);
-        fixture.loop.tick(0);
+        dispatcherFixture.sessionManager.leave(100);
+        dispatcherFixture.dispatcherLoop.tick(0);
 
         // then
         assertThat(remaining)
@@ -62,20 +62,20 @@ class DispatcherGameStartTest {
     @DisplayName("10초가 된 tick에 들어온 마지막 로딩 완료로는 경기를 시작하지 않는다")
     void ignoresLoadCompleteAtTimeout() {
         // given
-        List<ServerMsg> first = fixture.join(100, "모카", 0);
-        List<ServerMsg> second = fixture.join(200, "구름", 1);
-        fixture.ready(200);
-        long loadingId = fixture.requestStart(100, 0);
-        fixture.completeLoading(loadingId, LoadingTiming.MIN_LOADING_MILLIS, 100);
-        fixture.sessions.receive(100, new ClientMsg.Pong(0));
-        fixture.sessions.receive(200, new ClientMsg.Pong(0));
-        fixture.loop.tick(LOADING_TIMEOUT_MILLIS - 1_000);
+        List<ServerMsg> first = dispatcherFixture.join(100, "모카", 0);
+        List<ServerMsg> second = dispatcherFixture.join(200, "구름", 1);
+        dispatcherFixture.ready(200);
+        long loadingId = dispatcherFixture.requestStart(100, 0);
+        dispatcherFixture.completeLoading(loadingId, LoadingTiming.MIN_LOADING_MILLIS, 100);
+        dispatcherFixture.sessionManager.receive(100, new ClientMsg.Pong(0));
+        dispatcherFixture.sessionManager.receive(200, new ClientMsg.Pong(0));
+        dispatcherFixture.dispatcherLoop.tick(LOADING_TIMEOUT_MILLIS - 1_000);
         first.clear();
         second.clear();
 
         // when
-        fixture.sessions.receive(200, new ClientMsg.LoadComplete(loadingId));
-        fixture.loop.tick(LOADING_TIMEOUT_MILLIS);
+        dispatcherFixture.sessionManager.receive(200, new ClientMsg.LoadComplete(loadingId));
+        dispatcherFixture.dispatcherLoop.tick(LOADING_TIMEOUT_MILLIS);
 
         // then
         assertThat(first)
@@ -88,13 +88,13 @@ class DispatcherGameStartTest {
     @DisplayName("경기 시작 후 퇴장한 참가자는 LEFT로 알린다")
     void removesPlayerLeavingAfterStart() {
         // given
-        fixture.startGameAtZero(100, 200);
-        List<ServerMsg> remaining = fixture.messages(200);
+        dispatcherFixture.startGameAtZero(100, 200);
+        List<ServerMsg> remaining = dispatcherFixture.messages(200);
         remaining.clear();
 
         // when
-        fixture.sessions.leave(100);
-        fixture.loop.tick(1);
+        dispatcherFixture.sessionManager.leave(100);
+        dispatcherFixture.dispatcherLoop.tick(1);
 
         // then
         assertThat(remaining)
@@ -109,18 +109,18 @@ class DispatcherGameStartTest {
     @DisplayName("시작 직전에 퇴장 요청이 들어온 참가자는 경기 명단에서 제외한다")
     void excludesPlayerLeavingBeforeStart() {
         // given
-        List<ServerMsg> responses = fixture.join(100, "모카", 0);
-        fixture.join(200, "구름", 1);
-        fixture.join(300, "별", 2);
-        fixture.ready(300);
+        List<ServerMsg> responses = dispatcherFixture.join(100, "모카", 0);
+        dispatcherFixture.join(200, "구름", 1);
+        dispatcherFixture.join(300, "별", 2);
+        dispatcherFixture.ready(300);
         responses.clear();
-        fixture.sessions.leave(200);
-        fixture.sessions.receive(100, new ClientMsg.StartRequest());
+        dispatcherFixture.sessionManager.leave(200);
+        dispatcherFixture.sessionManager.receive(100, new ClientMsg.StartRequest());
 
         // when
-        fixture.loop.tick(0);
-        long loadingId = fixture.loadingId(100);
-        fixture.completeLoading(loadingId, LoadingTiming.MIN_LOADING_MILLIS, 100, 300);
+        dispatcherFixture.dispatcherLoop.tick(0);
+        long loadingId = dispatcherFixture.loadingId(100);
+        dispatcherFixture.completeLoading(loadingId, LoadingTiming.MIN_LOADING_MILLIS, 100, 300);
 
         // then
         assertThat(responses)
@@ -133,15 +133,15 @@ class DispatcherGameStartTest {
     @DisplayName("시작 직전 퇴장으로 한 명만 남으면 경기를 시작하지 않는다")
     void preventsStartWhenDepartureLeavesOnePlayer() {
         // given
-        List<ServerMsg> remaining = fixture.join(100, "모카", 0);
-        fixture.join(200, "구름", 1);
-        fixture.sessions.leave(200);
-        fixture.loop.tick(0);
+        List<ServerMsg> remaining = dispatcherFixture.join(100, "모카", 0);
+        dispatcherFixture.join(200, "구름", 1);
+        dispatcherFixture.sessionManager.leave(200);
+        dispatcherFixture.dispatcherLoop.tick(0);
         remaining.clear();
-        fixture.sessions.receive(100, new ClientMsg.StartRequest());
+        dispatcherFixture.sessionManager.receive(100, new ClientMsg.StartRequest());
 
         // when
-        fixture.loop.tick(0);
+        dispatcherFixture.dispatcherLoop.tick(0);
 
         // then
         assertThat(remaining).isEmpty();
@@ -151,17 +151,17 @@ class DispatcherGameStartTest {
     @DisplayName("로딩이 취소되면 방장을 뺀 참가자의 준비를 풀고 READY_STATE로 알린다")
     void resetsReadyWhenLoadingCancelled() {
         // given
-        List<ServerMsg> host = fixture.join(100, "모카", 0);
-        fixture.join(200, "구름", 1);
-        fixture.ready(200);
-        long loadingId = fixture.requestStart(100, 0);
-        fixture.sessions.receive(100, new ClientMsg.Pong(0));
-        fixture.sessions.receive(200, new ClientMsg.Pong(0));
-        fixture.loop.tick(LOADING_TIMEOUT_MILLIS - 1_000);
+        List<ServerMsg> host = dispatcherFixture.join(100, "모카", 0);
+        dispatcherFixture.join(200, "구름", 1);
+        dispatcherFixture.ready(200);
+        long loadingId = dispatcherFixture.requestStart(100, 0);
+        dispatcherFixture.sessionManager.receive(100, new ClientMsg.Pong(0));
+        dispatcherFixture.sessionManager.receive(200, new ClientMsg.Pong(0));
+        dispatcherFixture.dispatcherLoop.tick(LOADING_TIMEOUT_MILLIS - 1_000);
         host.clear();
 
         // when
-        fixture.loop.tick(LOADING_TIMEOUT_MILLIS);
+        dispatcherFixture.dispatcherLoop.tick(LOADING_TIMEOUT_MILLIS);
 
         // then
         assertThat(host)

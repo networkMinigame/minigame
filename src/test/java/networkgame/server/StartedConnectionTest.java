@@ -28,8 +28,8 @@ class StartedConnectionTest {
         // given
         try (StartedServer game = new StartedServer()) {
             // when
-            game.first.close();
-            ServerMsg.Left left = receive(game.second, game.secondInput, ServerMsg.Left.class);
+            game.firstSocket.close();
+            ServerMsg.Left left = receive(game.secondSocket, game.secondUtf8LineReader, ServerMsg.Left.class);
 
             // then
             assertThat(left.id()).isEqualTo(game.firstPlayerId);
@@ -41,8 +41,8 @@ class StartedConnectionTest {
     void acceptsJoinAfterDisconnect() throws Exception {
         // given
         try (StartedServer game = new StartedServer()) {
-            game.first.close();
-            receive(game.second, game.secondInput, ServerMsg.Left.class);
+            game.firstSocket.close();
+            receive(game.secondSocket, game.secondUtf8LineReader, ServerMsg.Left.class);
             try (Socket newcomer = new Socket("127.0.0.1", game.port)) {
                 newcomer.setSoTimeout(3_000);
                 Utf8LineReader input = new Utf8LineReader(newcomer.getInputStream());
@@ -105,42 +105,42 @@ class StartedConnectionTest {
 
     private static final class StartedServer implements AutoCloseable {
         private final Server server = new Server(0);
-        private final ExecutorService executor = Executors.newSingleThreadExecutor();
+        private final ExecutorService serverExecutor = Executors.newSingleThreadExecutor();
         private final List<Socket> sockets = new ArrayList<>();
-        private final Future<?> running;
+        private final Future<?> serverTask;
         private final int port;
-        private Socket first;
-        private Socket second;
-        private Utf8LineReader secondInput;
+        private Socket firstSocket;
+        private Socket secondSocket;
+        private Utf8LineReader secondUtf8LineReader;
         private int firstPlayerId;
 
         private StartedServer() throws Exception {
-            running = executor.submit(() -> {
+            serverTask = serverExecutor.submit(() -> {
                 server.start();
                 return null;
             });
             try {
                 port = server.awaitListening();
-                first = connect();
-                Utf8LineReader firstInput = new Utf8LineReader(first.getInputStream());
-                send(first, new ClientMsg.Join("모카", 0));
-                firstPlayerId =
-                        receive(first, firstInput, ServerMsg.Welcome.class).id();
-                second = connect();
-                secondInput = new Utf8LineReader(second.getInputStream());
-                send(second, new ClientMsg.Join("구름", 1));
-                receive(second, secondInput, ServerMsg.Welcome.class);
-                receive(first, firstInput, ServerMsg.Joined.class);
-                send(second, new ClientMsg.Ready(true));
-                awaitReadyCount(first, firstInput, 2);
-                send(first, new ClientMsg.StartRequest());
-                long loadingId =
-                        receive(first, firstInput, ServerMsg.LoadGame.class).loadingId();
-                receive(second, secondInput, ServerMsg.LoadGame.class);
-                send(first, new ClientMsg.LoadComplete(loadingId));
-                send(second, new ClientMsg.LoadComplete(loadingId));
-                receive(first, firstInput, ServerMsg.Start.class);
-                receive(second, secondInput, ServerMsg.Start.class);
+                firstSocket = connect();
+                Utf8LineReader firstInput = new Utf8LineReader(firstSocket.getInputStream());
+                send(firstSocket, new ClientMsg.Join("모카", 0));
+                firstPlayerId = receive(firstSocket, firstInput, ServerMsg.Welcome.class)
+                        .id();
+                secondSocket = connect();
+                secondUtf8LineReader = new Utf8LineReader(secondSocket.getInputStream());
+                send(secondSocket, new ClientMsg.Join("구름", 1));
+                receive(secondSocket, secondUtf8LineReader, ServerMsg.Welcome.class);
+                receive(firstSocket, firstInput, ServerMsg.Joined.class);
+                send(secondSocket, new ClientMsg.Ready(true));
+                awaitReadyCount(firstSocket, firstInput, 2);
+                send(firstSocket, new ClientMsg.StartRequest());
+                long loadingId = receive(firstSocket, firstInput, ServerMsg.LoadGame.class)
+                        .loadingId();
+                receive(secondSocket, secondUtf8LineReader, ServerMsg.LoadGame.class);
+                send(firstSocket, new ClientMsg.LoadComplete(loadingId));
+                send(secondSocket, new ClientMsg.LoadComplete(loadingId));
+                receive(firstSocket, firstInput, ServerMsg.Start.class);
+                receive(secondSocket, secondUtf8LineReader, ServerMsg.Start.class);
             } catch (Exception error) {
                 close();
                 throw error;
@@ -163,9 +163,9 @@ class StartedConnectionTest {
             } finally {
                 server.close();
                 try {
-                    running.get(3, TimeUnit.SECONDS);
+                    serverTask.get(3, TimeUnit.SECONDS);
                 } finally {
-                    executor.shutdownNow();
+                    serverExecutor.shutdownNow();
                 }
             }
         }

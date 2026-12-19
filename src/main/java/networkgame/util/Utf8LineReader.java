@@ -9,12 +9,12 @@ import java.io.InputStream;
 
 /** 바이트 입력에서 줄을 구분하고 완성된 줄을 UTF-8 문자열로 변환한다. 단일 Reader에서 사용한다. */
 public final class Utf8LineReader {
-    private final BufferedInputStream input;
+    private final BufferedInputStream bufferedInputStream;
     private boolean skipLineFeed;
 
     /** 세션이 관리하는 입력 스트림을 버퍼링한다. 스트림 종료는 세션이 맡는다. */
-    public Utf8LineReader(InputStream input) {
-        this.input = new BufferedInputStream(input);
+    public Utf8LineReader(InputStream bufferedInputStream) {
+        this.bufferedInputStream = new BufferedInputStream(bufferedInputStream);
     }
 
     /**
@@ -27,7 +27,7 @@ public final class Utf8LineReader {
     public String readLine() throws IOException {
         ByteArrayOutputStream line = new ByteArrayOutputStream();
         int value;
-        while ((value = input.read()) != -1) {
+        while ((value = bufferedInputStream.read()) != -1) {
             if (skipLineFeed) {
                 skipLineFeed = false;
                 if (value == '\n') {

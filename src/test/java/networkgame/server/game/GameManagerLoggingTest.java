@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 class GameManagerLoggingTest {
     @AutoClose
-    private final LogCapture logs = new LogCapture(GameManager.class, Level.INFO);
+    private final LogCapture logCapture = new LogCapture(GameManager.class, Level.INFO);
 
     @Test
     @DisplayName("경기 로딩 승인 로그에 요청자와 고른 종류, 참가자별 배정 결과를 기록한다")
@@ -28,7 +28,7 @@ class GameManagerLoggingTest {
         manager.tryStartGame(100, players, List.of(100L, 200L), 0);
 
         // then
-        assertThat(logs.events()).anySatisfy(event -> {
+        assertThat(logCapture.events()).anySatisfy(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.INFO);
             assertThat(event.getFormattedMessage())
                     .contains(

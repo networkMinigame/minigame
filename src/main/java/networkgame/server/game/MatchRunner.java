@@ -21,21 +21,23 @@ public final class MatchRunner {
     private static final Logger log = LoggerFactory.getLogger(MatchRunner.class);
     private static final long GAME_STATE_SEND_INTERVAL_MILLIS = 33;
     private final GameManager gameManager;
-    private final SequencedMap<Long, PlayerInfo> joined;
+    private final SequencedMap<Long, PlayerInfo> joinedPlayers;
     private long lastGameStateSentMillis;
     private long lastGameUpdateMillis;
 
-    public MatchRunner(GameManager gameManager, SequencedMap<Long, PlayerInfo> joined) {
+    public MatchRunner(GameManager gameManager, SequencedMap<Long, PlayerInfo> joinedPlayers) {
         this.gameManager = gameManager;
-        this.joined = joined;
+        this.joinedPlayers = joinedPlayers;
     }
 
     private List<Long> sessionIds() {
-        return List.copyOf(joined.keySet());
+        return List.copyOf(joinedPlayers.keySet());
     }
 
     public List<Outbound> tryStartGame(long sessionId, long nowMillis) {
-        return gameManager.tryStartGame(sessionId, List.copyOf(joined.values()), sessionIds(), nowMillis).stream()
+        return gameManager
+                .tryStartGame(sessionId, List.copyOf(joinedPlayers.values()), sessionIds(), nowMillis)
+                .stream()
                 .map(this::toJoinedPlayers)
                 .toList();
     }
@@ -53,7 +55,7 @@ public final class MatchRunner {
                     gameManager.phase(),
                     sessionId,
                     playerId,
-                    joined.size());
+                    joinedPlayers.size());
         }
         handleGameDeparture(playerId);
         return gameManager.cancelLoadingIfParticipantLeft(sessionId).stream()
@@ -81,7 +83,7 @@ public final class MatchRunner {
 
     public List<Outbound> finishIfReady(long nowMillis) {
         return gameManager
-                .finishRoundIfReady(joined.isEmpty(), nowMillis)
+                .finishRoundIfReady(joinedPlayers.isEmpty(), nowMillis)
                 .map(this::finalMessages)
                 .orElseGet(List::of);
     }
@@ -106,9 +108,9 @@ public final class MatchRunner {
         if (!gameManager.hasResultDisplayEnded(nowMillis)) {
             return List.of();
         }
-        return switch (gameManager.advanceAfterResult(List.copyOf(joined.values()), sessionIds(), nowMillis)) {
-            case GameManager.LoadNextGame next -> List.of(toJoinedPlayers(next.message()));
-            case GameManager.ReturnToLobby returned -> List.of(toJoinedPlayers(returned.message()));
+        return switch (gameManager.advanceAfterResult(List.copyOf(joinedPlayers.values()), sessionIds(), nowMillis)) {
+            case GameManager.LoadNextGame next -> List.of(toJoinedPlayers(next.loadGameMessage()));
+            case GameManager.ReturnToLobby returned -> List.of(toJoinedPlayers(returned.lobbyReturnedMessage()));
         };
     }
 
@@ -143,7 +145,7 @@ public final class MatchRunner {
         Set<Integer> participantIds = resultParticipantIds(standings);
         return sessionIds().stream()
                 .filter(sessionId ->
-                        participantIds.contains(joined.get(sessionId).id()))
+                        participantIds.contains(joinedPlayers.get(sessionId).id()))
                 .toList();
     }
 
@@ -157,7 +159,7 @@ public final class MatchRunner {
 
     private List<GamePlayerState> joinedPlayerMoveStates(MiniGame game) {
         Set<Integer> joinedPlayerIds = new HashSet<>();
-        for (PlayerInfo player : joined.values()) {
+        for (PlayerInfo player : joinedPlayers.values()) {
             joinedPlayerIds.add(player.id());
         }
         return game.playerMoveStates().stream()
@@ -180,7 +182,7 @@ public final class MatchRunner {
     }
 
     public void forwardTrainCount(long sessionId, int count) {
-        PlayerInfo player = joined.get(sessionId);
+        PlayerInfo player = joinedPlayers.get(sessionId);
         if (player == null) {
             log.debug("열차 답안 무시 sessionId={} reason=NOT_JOINED", sessionId);
             return;
@@ -189,7 +191,7 @@ public final class MatchRunner {
     }
 
     public void forwardMoveInputToGame(long sessionId, ClientMsg.GameMoveInput gameMoveInput) {
-        PlayerInfo player = joined.get(sessionId);
+        PlayerInfo player = joinedPlayers.get(sessionId);
         if (player == null) {
             log.debug("경기 이동 입력 무시 sessionId={} reason=NOT_JOINED", sessionId);
             return;

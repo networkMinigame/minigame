@@ -17,12 +17,12 @@ public class Server {
     private static final Logger log = LoggerFactory.getLogger(Server.class);
     private static final long SHUTDOWN_NANOS = Duration.ofSeconds(3).toNanos();
     private final int port;
-    private final Object lifecycle = new Object();
+    private final Object lifecycleLock = new Object();
     private final SessionManager sessionManager = new SessionManager();
     private final AtomicBoolean closing = new AtomicBoolean();
     private final CountDownLatch listening = new CountDownLatch(1);
-    private ServerSocket listener;
-    private Thread loopThread;
+    private ServerSocket serverSocket;
+    private Thread dispatcherThread;
     private long nextSessionId;
     private boolean started;
 
@@ -37,7 +37,7 @@ public class Server {
     public void start() throws IOException {
         DispatcherLoop dispatcherLoop;
         try {
-            synchronized (lifecycle) {
+            synchronized (lifecycleLock) {
                 if (closing.get()) {
                     listening.countDown();
                     return;
@@ -46,16 +46,16 @@ public class Server {
                     throw new IllegalStateException("서버는 한 번만 시작할 수 있습니다.");
                 }
                 started = true;
-                listener = new ServerSocket(port);
-                log.info("서버 수신 시작 port={}", listener.getLocalPort());
+                serverSocket = new ServerSocket(port);
+                log.info("서버 수신 시작 port={}", serverSocket.getLocalPort());
                 dispatcherLoop = new DispatcherLoop(sessionManager);
-                loopThread = Thread.ofPlatform().name("dispatcher-loop").start(dispatcherLoop);
+                dispatcherThread = Thread.ofPlatform().name("dispatcher-loop").start(dispatcherLoop);
                 listening.countDown();
             }
             while (!closing.get()) {
                 Socket socket;
                 try {
-                    socket = listener.accept();
+                    socket = serverSocket.accept();
                 } catch (IOException e) {
                     if (closing.get()) {
                         break;
@@ -63,7 +63,7 @@ public class Server {
                     throw e;
                 }
                 accepted();
-                synchronized (lifecycle) {
+                synchronized (lifecycleLock) {
                     if (closing.get()) {
                         socket.close();
                         continue;
@@ -96,8 +96,8 @@ public class Server {
         if (!listening.await(3, TimeUnit.SECONDS)) {
             throw new IllegalStateException("서버 시작 대기 시간 초과");
         }
-        synchronized (lifecycle) {
-            return listener == null ? 0 : listener.getLocalPort();
+        synchronized (lifecycleLock) {
+            return serverSocket == null ? 0 : serverSocket.getLocalPort();
         }
     }
 
@@ -120,9 +120,9 @@ public class Server {
         long deadline = System.nanoTime() + SHUTDOWN_NANOS;
         ServerSocket listener;
         Thread loop;
-        synchronized (lifecycle) {
-            listener = this.listener;
-            loop = loopThread;
+        synchronized (lifecycleLock) {
+            listener = this.serverSocket;
+            loop = dispatcherThread;
         }
 
         boolean success = true;

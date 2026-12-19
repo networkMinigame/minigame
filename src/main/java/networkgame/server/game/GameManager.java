@@ -25,11 +25,11 @@ import org.slf4j.LoggerFactory;
 public final class GameManager {
     private static final Logger log = LoggerFactory.getLogger(GameManager.class);
     private static final long RESULT_DISPLAY_MILLIS = 5_000;
-    private final GameProgress progress = new GameProgress();
+    private final GameProgress gameProgress = new GameProgress();
     // DispatcherLoop 스레드에서만 뽑으므로 스레드 안전하지 않은 생성기여도 된다.
-    private final RandomGenerator random;
-    private Round currentMatch;
-    private final Set<MiniGameType> playedGames = EnumSet.noneOf(MiniGameType.class);
+    private final RandomGenerator randomGenerator;
+    private Round currentRound;
+    private final Set<MiniGameType> playedGameTypes = EnumSet.noneOf(MiniGameType.class);
     private long resultStartedMillis;
 
     GameManager() {
@@ -37,16 +37,16 @@ public final class GameManager {
     }
 
     /** 테스트에서 고른 종류를 고정할 수 있게 무작위 생성기를 주입받는다. */
-    public GameManager(RandomGenerator random) {
-        this.random = random;
+    public GameManager(RandomGenerator randomGenerator) {
+        this.randomGenerator = randomGenerator;
     }
 
     public boolean acceptsClientMessage(ClientMsg clientMsg) {
-        return progress.acceptsClientMessage(clientMsg);
+        return gameProgress.acceptsClientMessage(clientMsg);
     }
 
     public GamePhase phase() {
-        return progress.phase();
+        return gameProgress.phase();
     }
 
     public Optional<ServerMsg.LoadGame> tryStartGame(
@@ -56,21 +56,21 @@ public final class GameManager {
             log.info("게임 시작 거절 sessionId={} reason=INVALID_PLAYER_COUNT playerCount={}", requestedBy, players.size());
             return Optional.empty();
         }
-        MiniGameType gameType = candidates.get(random.nextInt(candidates.size()));
+        MiniGameType gameType = candidates.get(randomGenerator.nextInt(candidates.size()));
         Round matchToStart = createMatch(gameType, players);
-        LoadingRound round = progress.startLoadingFromLobby(sessionIds, nowMillis);
+        LoadingRound round = gameProgress.startLoadingFromLobby(sessionIds, nowMillis);
         if (round == null) {
             log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", requestedBy, phase());
             return Optional.empty();
         }
-        playedGames.clear();
+        playedGameTypes.clear();
         return Optional.of(registerRound(round, gameType, matchToStart, OptionalLong.of(requestedBy)));
     }
 
     private ServerMsg.LoadGame registerRound(
             LoadingRound loading, MiniGameType gameType, Round match, OptionalLong requestedBy) {
-        currentMatch = match;
-        playedGames.add(gameType);
+        currentRound = match;
+        playedGameTypes.add(gameType);
         long loadingId = loading.getLoadingId();
         if (requestedBy.isPresent()) {
             log.info(
@@ -78,48 +78,48 @@ public final class GameManager {
                     requestedBy.getAsLong(),
                     loadingId,
                     gameType,
-                    match.game().startingPlayers());
+                    match.miniGame().startingPlayers());
         } else {
             log.info(
                     "경기 로딩 승인 source=AUTO loadingId={} gameType={} playerCount={}",
                     loadingId,
                     gameType,
-                    match.game().startingPlayers().size());
+                    match.miniGame().startingPlayers().size());
         }
         return new ServerMsg.LoadGame(loadingId, gameType);
     }
 
     public void completeLoading(long sessionId, long loadingId) {
-        progress.markReady(sessionId, loadingId);
+        gameProgress.markReady(sessionId, loadingId);
     }
 
     public Optional<ServerMsg.Start> startLoadedGame(long nowMillis) {
-        if (!progress.startIfLoaded(nowMillis)) {
+        if (!gameProgress.startIfLoaded(nowMillis)) {
             return Optional.empty();
         }
-        return Optional.of(new ServerMsg.Start(currentMatch.game().startingPlayers()));
+        return Optional.of(new ServerMsg.Start(currentRound.miniGame().startingPlayers()));
     }
 
     public Optional<ServerMsg.LoadingCancelled> cancelLoadingIfParticipantMissing(
             long nowMillis, List<Long> joinedSessionIds) {
-        LoadingRound cancelledRound = progress.cancelLoadingIfParticipantMissing(nowMillis, joinedSessionIds);
+        LoadingRound cancelledRound = gameProgress.cancelLoadingIfParticipantMissing(nowMillis, joinedSessionIds);
         return cancelMatch(cancelledRound);
     }
 
     public Optional<ServerMsg.LoadingCancelled> cancelLoadingIfParticipantLeft(long sessionId) {
-        return cancelMatch(progress.cancelLoadingIfParticipantLeft(sessionId));
+        return cancelMatch(gameProgress.cancelLoadingIfParticipantLeft(sessionId));
     }
 
     public Optional<ServerMsg.LoadingCancelled> cancelLoadingIfTimedOut(long nowMillis) {
-        return cancelMatch(progress.cancelLoadingIfTimedOut(nowMillis));
+        return cancelMatch(gameProgress.cancelLoadingIfTimedOut(nowMillis));
     }
 
     private Optional<ServerMsg.LoadingCancelled> cancelMatch(LoadingRound cancelledRound) {
         if (cancelledRound == null) {
             return Optional.empty();
         }
-        currentMatch = null;
-        playedGames.clear();
+        currentRound = null;
+        playedGameTypes.clear();
         return Optional.of(new ServerMsg.LoadingCancelled(cancelledRound.getLoadingId()));
     }
 
@@ -138,7 +138,7 @@ public final class GameManager {
     }
 
     private record Round(
-            MiniGame game,
+            MiniGame miniGame,
             Supplier<Optional<ServerMsg.GameResult>> tryFinish,
             BiConsumer<Integer, Integer> submitTrainCount) {}
 
@@ -150,20 +150,20 @@ public final class GameManager {
     }
 
     private Round createDodgeRound(List<PlayerInfo> players) {
-        DodgeMatch match = new DodgeMatch(players, random);
+        DodgeMatch dodgeMatch = new DodgeMatch(players, randomGenerator);
         return new Round(
-                match,
-                () -> finishDodgeIfReady(match),
+                dodgeMatch,
+                () -> finishDodgeIfReady(dodgeMatch),
                 (playerId, count) -> log.debug("열차 답안 무시 playerId={} reason=WRONG_GAME gameType=DODGE", playerId));
     }
 
     private Round createTrainRound(List<PlayerInfo> players) {
-        TrainMatch match = new TrainMatch(players, random);
-        return new Round(match, () -> trainResultIfTimeUp(match), match::submitCount);
+        TrainMatch trainMatch = new TrainMatch(players, randomGenerator);
+        return new Round(trainMatch, () -> trainResultIfTimeUp(trainMatch), trainMatch::submitCount);
     }
 
     void submitTrainCount(int playerId, int count) {
-        if (phase() == GamePhase.PLAYING) currentMatch.submitTrainCount().accept(playerId, count);
+        if (phase() == GamePhase.PLAYING) currentRound.submitTrainCount().accept(playerId, count);
     }
 
     /** 결과 단계로 넘어가는 주기에만 전송할 순위를 반환한다. */
@@ -174,7 +174,7 @@ public final class GameManager {
             return Optional.empty();
         }
         if (phase() != GamePhase.PLAYING) return Optional.empty();
-        Optional<ServerMsg.GameResult> result = currentMatch.tryFinish().get();
+        Optional<ServerMsg.GameResult> result = currentRound.tryFinish().get();
         if (result.isPresent()) startResultDisplay(nowMillis);
         return result;
     }
@@ -184,7 +184,7 @@ public final class GameManager {
     }
 
     private void startResultDisplay(long nowMillis) {
-        progress.enterResultPhase();
+        gameProgress.enterResultPhase();
         resultStartedMillis = nowMillis;
     }
 
@@ -207,14 +207,15 @@ public final class GameManager {
     /** 결과 표시 시간이 지난 뒤 호출해 다음 경기를 준비하거나 로비로 복귀한다. */
     public PostResultTransition advanceAfterResult(List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
         List<MiniGameType> eligible = startableTypes(players.size());
-        List<MiniGameType> remaining =
-                eligible.stream().filter(type -> !playedGames.contains(type)).toList();
+        List<MiniGameType> remaining = eligible.stream()
+                .filter(type -> !playedGameTypes.contains(type))
+                .toList();
         if (remaining.isEmpty()) {
             String reason = eligible.isEmpty() ? "NO_ELIGIBLE_GAME" : "ALL_PLAYED";
             log.info("로비 복귀 결정 reason={} playerCount={}", reason, players.size());
             return returnPlayersToLobby(players);
         }
-        MiniGameType nextGame = remaining.get(random.nextInt(remaining.size()));
+        MiniGameType nextGame = remaining.get(randomGenerator.nextInt(remaining.size()));
         return loadNextGame(nextGame, players, sessionIds, nowMillis);
     }
 
@@ -226,30 +227,30 @@ public final class GameManager {
     private LoadNextGame loadNextGame(
             MiniGameType gameType, List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
         Round nextMatch = createMatch(gameType, players);
-        LoadingRound round = progress.startLoadingFromResult(sessionIds, nowMillis);
+        LoadingRound round = gameProgress.startLoadingFromResult(sessionIds, nowMillis);
         return new LoadNextGame(registerRound(round, gameType, nextMatch, OptionalLong.empty()));
     }
 
     private void clearMatchAndReturnToLobby() {
-        currentMatch = null;
-        playedGames.clear();
-        progress.returnToLobbyAfterMatch();
+        currentRound = null;
+        playedGameTypes.clear();
+        gameProgress.returnToLobbyAfterMatch();
     }
 
     public MiniGame playingGame() {
-        if (progress.phase() != GamePhase.PLAYING) {
+        if (gameProgress.phase() != GamePhase.PLAYING) {
             return null;
         }
         return currentGame();
     }
 
     public MiniGame currentGame() {
-        return currentMatch == null ? null : currentMatch.game();
+        return currentRound == null ? null : currentRound.miniGame();
     }
 
     public sealed interface PostResultTransition permits LoadNextGame, ReturnToLobby {}
 
-    public record LoadNextGame(ServerMsg.LoadGame message) implements PostResultTransition {}
+    public record LoadNextGame(ServerMsg.LoadGame loadGameMessage) implements PostResultTransition {}
 
-    public record ReturnToLobby(ServerMsg.LobbyReturned message) implements PostResultTransition {}
+    public record ReturnToLobby(ServerMsg.LobbyReturned lobbyReturnedMessage) implements PostResultTransition {}
 }

@@ -10,16 +10,16 @@ import org.slf4j.LoggerFactory;
 final class GameProgress {
     private static final Logger log = LoggerFactory.getLogger(GameProgress.class);
 
-    private GamePhase phase = GamePhase.LOBBY;
+    private GamePhase gamePhase = GamePhase.LOBBY;
     private long lastLoadingId;
     private LoadingRound loadingRound;
 
     GamePhase phase() {
-        return phase;
+        return gamePhase;
     }
 
     boolean acceptsClientMessage(ClientMsg message) {
-        return phase.acceptsClientMessage(message);
+        return gamePhase.acceptsClientMessage(message);
     }
 
     LoadingRound startLoadingFromLobby(List<Long> participantSessionIds, long nowMillis) {
@@ -30,17 +30,17 @@ final class GameProgress {
     }
 
     LoadingRound startLoadingFromResult(List<Long> participantSessionIds, long nowMillis) {
-        if (phase != GamePhase.RESULT) {
+        if (gamePhase != GamePhase.RESULT) {
             throw new IllegalStateException("결과 단계에서만 다음 경기를 준비할 수 있습니다.");
         }
         return beginLoading(participantSessionIds, nowMillis);
     }
 
     private LoadingRound beginLoading(List<Long> participantSessionIds, long nowMillis) {
-        GamePhase previousPhase = phase;
+        GamePhase previousPhase = gamePhase;
         loadingRound = new LoadingRound(lastLoadingId + 1, participantSessionIds, nowMillis);
         lastLoadingId = loadingRound.getLoadingId();
-        phase = GamePhase.LOADING;
+        gamePhase = GamePhase.LOADING;
         log.info("단계 전환 {} -> LOADING loadingId={}", previousPhase, lastLoadingId);
         return loadingRound;
     }
@@ -57,7 +57,7 @@ final class GameProgress {
         if (!isLoadingDone(nowMillis)) {
             return false;
         }
-        phase = GamePhase.PLAYING;
+        gamePhase = GamePhase.PLAYING;
         loadingRound = null;
         log.info("단계 전환 LOADING -> PLAYING loadingId={}", lastLoadingId);
         return true;
@@ -65,16 +65,16 @@ final class GameProgress {
 
     /** 진행 중인 경기를 종료하고 결과 단계로 전환한다. */
     void enterResultPhase() {
-        if (phase == GamePhase.PLAYING) {
-            phase = GamePhase.RESULT;
+        if (gamePhase == GamePhase.PLAYING) {
+            gamePhase = GamePhase.RESULT;
             log.info("단계 전환 PLAYING -> RESULT loadingId={}", lastLoadingId);
         }
     }
 
     /** 퇴장으로 비어 있는 경기나 결과 단계를 마치고 다음 입장을 허용한다. */
     void returnToLobbyAfterMatch() {
-        log.info("단계 전환 {} -> LOBBY loadingId={}", phase, lastLoadingId);
-        phase = GamePhase.LOBBY;
+        log.info("단계 전환 {} -> LOBBY loadingId={}", gamePhase, lastLoadingId);
+        gamePhase = GamePhase.LOBBY;
     }
 
     /** START 직전에 참가자가 입장자 목록에서 빠졌으면 취소한다. 로딩을 마치기 전에는 확인하지 않는다. */
@@ -107,7 +107,7 @@ final class GameProgress {
 
     private LoadingRound cancelLoading() {
         LoadingRound cancelledRound = loadingRound;
-        phase = GamePhase.LOBBY;
+        gamePhase = GamePhase.LOBBY;
         loadingRound = null;
         return cancelledRound;
     }
@@ -125,10 +125,10 @@ final class GameProgress {
     }
 
     private boolean isInLobby() {
-        return phase == GamePhase.LOBBY;
+        return gamePhase == GamePhase.LOBBY;
     }
 
     private boolean isLoading() {
-        return phase == GamePhase.LOADING;
+        return gamePhase == GamePhase.LOADING;
     }
 }

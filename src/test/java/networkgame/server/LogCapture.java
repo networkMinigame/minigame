@@ -11,24 +11,24 @@ import org.slf4j.LoggerFactory;
 public final class LogCapture implements AutoCloseable {
     private final Logger logger;
     private final Level previousLevel;
-    private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    private final ListAppender<ILoggingEvent> listAppender = new ListAppender<>();
 
     public LogCapture(Class<?> source, Level level) {
         logger = (Logger) LoggerFactory.getLogger(source);
         previousLevel = logger.getLevel();
         logger.setLevel(level);
-        appender.start();
-        logger.addAppender(appender);
+        listAppender.start();
+        logger.addAppender(listAppender);
     }
 
     public List<ILoggingEvent> events() {
-        return List.copyOf(appender.list);
+        return List.copyOf(listAppender.list);
     }
 
     @Override
     public void close() {
-        logger.detachAppender(appender);
-        appender.stop();
+        logger.detachAppender(listAppender);
+        listAppender.stop();
         logger.setLevel(previousLevel);
     }
 }

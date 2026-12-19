@@ -13,18 +13,18 @@ import org.junit.jupiter.api.Test;
 class DispatcherJoinTest {
 
     @AutoClose
-    private final DispatcherFixture fixture = new DispatcherFixture();
+    private final DispatcherFixture dispatcherFixture = new DispatcherFixture();
 
     @Test
     @DisplayName("입장 전 연결에는 다른 참가자의 퇴장 알림을 보내지 않는다")
     void skipsUnjoinedConnectionWhenNotifyingLeave() {
         // given
-        fixture.join(100, "모카", 0);
-        List<ServerMsg> pending = fixture.connect(200);
+        dispatcherFixture.join(100, "모카", 0);
+        List<ServerMsg> pending = dispatcherFixture.connect(200);
 
         // when
-        fixture.sessions.leave(100);
-        fixture.loop.tick(0);
+        dispatcherFixture.sessionManager.leave(100);
+        dispatcherFixture.dispatcherLoop.tick(0);
 
         // then
         assertThat(pending).isEmpty();
@@ -34,14 +34,14 @@ class DispatcherJoinTest {
     @DisplayName("같은 tick에 퇴장 다음으로 입장한 참가자는 앞선 퇴장 알림을 받지 않는다")
     void skipsNewcomerJoinedAfterLeaveInSameTick() {
         // given
-        fixture.join(100, "모카", 0);
-        List<ServerMsg> remaining = fixture.join(200, "구름", 1);
-        List<ServerMsg> newcomer = fixture.connect(300);
+        dispatcherFixture.join(100, "모카", 0);
+        List<ServerMsg> remaining = dispatcherFixture.join(200, "구름", 1);
+        List<ServerMsg> newcomer = dispatcherFixture.connect(300);
 
         // when
-        fixture.sessions.leave(100);
-        fixture.sessions.receive(300, new ClientMsg.Join("보리", 2));
-        fixture.loop.tick(0);
+        dispatcherFixture.sessionManager.leave(100);
+        dispatcherFixture.sessionManager.receive(300, new ClientMsg.Join("보리", 2));
+        dispatcherFixture.dispatcherLoop.tick(0);
 
         // then
         assertThat(remaining).contains(new ServerMsg.Left(0));
@@ -52,13 +52,13 @@ class DispatcherJoinTest {
     @DisplayName("입장 거절 뒤 같은 연결에서 대기 중인 JOIN은 무시한다")
     void ignoresQueuedJoinAfterRejection() {
         // given
-        fixture.join(100, "모카", 0);
-        List<ServerMsg> responses = fixture.connect(500);
-        fixture.sessions.receive(500, new ClientMsg.Join("모카", 0));
-        fixture.sessions.receive(500, new ClientMsg.Join("구름", 1));
+        dispatcherFixture.join(100, "모카", 0);
+        List<ServerMsg> responses = dispatcherFixture.connect(500);
+        dispatcherFixture.sessionManager.receive(500, new ClientMsg.Join("모카", 0));
+        dispatcherFixture.sessionManager.receive(500, new ClientMsg.Join("구름", 1));
 
         // when
-        fixture.loop.tick(0);
+        dispatcherFixture.dispatcherLoop.tick(0);
 
         // then
         assertThat(responses).containsExactly(new ServerMsg.Reject(RejectReason.NAME_TAKEN));
@@ -68,14 +68,14 @@ class DispatcherJoinTest {
     @DisplayName("경기 시작 후 퇴장해 빈자리가 생겨도 신규 입장은 거절한다")
     void continuesAfterStartAndLeave() {
         // given
-        fixture.startGameAtZero(300, 100);
-        fixture.sessions.leave(100);
-        fixture.loop.tick(1);
-        List<ServerMsg> newcomer = fixture.connect(200);
+        dispatcherFixture.startGameAtZero(300, 100);
+        dispatcherFixture.sessionManager.leave(100);
+        dispatcherFixture.dispatcherLoop.tick(1);
+        List<ServerMsg> newcomer = dispatcherFixture.connect(200);
 
         // when
-        fixture.sessions.receive(200, new ClientMsg.Join("구름", 1));
-        fixture.loop.tick(2);
+        dispatcherFixture.sessionManager.receive(200, new ClientMsg.Join("구름", 1));
+        dispatcherFixture.dispatcherLoop.tick(2);
 
         // then
         assertThat(newcomer).containsExactly(new ServerMsg.Reject(RejectReason.GAME_STARTED));

@@ -8,7 +8,7 @@ import java.util.random.RandomGenerator;
 /** 첫 순번 뽑기(경기 고르기)만 정한 순번을 돌려주고 받은 범위를 기록한다. 나머지 난수는 고정 시드로 만든다. */
 public final class FixedIndexRandom implements RandomGenerator {
     private final int index;
-    private final RandomGenerator seededRandom = new SplittableRandom(0);
+    private final RandomGenerator seededRandomGenerator = new SplittableRandom(0);
     final List<Integer> requestedBounds = new ArrayList<>();
     private boolean indexPicked;
 
@@ -28,7 +28,7 @@ public final class FixedIndexRandom implements RandomGenerator {
     @Override
     public int nextInt(int bound) {
         if (indexPicked) {
-            return seededRandom.nextInt(bound);
+            return seededRandomGenerator.nextInt(bound);
         }
         indexPicked = true;
         requestedBounds.add(bound);
@@ -37,6 +37,6 @@ public final class FixedIndexRandom implements RandomGenerator {
 
     @Override
     public long nextLong() {
-        return seededRandom.nextLong();
+        return seededRandomGenerator.nextLong();
     }
 }
