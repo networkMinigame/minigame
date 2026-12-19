@@ -1,5 +1,6 @@
 package networkgame.client.screen.train.controller;
 
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.JComponent;
@@ -20,7 +21,6 @@ public final class TrainController implements ScreenController {
     private final TrainView view;
     private final Consumer<ClientMsg> send;
     private Set<Direction> lastSentDirections = Set.of();
-    private Set<Direction> lastFramePressed = Set.of();
     private boolean inputActive;
 
     public TrainController(
@@ -82,30 +82,22 @@ public final class TrainController implements ScreenController {
     }
 
     @Override
-    public void updateFrame(Set<Direction> pressed) {
-        int previousCount = state.localCount();
-        countNewlyPressed(pressed);
-        sendCountIfChanged(previousCount);
-        view.repaint();
-    }
+    public void onKeyPresses(List<Direction> presses) {
+        if (!inputActive) return;
 
-    private void sendCountIfChanged(int previousCount) {
+        int previousCount = state.localCount();
+        // 0에서 ↓ 다음 ↑를 누르면 1이 되므로 같은 프레임 안에서도 순서를 지킨다.
+        for (Direction direction : presses) {
+            if (direction == Direction.UP) state.countUp();
+            if (direction == Direction.DOWN) state.countDown();
+        }
         int count = state.localCount();
         if (count != previousCount) send.accept(new ClientMsg.TrainCount(count));
     }
 
-    // ArrowKeys는 누르고 있는 동안 같은 키를 계속 알려 주므로 직전 프레임에 없던 키만 센다.
-    private void countNewlyPressed(Set<Direction> pressed) {
-        Set<Direction> previousPressed = lastFramePressed;
-        lastFramePressed = Set.copyOf(pressed);
-        if (!inputActive) return;
-
-        if (isNewlyPressed(Direction.UP, pressed, previousPressed)) state.countUp();
-        if (isNewlyPressed(Direction.DOWN, pressed, previousPressed)) state.countDown();
-    }
-
-    private static boolean isNewlyPressed(Direction key, Set<Direction> pressed, Set<Direction> previousPressed) {
-        return pressed.contains(key) && !previousPressed.contains(key);
+    @Override
+    public void updateFrame(Set<Direction> pressed) {
+        view.repaint();
     }
 
     private int remainingSeconds() {

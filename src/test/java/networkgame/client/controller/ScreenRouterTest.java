@@ -102,11 +102,12 @@ class ScreenRouterTest {
             router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
 
             // when
-            router.updateFrame(Set.of(Direction.LEFT));
+            router.updateFrame(Set.of(Direction.LEFT), List.of(Direction.UP, Direction.UP));
             router.sendPendingInput(Set.of(Direction.LEFT));
 
             // then
             assertThat(loading.pressed).isEmpty();
+            assertThat(loading.presses).isEmpty();
             assertThat(loading.inputSends).isZero();
         });
     }
@@ -122,11 +123,12 @@ class ScreenRouterTest {
             router.routeServerMessage(new ServerMsg.Start(List.of()));
 
             // when
-            router.updateFrame(Set.of(Direction.RIGHT));
+            router.updateFrame(Set.of(Direction.RIGHT), List.of(Direction.UP, Direction.UP));
             router.sendPendingInput(Set.of(Direction.LEFT));
 
             // then
             assertThat(game.pressed).containsExactly(Direction.RIGHT);
+            assertThat(game.presses).containsExactly(Direction.UP, Direction.UP);
             assertThat(game.sentDirections).containsExactly(Direction.LEFT);
             assertThat(game.inputSends).isEqualTo(1);
         });
@@ -144,12 +146,13 @@ class ScreenRouterTest {
             router.routeServerMessage(new ServerMsg.LoadingCancelled(1));
 
             // when
-            router.updateFrame(Set.of(Direction.UP));
+            router.updateFrame(Set.of(Direction.UP), List.of(Direction.UP, Direction.UP));
             router.sendPendingInput(Set.of(Direction.LEFT));
 
             // then
             assertThat(router.currentScreen()).isSameAs(lobby);
             assertThat(lobby.pressed).containsExactly(Direction.UP);
+            assertThat(lobby.presses).isEmpty();
             assertThat(lobby.inputSends).isEqualTo(1);
             assertThat(loading.deactivations).isEqualTo(1);
         });
@@ -562,6 +565,7 @@ class ScreenRouterTest {
         private final JPanel view = new JPanel();
         private final List<ServerMsg> messages = new ArrayList<>();
         private Set<Direction> pressed = Set.of();
+        private List<Direction> presses = List.of();
         private Set<Direction> sentDirections;
         private int inputSends;
         private int deactivations;
@@ -579,6 +583,11 @@ class ScreenRouterTest {
         @Override
         public void handleServerMessage(ServerMsg serverMsg) {
             messages.add(serverMsg);
+        }
+
+        @Override
+        public void onKeyPresses(List<Direction> presses) {
+            this.presses = presses;
         }
 
         @Override
