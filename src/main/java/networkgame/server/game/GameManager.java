@@ -7,7 +7,6 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.BiConsumer;
-import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeArena;
@@ -137,10 +136,7 @@ public final class GameManager {
         };
     }
 
-    private record Round(
-            MiniGame miniGame,
-            Supplier<Optional<ServerMsg.GameResult>> tryFinish,
-            BiConsumer<Integer, Integer> submitTrainCount) {}
+    private record Round(MiniGame miniGame, BiConsumer<Integer, Integer> submitTrainCount) {}
 
     private Round createMatch(MiniGameType type, List<PlayerInfo> players) {
         return switch (type) {
@@ -150,16 +146,14 @@ public final class GameManager {
     }
 
     private Round createDodgeRound(List<PlayerInfo> players) {
-        DodgeMatch dodgeMatch = new DodgeMatch(players, randomGenerator);
         return new Round(
-                dodgeMatch,
-                () -> finishDodgeIfReady(dodgeMatch),
+                new DodgeMatch(players, randomGenerator),
                 (playerId, count) -> log.debug("열차 답안 무시 playerId={} reason=WRONG_GAME gameType=DODGE", playerId));
     }
 
     private Round createTrainRound(List<PlayerInfo> players) {
         TrainMatch trainMatch = new TrainMatch(players, randomGenerator);
-        return new Round(trainMatch, () -> trainResultIfTimeUp(trainMatch), trainMatch::submitCount);
+        return new Round(trainMatch, trainMatch::submitCount);
     }
 
     void submitTrainCount(int playerId, int count) {
@@ -174,7 +168,7 @@ public final class GameManager {
             return Optional.empty();
         }
         if (phase() != GamePhase.PLAYING) return Optional.empty();
-        Optional<ServerMsg.GameResult> result = currentRound.tryFinish().get();
+        Optional<ServerMsg.GameResult> result = currentRound.miniGame().resultIfReady();
         if (result.isPresent()) startResultDisplay(nowMillis);
         return result;
     }
@@ -186,18 +180,6 @@ public final class GameManager {
     private void startResultDisplay(long nowMillis) {
         gameProgress.enterResultPhase();
         resultStartedMillis = nowMillis;
-    }
-
-    private static Optional<ServerMsg.GameResult> finishDodgeIfReady(DodgeMatch dodge) {
-        return dodge.tryFinish().map(outcome -> {
-            log.info("돌진 피하기 경기 종료 reason={}", outcome.finishReason());
-            return new ServerMsg.GameResult(MiniGameType.DODGE, dodge.standings());
-        });
-    }
-
-    private static Optional<ServerMsg.GameResult> trainResultIfTimeUp(TrainMatch train) {
-        if (!train.isTimeUp()) return Optional.empty();
-        return Optional.of(new ServerMsg.GameResult(MiniGameType.TRAIN, train.standings()));
     }
 
     public boolean hasResultDisplayEnded(long nowMillis) {

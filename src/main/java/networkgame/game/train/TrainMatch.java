@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
@@ -15,6 +16,7 @@ import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.GameStanding;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PassengerState;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.PlayerPassengers;
@@ -126,6 +128,12 @@ public final class TrainMatch implements MiniGame {
         } else {
             countsByPlayerId.put(playerId, count);
         }
+    }
+
+    @Override
+    public Optional<ServerMsg.GameResult> resultIfReady() {
+        if (!isTimeUp()) return Optional.empty();
+        return Optional.of(new ServerMsg.GameResult(MiniGameType.TRAIN, standings()));
     }
 
     public List<GameStanding> standings() {

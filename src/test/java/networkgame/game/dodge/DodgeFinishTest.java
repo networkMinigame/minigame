@@ -7,7 +7,10 @@ import java.util.Random;
 import java.util.Set;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.GameStanding;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
+import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -25,11 +28,12 @@ class DodgeFinishTest {
                 wavesThroughBothPlayers());
         match.updateGame(WAVE_INTERVAL_MILLIS);
         match.updateGame(WAVE_INTERVAL_MILLIS);
-        assertThat(match.tryFinish()).isEmpty();
+        assertThat(match.resultIfReady()).isEmpty();
 
         // when
         match.updateGame(WAVE_INTERVAL_MILLIS);
-        DodgeMatch.Outcome outcome = match.tryFinish().orElseThrow();
+        ServerMsg.GameResult result = match.resultIfReady().orElseThrow();
+        DodgeMatch.Outcome outcome = match.outcome().orElseThrow();
         var finalStates = match.playerMoveStates();
         var finalDogs = match.dogCharges();
         var finalEliminations = match.eliminationTimes();
@@ -45,8 +49,10 @@ class DodgeFinishTest {
         assertThat(match.playerMoveStates()).isEqualTo(finalStates);
         assertThat(match.dogCharges()).isEqualTo(finalDogs);
         assertThat(match.eliminationTimes()).isEqualTo(finalEliminations);
-        assertThat(match.tryFinish()).isEmpty();
-        assertThat(match.outcome()).contains(outcome);
+        assertThat(result.gameType()).isEqualTo(MiniGameType.DODGE);
+        assertThat(result.standings())
+                .containsExactlyInAnyOrder(new GameStanding(7, "구름", 0, 2), new GameStanding(9, "모카", 1, 2));
+        assertThat(match.resultIfReady()).contains(result);
     }
 
     /** 매 웨이브가 아래쪽으로 돌진하며 두 참가자가 있는 1번과 3번 열을 지난다. */
