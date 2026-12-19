@@ -30,7 +30,7 @@ final class DodgeLivesRenderer {
         int diameter = panel.diameter();
         for (int i = 0; i < DodgeArena.INITIAL_LIVES; i++) {
             int x = panel.circleX(i);
-            canvas.setColor(i < panel.player().lives() ? Color.WHITE : Color.BLACK);
+            canvas.setColor(i < panel.dodgePlayer().lives() ? Color.WHITE : Color.BLACK);
             canvas.fillOval(x, y, diameter, diameter);
             canvas.setColor(RIM);
             canvas.drawOval(x, y, diameter, diameter);
@@ -38,7 +38,7 @@ final class DodgeLivesRenderer {
     }
 
     private static void drawPlayerName(Graphics2D canvas, DodgeLivesPanel panel) {
-        String name = panel.player().name();
+        String name = panel.dodgePlayer().name();
         canvas.setFont(fitNameFont(canvas, name, panel.nameWidth(), panel.diameter()));
         FontMetrics metrics = canvas.getFontMetrics();
         int centerY = panel.bounds().y + panel.diameter();

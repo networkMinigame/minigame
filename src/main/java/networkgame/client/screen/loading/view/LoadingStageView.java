@@ -7,26 +7,26 @@ import javax.swing.JPanel;
 public final class LoadingStageView extends JPanel {
     private static final String LOADING = "loading";
     private static final String TUTORIAL = "tutorial";
-    private final LoadingView loading;
-    private TutorialView tutorial;
+    private final LoadingView loadingView;
+    private TutorialView tutorialView;
 
     public LoadingStageView(BufferedImage background) {
         super(new CardLayout());
-        loading = new LoadingView(background);
-        add(loading, LOADING);
+        loadingView = new LoadingView(background);
+        add(loadingView, LOADING);
     }
 
     public void showLoadingProgress(double progress) {
-        loading.setProgress(progress);
+        loadingView.setProgress(progress);
     }
 
     public void showTutorial(BufferedImage image) {
-        tutorial = new TutorialView(image);
-        add(tutorial, TUTORIAL);
+        tutorialView = new TutorialView(image);
+        add(tutorialView, TUTORIAL);
         ((CardLayout) getLayout()).show(this, TUTORIAL);
     }
 
     public void showTutorialTime(long remainingMillis) {
-        tutorial.showRemainingTime(remainingMillis);
+        tutorialView.showRemainingTime(remainingMillis);
     }
 }

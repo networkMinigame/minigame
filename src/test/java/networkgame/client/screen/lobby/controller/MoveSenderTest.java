@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test;
 
 class MoveSenderTest {
 
-    private final List<ClientMsg> sent = new ArrayList<>();
-    private final MoveSender moveSender = new MoveSender(sent::add);
+    private final List<ClientMsg> sentMessages = new ArrayList<>();
+    private final MoveSender moveSender = new MoveSender(sentMessages::add);
 
     @Test
     @DisplayName("처음 넌긴 위치는 MOVE로 보낸다")
@@ -25,7 +25,7 @@ class MoveSenderTest {
         moveSender.sendIfChanged(player);
 
         // then
-        assertThat(sent).containsExactly(new ClientMsg.Move(300, 400, Direction.DOWN));
+        assertThat(sentMessages).containsExactly(new ClientMsg.Move(300, 400, Direction.DOWN));
     }
 
     @Test
@@ -34,13 +34,13 @@ class MoveSenderTest {
         // given
         Player player = new Player(0, "모카", 0, 300, 400, Direction.DOWN, false, false);
         moveSender.sendIfChanged(player);
-        sent.clear();
+        sentMessages.clear();
 
         // when
         moveSender.sendIfChanged(new Player(0, "모카", 0, 300, 400, Direction.DOWN, false, false));
 
         // then
-        assertThat(sent).isEmpty();
+        assertThat(sentMessages).isEmpty();
     }
 
     @Test
@@ -49,12 +49,12 @@ class MoveSenderTest {
         // given
         Player player = new Player(0, "모카", 0, 300, 400, Direction.DOWN, false, false);
         moveSender.sendIfChanged(player);
-        sent.clear();
+        sentMessages.clear();
 
         // when
         moveSender.sendIfChanged(new Player(0, "모카", 0, 300, 400, Direction.LEFT, false, false));
 
         // then
-        assertThat(sent).containsExactly(new ClientMsg.Move(300, 400, Direction.LEFT));
+        assertThat(sentMessages).containsExactly(new ClientMsg.Move(300, 400, Direction.LEFT));
     }
 }

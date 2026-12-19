@@ -18,18 +18,18 @@ public final class LobbyButtons {
     // 버튼과 창 가장자리 사이 여백.
     private static final int MARGIN = 16;
 
-    private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, MARGIN, MARGIN));
+    private final JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, MARGIN, MARGIN));
     private final JButton readyButton;
     private final JButton startButton;
-    private final Icon readyNormal;
-    private final Icon readyHover;
-    private final Icon readyPressed;
+    private final Icon readyNormalIcon;
+    private final Icon readyHoverIcon;
+    private final Icon readyPressedIcon;
 
     public LobbyButtons(LobbyAssets assets, Runnable onReady, Runnable onStart) {
         ButtonImages ready = assets.readyButton();
-        readyNormal = new ImageIcon(ready.normal());
-        readyHover = new ImageIcon(ready.hover());
-        readyPressed = new ImageIcon(ready.pressed());
+        readyNormalIcon = new ImageIcon(ready.normal());
+        readyHoverIcon = new ImageIcon(ready.hover());
+        readyPressedIcon = new ImageIcon(ready.pressed());
         readyButton = ImageButtons.create(ready, () -> {
             holdReadyPressed();
             onReady.run();
@@ -37,14 +37,14 @@ public final class LobbyButtons {
         startButton = ImageButtons.create(assets.startButton(), onStart);
         startButton.setDisabledIcon(new ImageIcon(assets.startButtonDisabled()));
         // 배경을 칠하지 않아 버튼 뒤로 지도가 보인다.
-        panel.setOpaque(false);
-        panel.add(readyButton);
-        panel.add(startButton);
+        buttonPanel.setOpaque(false);
+        buttonPanel.add(readyButton);
+        buttonPanel.add(startButton);
         hide();
     }
 
     public JComponent view() {
-        return panel;
+        return buttonPanel;
     }
 
     /** 방장 화면. {@code enabled}가 {@code false}면 회색 그림으로 보이고 눌리지 않는다. */
@@ -58,14 +58,14 @@ public final class LobbyButtons {
     public void showReady(boolean ready) {
         startButton.setVisible(false);
         readyButton.setVisible(true);
-        readyButton.setIcon(ready ? readyPressed : readyNormal);
-        readyButton.setRolloverIcon(ready ? readyPressed : readyHover);
+        readyButton.setIcon(ready ? readyPressedIcon : readyNormalIcon);
+        readyButton.setRolloverIcon(ready ? readyPressedIcon : readyHoverIcon);
     }
 
     // 손을 뗀 뒤 READY_STATE가 올 때까지 마우스를 올린 그림이 잠깐 보여 번쩍인다. 응답이 오면 showReady가 다시 정한다.
     private void holdReadyPressed() {
-        readyButton.setIcon(readyPressed);
-        readyButton.setRolloverIcon(readyPressed);
+        readyButton.setIcon(readyPressedIcon);
+        readyButton.setRolloverIcon(readyPressedIcon);
     }
 
     /** 두 버튼을 모두 숨긴다. 방장을 알기 전이나 경기 화면으로 넘어갈 때 부른다. */

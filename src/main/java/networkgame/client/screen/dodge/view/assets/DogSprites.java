@@ -6,26 +6,28 @@ import java.util.Map;
 import networkgame.protocol.Direction;
 
 public final class DogSprites {
-    private final Map<Direction, BufferedImage> ready;
-    private final Map<Direction, List<BufferedImage>> run;
+    private final Map<Direction, BufferedImage> readySpritesByDirection;
+    private final Map<Direction, List<BufferedImage>> runFramesByDirection;
 
-    DogSprites(Map<Direction, BufferedImage> ready, Map<Direction, List<BufferedImage>> run) {
-        this.ready = Map.copyOf(ready);
-        this.run = Map.copyOf(run);
+    DogSprites(
+            Map<Direction, BufferedImage> readySpritesByDirection,
+            Map<Direction, List<BufferedImage>> runFramesByDirection) {
+        this.readySpritesByDirection = Map.copyOf(readySpritesByDirection);
+        this.runFramesByDirection = Map.copyOf(runFramesByDirection);
     }
 
     public boolean supports(Direction direction) {
-        return ready.containsKey(direction);
+        return readySpritesByDirection.containsKey(direction);
     }
 
     public BufferedImage ready(Direction direction) {
         requireSupportedDirection(direction);
-        return ready.get(direction);
+        return readySpritesByDirection.get(direction);
     }
 
     public BufferedImage runFrame(Direction direction, long tick) {
         requireSupportedDirection(direction);
-        List<BufferedImage> frames = run.get(direction);
+        List<BufferedImage> frames = runFramesByDirection.get(direction);
         return frames.get(Math.floorMod(tick, frames.size()));
     }
 

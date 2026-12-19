@@ -32,32 +32,33 @@ class LobbyControllerTest {
     private static final List<PlayerInfo> TWO_PLAYERS = List.of(
             new PlayerInfo(0, "모카", 0, 836, 470, Direction.DOWN), new PlayerInfo(1, "구름", 1, 956, 470, Direction.DOWN));
 
-    private static LobbyAssets assets;
-    private static CatAssets cats;
-    private LobbyController controller;
+    private static LobbyAssets lobbyAssets;
+    private static CatAssets catAssets;
+    private LobbyController lobbyController;
     private JButton readyButton;
     private JButton startButton;
-    private final List<Effect> played = new ArrayList<>();
-    private final List<ClientMsg> sent = new ArrayList<>();
+    private final List<Effect> playedEffects = new ArrayList<>();
+    private final List<ClientMsg> sentMessages = new ArrayList<>();
 
     @BeforeAll
     static void loadAssets() throws IOException {
-        assets = LobbyAssetLoader.load();
-        cats = CatAssets.load();
+        lobbyAssets = LobbyAssetLoader.load();
+        catAssets = CatAssets.load();
     }
 
     // static 필드는 클래스가 끝나도 남아서, 큰 그림을 다음 테스트 클래스까지 들고 가지 않게 놓아 준다.
     @AfterAll
     static void releaseAssets() {
-        assets = null;
-        cats = null;
+        lobbyAssets = null;
+        catAssets = null;
     }
 
     @BeforeEach
     void createLobby() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            controller = new LobbyController(assets, cats, LobbyWalkArea.standard(), sent::add, played::add);
-            JPanel content = (JPanel) controller.view();
+            lobbyController = new LobbyController(
+                    lobbyAssets, catAssets, LobbyWalkArea.standard(), sentMessages::add, playedEffects::add);
+            JPanel content = (JPanel) lobbyController.view();
             JPanel lobby = (JPanel) ((BorderLayout) content.getLayout()).getLayoutComponent(BorderLayout.CENTER);
             JPanel south = (JPanel) ((BorderLayout) lobby.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
             readyButton = (JButton) south.getComponent(0);
@@ -76,7 +77,7 @@ class LobbyControllerTest {
         receive(new ServerMsg.ReadyState(0, List.of(0)));
 
         // then
-        assertThat(played).containsExactly(Effect.WOOD_CLICK);
+        assertThat(playedEffects).containsExactly(Effect.WOOD_CLICK);
     }
 
     @Test
@@ -91,7 +92,7 @@ class LobbyControllerTest {
         receive(ready, ready, cancelled, cancelled);
 
         // then
-        assertThat(played).containsExactly(Effect.READY, Effect.CANCEL_READY);
+        assertThat(playedEffects).containsExactly(Effect.READY, Effect.CANCEL_READY);
     }
 
     @Test
@@ -104,7 +105,7 @@ class LobbyControllerTest {
         receive(new ServerMsg.ReadyState(0, List.of(0)), new ServerMsg.ReadyState(0, List.of(0, 1)));
 
         // then
-        assertThat(played).isEmpty();
+        assertThat(playedEffects).isEmpty();
     }
 
     @Test
@@ -119,7 +120,7 @@ class LobbyControllerTest {
         SwingUtilities.invokeAndWait(() -> startButton.doClick(0));
 
         // then
-        assertThat(played).containsExactly(Effect.WOOD_CLICK);
+        assertThat(playedEffects).containsExactly(Effect.WOOD_CLICK);
     }
 
     @Test
@@ -145,7 +146,7 @@ class LobbyControllerTest {
         SwingUtilities.invokeAndWait(startButton::doClick);
 
         // then
-        assertThat(sent).containsExactly(new ClientMsg.StartRequest());
+        assertThat(sentMessages).containsExactly(new ClientMsg.StartRequest());
     }
 
     @Test
@@ -172,7 +173,7 @@ class LobbyControllerTest {
         SwingUtilities.invokeAndWait(readyButton::doClick);
 
         // then
-        assertThat(sent).containsExactly(new ClientMsg.Ready(true));
+        assertThat(sentMessages).containsExactly(new ClientMsg.Ready(true));
     }
 
     @Test
@@ -183,7 +184,8 @@ class LobbyControllerTest {
 
         // then
         SwingUtilities.invokeAndWait(() -> {
-            assertThat(iconImage(readyButton)).isSameAs(assets.readyButton().pressed());
+            assertThat(iconImage(readyButton))
+                    .isSameAs(lobbyAssets.readyButton().pressed());
             assertThat(startButton.isVisible()).isFalse();
         });
     }
@@ -199,9 +201,10 @@ class LobbyControllerTest {
 
         // then
         SwingUtilities.invokeAndWait(() -> {
-            assertThat(iconImage(readyButton)).isSameAs(assets.readyButton().pressed());
+            assertThat(iconImage(readyButton))
+                    .isSameAs(lobbyAssets.readyButton().pressed());
             assertThat(((ImageIcon) readyButton.getRolloverIcon()).getImage())
-                    .isSameAs(assets.readyButton().pressed());
+                    .isSameAs(lobbyAssets.readyButton().pressed());
         });
     }
 
@@ -215,7 +218,7 @@ class LobbyControllerTest {
         SwingUtilities.invokeAndWait(readyButton::doClick);
 
         // then
-        assertThat(sent).containsExactly(new ClientMsg.Ready(false));
+        assertThat(sentMessages).containsExactly(new ClientMsg.Ready(false));
     }
 
     @Test
@@ -229,7 +232,7 @@ class LobbyControllerTest {
         SwingUtilities.invokeAndWait(readyButton::doClick);
 
         // then
-        assertThat(sent).containsExactly(new ClientMsg.Ready(true), new ClientMsg.Ready(false));
+        assertThat(sentMessages).containsExactly(new ClientMsg.Ready(true), new ClientMsg.Ready(false));
     }
 
     @Test
@@ -245,7 +248,7 @@ class LobbyControllerTest {
         SwingUtilities.invokeAndWait(readyButton::doClick);
 
         // then
-        assertThat(sent)
+        assertThat(sentMessages)
                 .containsExactly(new ClientMsg.Ready(true), new ClientMsg.Ready(false), new ClientMsg.Ready(true));
     }
 
@@ -271,7 +274,7 @@ class LobbyControllerTest {
     void keepsButtonsHiddenAfterDeactivated() throws Exception {
         // given
         receive(new ServerMsg.Welcome(0, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0, 1)));
-        SwingUtilities.invokeAndWait(controller::deactivate);
+        SwingUtilities.invokeAndWait(lobbyController::deactivate);
 
         // when
         receive(new ServerMsg.ReadyState(0, List.of(0, 1)));
@@ -285,14 +288,14 @@ class LobbyControllerTest {
     void showsButtonsAgainAfterLoadingCancelled() throws Exception {
         // given
         receive(new ServerMsg.Welcome(0, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0, 1)));
-        SwingUtilities.invokeAndWait(controller::deactivate);
+        SwingUtilities.invokeAndWait(lobbyController::deactivate);
 
         // when
         receive(new ServerMsg.LoadingCancelled(1), new ServerMsg.ReadyState(0, List.of(0)));
 
         // then
         SwingUtilities.invokeAndWait(() -> {
-            assertThat(controller.windowTitle()).isEqualTo("미니게임 · 로비");
+            assertThat(lobbyController.windowTitle()).isEqualTo("미니게임 · 로비");
             assertThat(startButton.isVisible()).isTrue();
             assertThat(startButton.isEnabled()).isFalse();
         });
@@ -305,14 +308,14 @@ class LobbyControllerTest {
         receive(new ServerMsg.Welcome(1, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0)));
         SwingUtilities.invokeAndWait(readyButton::doClick);
         receive(new ServerMsg.ReadyState(0, List.of(0, 1)));
-        SwingUtilities.invokeAndWait(controller::deactivate);
+        SwingUtilities.invokeAndWait(lobbyController::deactivate);
         receive(new ServerMsg.LoadingCancelled(1), new ServerMsg.ReadyState(0, List.of(0)));
 
         // when
         SwingUtilities.invokeAndWait(readyButton::doClick);
 
         // then
-        assertThat(sent).containsExactly(new ClientMsg.Ready(true), new ClientMsg.Ready(true));
+        assertThat(sentMessages).containsExactly(new ClientMsg.Ready(true), new ClientMsg.Ready(true));
     }
 
     @Test
@@ -322,7 +325,7 @@ class LobbyControllerTest {
         receive(new ServerMsg.Welcome(0, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0, 1)));
 
         // when
-        SwingUtilities.invokeAndWait(controller::deactivate);
+        SwingUtilities.invokeAndWait(lobbyController::deactivate);
 
         // then
         SwingUtilities.invokeAndWait(() -> {
@@ -339,7 +342,7 @@ class LobbyControllerTest {
 
         // when
         AtomicInteger localPlayerId = new AtomicInteger();
-        SwingUtilities.invokeAndWait(() -> localPlayerId.set(controller.localPlayerId()));
+        SwingUtilities.invokeAndWait(() -> localPlayerId.set(lobbyController.localPlayerId()));
 
         // then
         assertThat(localPlayerId).hasValue(1);
@@ -352,7 +355,7 @@ class LobbyControllerTest {
         PlayerInfo localPlayer = TWO_PLAYERS.getFirst();
         PlayerInfo replacement = new PlayerInfo(2, "나비", 2, 956, 470, Direction.DOWN);
         receive(new ServerMsg.Welcome(localPlayer.id(), TWO_PLAYERS));
-        SwingUtilities.invokeAndWait(controller::deactivate);
+        SwingUtilities.invokeAndWait(lobbyController::deactivate);
 
         // when
         receive(
@@ -371,17 +374,17 @@ class LobbyControllerTest {
         ClientMsg.Move lobbyPosition = new ClientMsg.Move(localPlayer.x(), localPlayer.y(), localPlayer.direction());
         receive(new ServerMsg.Welcome(localPlayer.id(), TWO_PLAYERS));
         SwingUtilities.invokeAndWait(() -> {
-            controller.sendPendingInput(Set.of());
-            controller.deactivate();
+            lobbyController.sendPendingInput(Set.of());
+            lobbyController.deactivate();
         });
-        sent.clear();
+        sentMessages.clear();
 
         // when
         receive(new ServerMsg.LobbyReturned(TWO_PLAYERS));
-        SwingUtilities.invokeAndWait(() -> controller.sendPendingInput(Set.of()));
+        SwingUtilities.invokeAndWait(() -> lobbyController.sendPendingInput(Set.of()));
 
         // then
-        assertThat(sent).containsExactly(lobbyPosition);
+        assertThat(sentMessages).containsExactly(lobbyPosition);
     }
 
     @Test
@@ -391,26 +394,26 @@ class LobbyControllerTest {
         PlayerInfo local = TWO_PLAYERS.getFirst();
         receive(new ServerMsg.Welcome(local.id(), TWO_PLAYERS));
         SwingUtilities.invokeAndWait(() -> {
-            controller.sendPendingInput(Set.of());
-            controller.deactivate();
+            lobbyController.sendPendingInput(Set.of());
+            lobbyController.deactivate();
         });
-        sent.clear();
+        sentMessages.clear();
 
         // when
         receive(new ServerMsg.LoadingCancelled(1));
         SwingUtilities.invokeAndWait(() -> {
-            controller.sendPendingInput(Set.of());
-            controller.sendPendingInput(Set.of());
+            lobbyController.sendPendingInput(Set.of());
+            lobbyController.sendPendingInput(Set.of());
         });
 
         // then
-        assertThat(sent).containsExactly(new ClientMsg.Move(local.x(), local.y(), local.direction()));
+        assertThat(sentMessages).containsExactly(new ClientMsg.Move(local.x(), local.y(), local.direction()));
     }
 
     private void receive(ServerMsg... messages) throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             for (ServerMsg message : messages) {
-                controller.handleServerMessage(message);
+                lobbyController.handleServerMessage(message);
             }
         });
     }

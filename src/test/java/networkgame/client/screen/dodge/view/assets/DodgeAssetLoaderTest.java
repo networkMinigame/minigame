@@ -23,8 +23,8 @@ class DodgeAssetLoaderTest {
         DodgeAssets assets = DodgeAssetLoader.load();
 
         // then
-        assertThat(assets.arena()).isNotNull();
-        assertThat(assets.dogs().ready(Direction.DOWN)).isNotNull();
+        assertThat(assets.arenaImage()).isNotNull();
+        assertThat(assets.dogSprites().ready(Direction.DOWN)).isNotNull();
     }
 
     @Test

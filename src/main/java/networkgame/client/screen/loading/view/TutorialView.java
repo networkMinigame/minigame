@@ -17,19 +17,19 @@ import networkgame.protocol.LoadingTiming;
 public final class TutorialView extends JPanel {
     private static final Color INK = new Color(45, 33, 25);
     private static final Color PAPER = new Color(248, 244, 237);
-    private final JLabel countdown = new JLabel("", SwingConstants.CENTER);
+    private final JLabel countdownLabel = new JLabel("", SwingConstants.CENTER);
 
     public TutorialView(BufferedImage image) {
         super(new BorderLayout(0, 8));
         Objects.requireNonNull(image, "경기 튜토리얼 이미지가 필요합니다.");
         setBackground(PAPER);
         setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
-        countdown.setOpaque(true);
-        countdown.setBackground(INK);
-        countdown.setForeground(Color.WHITE);
-        countdown.setFont(countdown.getFont().deriveFont(Font.BOLD, 26f));
-        countdown.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
-        add(countdown, BorderLayout.NORTH);
+        countdownLabel.setOpaque(true);
+        countdownLabel.setBackground(INK);
+        countdownLabel.setForeground(Color.WHITE);
+        countdownLabel.setFont(countdownLabel.getFont().deriveFont(Font.BOLD, 26f));
+        countdownLabel.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        add(countdownLabel, BorderLayout.NORTH);
         JPanel illustration = new JPanel() {
             @Override
             protected void paintComponent(Graphics graphics) {
@@ -56,6 +56,6 @@ public final class TutorialView extends JPanel {
     public void showRemainingTime(long remainingMillis) {
         long seconds = Math.ceilDiv(remainingMillis, 1_000);
         String label = seconds == 0 ? "다른 참가자 준비 대기 중" : "경기 시작까지 " + seconds + "초";
-        if (!label.equals(countdown.getText())) countdown.setText(label);
+        if (!label.equals(countdownLabel.getText())) countdownLabel.setText(label);
     }
 }

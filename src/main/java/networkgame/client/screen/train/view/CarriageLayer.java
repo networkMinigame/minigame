@@ -18,8 +18,8 @@ final class CarriageLayer {
     private static final long CAMERA_SETTLE_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
 
     private final TrainAssets trainAssets;
-    private List<PassengerState> passengers = List.of();
-    private List<PassengerSprite> sprites = List.of();
+    private List<PassengerState> passengerStates = List.of();
+    private List<PassengerSprite> passengerSprites = List.of();
     private double previousCameraX = Double.NaN;
     private AffineTransform previousTransform;
     private long lastViewChangeNanos;
@@ -30,10 +30,10 @@ final class CarriageLayer {
     }
 
     void updatePassengerLayoutIfChanged(List<PassengerState> nextPassengers) {
-        if (passengers.equals(nextPassengers)) return;
+        if (passengerStates.equals(nextPassengers)) return;
 
-        passengers = List.copyOf(nextPassengers);
-        sprites = preparePassengerSprites(passengers);
+        passengerStates = List.copyOf(nextPassengers);
+        passengerSprites = preparePassengerSprites(passengerStates);
         cachedBackground = null;
     }
 
@@ -114,8 +114,8 @@ final class CarriageLayer {
     }
 
     private void drawCarriageAndPassengers(Graphics2D scene) {
-        scene.drawImage(trainAssets.carriage(), 0, 0, null);
-        for (PassengerSprite sprite : sprites) sprite.draw(scene);
+        scene.drawImage(trainAssets.carriageImage(), 0, 0, null);
+        for (PassengerSprite sprite : passengerSprites) sprite.draw(scene);
     }
 
     private List<PassengerSprite> preparePassengerSprites(List<PassengerState> passengers) {

@@ -6,7 +6,7 @@ import networkgame.client.screen.dodge.model.DodgePlayer;
 import networkgame.game.dodge.DodgeArena;
 
 /** 한 프레임에서 목숨 표시와 캐릭터 이름표가 공유하는 패널 배치다. */
-record DodgeLivesPanel(DodgePlayer player, Rectangle bounds, int diameter) {
+record DodgeLivesPanel(DodgePlayer dodgePlayer, Rectangle bounds, int diameter) {
     private static final int MIN_CIRCLE_DIAMETER = 8;
     private static final int MAX_CIRCLE_DIAMETER = 24;
     private static final int WINDOW_DIVISOR = 40;

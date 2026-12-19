@@ -12,10 +12,10 @@ public final class LobbyMovement {
     // 한 프레임(16ms)에 움직이는 거리, 지도 픽셀 단위라 초당 약 300px이다.
     static final double STEP = 5;
 
-    private final LobbyWalkArea walkArea;
+    private final LobbyWalkArea lobbyWalkArea;
 
-    public LobbyMovement(LobbyWalkArea walkArea) {
-        this.walkArea = walkArea;
+    public LobbyMovement(LobbyWalkArea lobbyWalkArea) {
+        this.lobbyWalkArea = lobbyWalkArea;
     }
 
     public Player moveOneFrame(Player player, Set<Direction> pressed) {
@@ -29,8 +29,8 @@ public final class LobbyMovement {
 
     private Player moveWithBounds(Player player, Offset offset) {
         double step = STEP / offset.length();
-        double x = walkArea.clampX(player.x() + offset.dx() * step);
-        double y = walkArea.clampY(player.y() + offset.dy() * step);
+        double x = lobbyWalkArea.clampX(player.x() + offset.dx() * step);
+        double y = lobbyWalkArea.clampY(player.y() + offset.dy() * step);
 
         return player.moveTo(x, y, offset.facing());
     }

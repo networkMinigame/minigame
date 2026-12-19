@@ -13,13 +13,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class CarriageLayerTest {
-    private final BufferedImage image = new BufferedImage(80, 45, BufferedImage.TYPE_INT_RGB);
-    private final Graphics2D cell = image.createGraphics();
-    private final CarriageLayer layer = new CarriageLayer(new TrainAssets(image, image, image, List.of()));
+    private final BufferedImage backgroundImage = new BufferedImage(80, 45, BufferedImage.TYPE_INT_RGB);
+    private final Graphics2D cellGraphics = backgroundImage.createGraphics();
+    private final CarriageLayer carriageLayer =
+            new CarriageLayer(new TrainAssets(backgroundImage, backgroundImage, backgroundImage, List.of()));
 
     @AfterEach
     void disposeCell() {
-        cell.dispose();
+        cellGraphics.dispose();
     }
 
     @Test
@@ -34,7 +35,7 @@ class CarriageLayerTest {
         for (int millis = 0; millis < 1_000; millis += frameIntervalMillis) {
             int cameraX = millis / movementIntervalMillis;
             prepareAt(cameraX, millis);
-            if (layer.hasCachedBackground()) {
+            if (carriageLayer.hasCachedBackground()) {
                 cachedFrames.add(millis);
             }
         }
@@ -52,15 +53,15 @@ class CarriageLayerTest {
 
         // when
         prepareAt(10, 179);
-        boolean beforeSettling = layer.hasCachedBackground();
+        boolean beforeSettling = carriageLayer.hasCachedBackground();
         prepareAt(10, 180);
-        boolean afterSettling = layer.hasCachedBackground();
+        boolean afterSettling = carriageLayer.hasCachedBackground();
         prepareAt(11, 181);
 
         // then
         assertThat(beforeSettling).isFalse();
         assertThat(afterSettling).isTrue();
-        assertThat(layer.hasCachedBackground()).isFalse();
+        assertThat(carriageLayer.hasCachedBackground()).isFalse();
     }
 
     @Test
@@ -71,20 +72,20 @@ class CarriageLayerTest {
         prepareAt(20, 100);
 
         // when
-        cell.scale(0.75, 0.75);
+        cellGraphics.scale(0.75, 0.75);
         prepareAt(20, 200);
-        boolean onResize = layer.hasCachedBackground();
+        boolean onResize = carriageLayer.hasCachedBackground();
         prepareAt(20, 216);
-        boolean nextFrame = layer.hasCachedBackground();
+        boolean nextFrame = carriageLayer.hasCachedBackground();
         prepareAt(20, 300);
 
         // then
         assertThat(onResize).isFalse();
         assertThat(nextFrame).isFalse();
-        assertThat(layer.hasCachedBackground()).isTrue();
+        assertThat(carriageLayer.hasCachedBackground()).isTrue();
     }
 
     private void prepareAt(double cameraX, long millis) {
-        layer.prepareBackgroundCache(cell, cameraX, TimeUnit.MILLISECONDS.toNanos(millis));
+        carriageLayer.prepareBackgroundCache(cellGraphics, cameraX, TimeUnit.MILLISECONDS.toNanos(millis));
     }
 }

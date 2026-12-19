@@ -27,7 +27,7 @@ public final class LobbyState {
     // 다른 플레이어의 MOVED가 이만큼 끊기면 멈춘 것으로 본다. 서버 tick(33ms) 세 번 정도이다.
     static final long REMOTE_IDLE_MILLS = 100;
 
-    private final Map<Integer, Long> lastMovedMills = new HashMap<>();
+    private final Map<Integer, Long> lastMovedMillisByPlayerId = new HashMap<>();
 
     public void welcome(int localPlayerId, List<PlayerInfo> playerInfos) {
         this.localPlayerId = localPlayerId;
@@ -37,7 +37,7 @@ public final class LobbyState {
     /** 서버의 로비 명단과 위치로 화면 상태를 다시 채운다. */
     public void resetPlayers(List<PlayerInfo> playerInfos) {
         players.clear();
-        lastMovedMills.clear();
+        lastMovedMillisByPlayerId.clear();
         for (PlayerInfo playerInfo : playerInfos) {
             save(Player.from(playerInfo));
         }
@@ -57,7 +57,7 @@ public final class LobbyState {
         }
 
         moveTo(playerId, x, y, direction);
-        lastMovedMills.put(playerId, nowMillis);
+        lastMovedMillisByPlayerId.put(playerId, nowMillis);
     }
 
     /**
@@ -90,7 +90,7 @@ public final class LobbyState {
     /** 플레이어 한 명을 목록에서 뺀다. 목록에 없는 {@code playerId}면 아무것도 하지 않는다. */
     public void removeByPlayerId(int playerId) {
         players.remove(playerId);
-        lastMovedMills.remove(playerId);
+        lastMovedMillisByPlayerId.remove(playerId);
     }
 
     /**
@@ -128,14 +128,14 @@ public final class LobbyState {
     }
 
     public void stopIdleRemotePlayers(long nowMillis) {
-        List<Integer> idlePlayerIds = lastMovedMills.entrySet().stream()
+        List<Integer> idlePlayerIds = lastMovedMillisByPlayerId.entrySet().stream()
                 .filter(entry -> nowMillis - entry.getValue() >= REMOTE_IDLE_MILLS)
                 .map(Map.Entry::getKey)
                 .toList();
 
         for (Integer idlePlayerId : idlePlayerIds) {
             players.computeIfPresent(idlePlayerId, (id, player) -> player.stop());
-            lastMovedMills.remove(idlePlayerId);
+            lastMovedMillisByPlayerId.remove(idlePlayerId);
         }
     }
 }

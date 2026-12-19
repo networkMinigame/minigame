@@ -43,16 +43,16 @@ public final class LobbyView extends JPanel {
             new BasicStroke(3.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
 
     // 그릴 때마다 부른다. 부를 때마다 그 시점의 목록 복사본을 돌려준다.
-    private final Supplier<List<Player>> players;
-    private final LobbyAssets assets;
-    private final CatAssets cats;
-    private final StaticBackground background = new StaticBackground();
+    private final Supplier<List<Player>> playerSupplier;
+    private final LobbyAssets lobbyAssets;
+    private final CatAssets catAssets;
+    private final StaticBackground staticBackground = new StaticBackground();
     private long animationTick;
 
-    public LobbyView(Supplier<List<Player>> players, LobbyAssets assets, CatAssets cats) {
-        this.players = players;
-        this.assets = assets;
-        this.cats = cats;
+    public LobbyView(Supplier<List<Player>> playerSupplier, LobbyAssets lobbyAssets, CatAssets catAssets) {
+        this.playerSupplier = playerSupplier;
+        this.lobbyAssets = lobbyAssets;
+        this.catAssets = catAssets;
         setBackground(LobbyStyle.INK);
         setPreferredSize(PREFERRED_SIZE);
     }
@@ -68,11 +68,11 @@ public final class LobbyView extends JPanel {
         if (getWidth() <= 0 || getHeight() <= 0) {
             return;
         }
-        LobbyViewport viewport = LobbyViewport.fitToWindow(getWidth(), getHeight(), assets.map());
+        LobbyViewport viewport = LobbyViewport.fitToWindow(getWidth(), getHeight(), lobbyAssets.map());
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
             configureRendering(canvas);
-            background.paint(canvas, this, base -> drawMap(base, viewport));
+            staticBackground.paint(canvas, this, base -> drawMap(base, viewport));
             viewport.applyTo(canvas);
             drawPlayers(canvas);
         } finally {
@@ -87,16 +87,18 @@ public final class LobbyView extends JPanel {
 
     private void drawMap(Graphics2D canvas, LobbyViewport viewport) {
         viewport.applyTo(canvas);
-        canvas.drawImage(assets.map(), 0, 0, null);
+        canvas.drawImage(lobbyAssets.map(), 0, 0, null);
     }
 
     // 앞(아래)에 선 고양이가 뒤 고양이를 가리도록 y가 작은 순서대로 그린다.
     private void drawPlayers(Graphics2D canvas) {
         canvas.setFont(getFont().deriveFont(Font.BOLD, NAME_FONT_SIZE));
-        players.get().stream().sorted(Comparator.comparingDouble(Player::y)).forEach(player -> {
-            drawSprite(canvas, player);
-            drawNameLabel(canvas, player);
-        });
+        playerSupplier.get().stream()
+                .sorted(Comparator.comparingDouble(Player::y))
+                .forEach(player -> {
+                    drawSprite(canvas, player);
+                    drawNameLabel(canvas, player);
+                });
     }
 
     // 좌표가 고양이 발밑 가운데라서 그림의 왼쪽 위는 (x - 반 폭, y - 높이)다.
@@ -105,7 +107,7 @@ public final class LobbyView extends JPanel {
         int x = (int) Math.round(player.x());
         int y = (int) Math.round(player.y());
         canvas.drawImage(
-                cats.sprite(
+                catAssets.sprite(
                         player.character(), player.direction(), player.walking(), animationTick / FRAMES_PER_SPRITE),
                 x - size / 2,
                 y - size,
@@ -136,7 +138,7 @@ public final class LobbyView extends JPanel {
 
     private int availableLabelWidth(boolean ready) {
         int markWidth = ready ? ReadyCheckMark.GAP_FROM_LABEL + ReadyCheckMark.CIRCLE_DIAMETER : 0;
-        return assets.map().getWidth() - markWidth;
+        return lobbyAssets.map().getWidth() - markWidth;
     }
 
     private String fitNameToLabel(String name, FontMetrics metrics, int availableWidth) {

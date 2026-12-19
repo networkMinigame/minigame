@@ -25,21 +25,21 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class DodgeControllerTest {
-    private static DogSprites dogs;
+    private static DogSprites dogSprites;
 
     @BeforeAll
     static void loadDogs() throws Exception {
-        dogs = DodgeAssetLoader.load().dogs();
+        dogSprites = DodgeAssetLoader.load().dogSprites();
     }
 
     // static 필드는 클래스가 끝나도 남아서, 큰 그림을 다음 테스트 클래스까지 들고 가지 않게 놓아 준다.
     @AfterAll
     static void releaseDogs() {
-        dogs = null;
+        dogSprites = null;
     }
 
     private static DodgeAssets assets(BufferedImage background) {
-        return new DodgeAssets(background, dogs, List.of(), background);
+        return new DodgeAssets(background, dogSprites, List.of(), background);
     }
 
     private static DodgeController audibleGame(List<Effect> played) {
@@ -113,18 +113,18 @@ class DodgeControllerTest {
                 List.of(new GamePlayerInfo(0, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5)));
         List<Integer> drawnCharacters = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = new DodgeController(
+            DodgeController dodgeController = new DodgeController(
                     assets(background),
                     (character, direction) -> {
                         drawnCharacters.add(character);
                         return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
                     },
                     serverMsg -> {});
-            controller.handleServerMessage(start);
+            dodgeController.handleServerMessage(start);
 
             // when
-            controller.handleServerMessage(new ServerMsg.Left(0));
-            render(controller);
+            dodgeController.handleServerMessage(new ServerMsg.Left(0));
+            render(dodgeController);
         });
 
         // then
@@ -140,19 +140,19 @@ class DodgeControllerTest {
                 List.of(new GamePlayerInfo(0, "Dong9", 2, 1.5, 1.5), new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5)));
         List<Integer> drawnCharacters = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = new DodgeController(
+            DodgeController dodgeController = new DodgeController(
                     assets(background),
                     (character, direction) -> {
                         drawnCharacters.add(character);
                         return new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
                     },
                     serverMsg -> {});
-            controller.handleServerMessage(start);
-            controller.handleServerMessage(new ServerMsg.Left(0));
+            dodgeController.handleServerMessage(start);
+            dodgeController.handleServerMessage(new ServerMsg.Left(0));
 
             // when
-            controller.handleServerMessage(start);
-            render(controller);
+            dodgeController.handleServerMessage(start);
+            render(dodgeController);
         });
 
         // then
@@ -166,7 +166,7 @@ class DodgeControllerTest {
         BufferedImage background = new BufferedImage(1000, 600, BufferedImage.TYPE_INT_ARGB);
         List<Integer> drawnCharacters = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = new DodgeController(
+            DodgeController dodgeController = new DodgeController(
                     assets(background),
                     (character, direction) -> {
                         drawnCharacters.add(character);
@@ -175,7 +175,7 @@ class DodgeControllerTest {
                     serverMsg -> {});
 
             // when
-            render(controller);
+            render(dodgeController);
         });
 
         // then
@@ -188,13 +188,13 @@ class DodgeControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createController(sent);
-            controller.handleServerMessage(new ServerMsg.Start(List.of()));
-            controller.updateFrame(Set.of());
+            DodgeController dodgeController = createController(sent);
+            dodgeController.handleServerMessage(new ServerMsg.Start(List.of()));
+            dodgeController.updateFrame(Set.of());
             List<ClientMsg> beforeSendCycle = List.copyOf(sent);
 
             // when
-            controller.sendPendingInput(Set.of(Direction.RIGHT));
+            dodgeController.sendPendingInput(Set.of(Direction.RIGHT));
 
             // then
             assertThat(beforeSendCycle).isEmpty();
@@ -208,11 +208,11 @@ class DodgeControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createController(sent);
-            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            DodgeController dodgeController = createController(sent);
+            dodgeController.handleServerMessage(new ServerMsg.Start(List.of()));
 
             // when
-            controller.sendPendingInput(Set.of(Direction.RIGHT, Direction.UP));
+            dodgeController.sendPendingInput(Set.of(Direction.RIGHT, Direction.UP));
 
             // then
             assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of(Direction.RIGHT, Direction.UP)));
@@ -225,14 +225,14 @@ class DodgeControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createController(sent);
-            controller.handleServerMessage(new ServerMsg.Start(List.of()));
-            controller.sendPendingInput(Set.of(Direction.RIGHT));
+            DodgeController dodgeController = createController(sent);
+            dodgeController.handleServerMessage(new ServerMsg.Start(List.of()));
+            dodgeController.sendPendingInput(Set.of(Direction.RIGHT));
             sent.clear();
 
             // when
-            controller.sendPendingInput(Set.of());
-            controller.sendPendingInput(Set.of());
+            dodgeController.sendPendingInput(Set.of());
+            dodgeController.sendPendingInput(Set.of());
 
             // then
             assertThat(sent).containsExactly(new ClientMsg.GameMoveInput(Set.of()));
@@ -245,10 +245,10 @@ class DodgeControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createController(sent);
+            DodgeController dodgeController = createController(sent);
 
             // when
-            controller.sendPendingInput(Set.of(Direction.RIGHT));
+            dodgeController.sendPendingInput(Set.of(Direction.RIGHT));
 
             // then
             assertThat(sent).isEmpty();
@@ -261,14 +261,14 @@ class DodgeControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             // given
             List<ClientMsg> sent = new ArrayList<>();
-            DodgeController controller = createController(sent);
-            controller.handleServerMessage(new ServerMsg.Start(List.of()));
+            DodgeController dodgeController = createController(sent);
+            dodgeController.handleServerMessage(new ServerMsg.Start(List.of()));
             Set<Direction> pressed = EnumSet.of(Direction.RIGHT);
-            controller.sendPendingInput(pressed);
+            dodgeController.sendPendingInput(pressed);
 
             // when
             pressed.clear();
-            controller.sendPendingInput(pressed);
+            dodgeController.sendPendingInput(pressed);
 
             // then
             assertThat(sent)
@@ -284,15 +284,15 @@ class DodgeControllerTest {
         // given
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = createController(sent);
+            DodgeController dodgeController = createController(sent);
 
             // when
-            controller.handleServerMessage(new ServerMsg.Start(List.of()));
-            controller.sendPendingInput(Set.of());
-            controller.sendPendingInput(Set.of(Direction.UP));
-            controller.deactivate();
-            controller.deactivate();
-            controller.sendPendingInput(Set.of(Direction.DOWN));
+            dodgeController.handleServerMessage(new ServerMsg.Start(List.of()));
+            dodgeController.sendPendingInput(Set.of());
+            dodgeController.sendPendingInput(Set.of(Direction.UP));
+            dodgeController.deactivate();
+            dodgeController.deactivate();
+            dodgeController.sendPendingInput(Set.of(Direction.DOWN));
         });
 
         // then
@@ -308,20 +308,21 @@ class DodgeControllerTest {
         List<Direction> drawnDirections = new ArrayList<>();
         BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController controller = new DodgeController(
+            DodgeController dodgeController = new DodgeController(
                     assets(image),
                     (character, direction) -> {
                         drawnDirections.add(direction);
                         return image;
                     },
                     message -> {});
-            controller.handleServerMessage(new ServerMsg.Start(List.of(new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5))));
+            dodgeController.handleServerMessage(
+                    new ServerMsg.Start(List.of(new GamePlayerInfo(1, "박지호", 0, 3.5, 3.5))));
 
             // when
-            controller.handleServerMessage(
+            dodgeController.handleServerMessage(
                     new ServerMsg.GameMoveState(List.of(new GamePlayerState(1, 3, 3, Direction.LEFT, 3, false))));
-            controller.updateFrame(Set.of(Direction.RIGHT));
-            render(controller);
+            dodgeController.updateFrame(Set.of(Direction.RIGHT));
+            render(dodgeController);
         });
 
         // then
@@ -333,12 +334,12 @@ class DodgeControllerTest {
         return new DodgeController(assets(image), (character, direction) -> image, sent::add);
     }
 
-    private static void render(DodgeController controller) {
-        controller.view().setSize(1000, 600);
+    private static void render(DodgeController dodgeController) {
+        dodgeController.view().setSize(1000, 600);
         BufferedImage image = new BufferedImage(1000, 600, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = image.createGraphics();
         try {
-            controller.view().paint(graphics);
+            dodgeController.view().paint(graphics);
         } finally {
             graphics.dispose();
         }
