@@ -13,6 +13,7 @@ import networkgame.game.train.passenger.PassengerGenerator;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.GameStanding;
 import networkgame.protocol.PassengerState;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.PlayerPassengers;
@@ -29,6 +30,7 @@ public final class TrainMatch implements MiniGame {
 
     private List<Participant> participants;
     private final Map<Integer, Set<Direction>> pressedDirectionsByPlayerId = new HashMap<>();
+    private final Map<Integer, Integer> countsByPlayerId = new HashMap<>();
     private final int passengerCount;
     private final Map<Integer, List<Passenger>> passengersByPlayerId;
     private long playedMillis;
@@ -107,6 +109,18 @@ public final class TrainMatch implements MiniGame {
 
     private boolean hasParticipant(int playerId) {
         return participants.stream().anyMatch(participant -> participant.playerId() == playerId);
+    }
+
+    public void submitCount(int playerId, int count) {
+        if (isTimeUp() || count < 0 || !hasParticipant(playerId)) return;
+        countsByPlayerId.put(playerId, count);
+    }
+
+    public List<GameStanding> standings() {
+        if (!isTimeUp()) {
+            throw new IllegalStateException("경기가 끝난 뒤 순위를 조회할 수 있습니다.");
+        }
+        return TrainStandings.calculate(participants, passengerCount, countsByPlayerId);
     }
 
     @Override
