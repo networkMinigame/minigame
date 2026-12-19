@@ -46,7 +46,8 @@ class TrainTimeLimitTest {
         trainMatch.updateGame(TIME_LIMIT_MILLIS);
 
         // then
-        assertThat(trainMatch.resultIfReady().map(ServerMsg.GameResult::gameType)).contains(MiniGameType.TRAIN);
+        assertThat(trainMatch.resultIfReady().map(ServerMsg.GameResult::gameType))
+                .contains(MiniGameType.TRAIN);
     }
 
     @Test
