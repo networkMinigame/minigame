@@ -14,7 +14,6 @@ import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.CatAssets;
-import networkgame.client.assets.ClientAssets;
 import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.assets.ResourceImages;
 import networkgame.client.audio.SoundPlayer;

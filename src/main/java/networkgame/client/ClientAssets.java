@@ -1,7 +1,9 @@
-package networkgame.client.assets;
+package networkgame.client;
 
 import java.awt.image.BufferedImage;
 import java.util.Map;
+import networkgame.client.assets.CatAssets;
+import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.screen.dodge.view.assets.DodgeAssets;
 import networkgame.client.screen.lobby.view.assets.LobbyAssets;
 import networkgame.client.screen.train.view.assets.TrainAssets;
