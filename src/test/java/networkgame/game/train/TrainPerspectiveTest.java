@@ -64,8 +64,8 @@ class TrainPerspectiveTest {
     @DisplayName("발 y 순서와 달라도 깊이 y가 작은 승객부터 그린다")
     void drawsBackToFrontByDepthNotFoot() {
         // given
-        Passenger rackPassenger = passengerAt(0, 300, 140, 640);
-        Passenger floorPassenger = passengerAt(1, 300, 600, 600);
+        Passenger rackPassenger = passengerAt(0, PassengerPlace.RACK, 300, 140, 640);
+        Passenger floorPassenger = passengerAt(1, PassengerPlace.FLOOR, 300, 600, 600);
 
         // when
         List<Passenger> drawOrder = TrainPerspective.backToFront(List.of(rackPassenger, floorPassenger));
@@ -102,7 +102,36 @@ class TrainPerspectiveTest {
         assertThat(List.of(bounds.getCenterX(), bounds.getMaxY())).containsExactly(300.0, 140.0);
     }
 
-    private static Passenger passengerAt(int id, double footX, double footY, double depthY) {
-        return new Passenger(id, 0, new TrainCarriage.FootPosition(footX, footY), depthY, Direction.RIGHT);
+    @Test
+    @DisplayName("떨어진 두 그림의 겹침 비율은 0이다")
+    void separatedSpritesDoNotOverlap() {
+        // given
+        Rectangle2D left = new Rectangle2D.Double(0, 0, 100, 100);
+        Rectangle2D right = new Rectangle2D.Double(200, 0, 100, 100);
+
+        // when
+        double overlapRatio = TrainPerspective.overlapRatio(left, right);
+
+        // then
+        assertThat(overlapRatio).isZero();
+    }
+
+    @Test
+    @DisplayName("겹침 비율은 겹친 넓이를 작은 쪽 그림 넓이로 나눈 값이다")
+    void overlapRatioUsesSmallerSprite() {
+        // given
+        Rectangle2D large = new Rectangle2D.Double(0, 0, 200, 200);
+        Rectangle2D small = new Rectangle2D.Double(150, 0, 100, 100);
+
+        // when
+        double overlapRatio = TrainPerspective.overlapRatio(large, small);
+
+        // then
+        assertThat(overlapRatio).isEqualTo(0.5);
+    }
+
+    private static Passenger passengerAt(int id, PassengerPlace place, double footX, double footY, double depthY) {
+        TrainCarriage.FootPosition foot = new TrainCarriage.FootPosition(footX, footY);
+        return new Passenger(id, 0, place, foot, depthY, Direction.RIGHT);
     }
 }
