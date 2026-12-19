@@ -112,8 +112,12 @@ public final class TrainMatch implements MiniGame {
     }
 
     public void submitCount(int playerId, int count) {
-        if (isTimeUp() || count < 0 || !hasParticipant(playerId)) return;
+        if (!canAcceptCount(playerId, count)) return;
         countsByPlayerId.put(playerId, count);
+    }
+
+    private boolean canAcceptCount(int playerId, int count) {
+        return !isTimeUp() && count >= 0 && hasParticipant(playerId);
     }
 
     public List<GameStanding> standings() {

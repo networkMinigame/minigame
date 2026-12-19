@@ -14,18 +14,24 @@ final class TrainStandings {
 
     static List<GameStanding> calculate(
             List<Participant> participants, int passengerCount, Map<Integer, Integer> countsByPlayerId) {
-        List<Answer> answers = participants.stream()
+        List<Answer> answers = answersByDifference(participants, passengerCount, countsByPlayerId);
+        return answers.stream()
+                .map(answer -> answer.toStanding(rankOf(answer, answers)))
+                .toList();
+    }
+
+    private static List<Answer> answersByDifference(
+            List<Participant> participants, int passengerCount, Map<Integer, Integer> countsByPlayerId) {
+        return participants.stream()
                 .map(player -> answerOf(player, passengerCount, countsByPlayerId))
                 .sorted(Comparator.comparingInt(Answer::difference))
-                .toList();
-        return answers.stream()
-                .map(answer -> answer.standing(rankOf(answer, answers)))
                 .toList();
     }
 
     private static Answer answerOf(Participant player, int passengerCount, Map<Integer, Integer> countsByPlayerId) {
         int count = countsByPlayerId.getOrDefault(player.playerId(), DEFAULT_COUNT);
-        return new Answer(player, Math.abs(count - passengerCount));
+        int difference = Math.abs(count - passengerCount);
+        return new Answer(player, difference);
     }
 
     private static int rankOf(Answer answer, List<Answer> answers) {
@@ -36,7 +42,7 @@ final class TrainStandings {
     }
 
     private record Answer(Participant player, int difference) {
-        GameStanding standing(int rank) {
+        GameStanding toStanding(int rank) {
             return new GameStanding(player.playerId(), player.name(), player.character(), rank);
         }
     }

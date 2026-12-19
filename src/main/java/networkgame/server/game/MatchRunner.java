@@ -7,7 +7,6 @@ import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.Set;
 import networkgame.game.MiniGame;
-import networkgame.game.train.TrainMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.GameStanding;
@@ -168,9 +167,8 @@ public final class MatchRunner {
 
     public void forwardTrainCount(long sessionId, int count) {
         PlayerInfo player = joined.get(sessionId);
-        if (player != null && gameManager.playingGame() instanceof TrainMatch trainMatch) {
-            trainMatch.submitCount(player.id(), count);
-        }
+        if (player == null) return;
+        gameManager.submitTrainCount(player.id(), count);
     }
 
     public void forwardMoveInputToGame(long sessionId, ClientMsg.GameMoveInput gameMoveInput) {

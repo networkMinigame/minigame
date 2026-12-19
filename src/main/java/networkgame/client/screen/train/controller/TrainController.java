@@ -21,7 +21,7 @@ public final class TrainController implements ScreenController {
     private final Consumer<ClientMsg> send;
     private Set<Direction> lastSentDirections = Set.of();
     private Set<Direction> lastFramePressed = Set.of();
-    private boolean moveInputActive;
+    private boolean inputActive;
 
     public TrainController(
             TrainAssets trainAssets, CatSpriteLookup catSprites, int localPlayerId, Consumer<ClientMsg> send) {
@@ -72,7 +72,7 @@ public final class TrainController implements ScreenController {
             return;
         }
         state.startTimer(System.nanoTime());
-        moveInputActive = true;
+        inputActive = true;
         log.info("열차 경기 시작 상태 반영 participants={}", state.findAll());
     }
 
@@ -85,17 +85,20 @@ public final class TrainController implements ScreenController {
     public void updateFrame(Set<Direction> pressed) {
         int previousCount = state.localCount();
         countNewlyPressed(pressed);
-        if (state.localCount() != previousCount) {
-            send.accept(new ClientMsg.TrainCount(state.localCount()));
-        }
+        sendCountIfChanged(previousCount);
         view.repaint();
+    }
+
+    private void sendCountIfChanged(int previousCount) {
+        int count = state.localCount();
+        if (count != previousCount) send.accept(new ClientMsg.TrainCount(count));
     }
 
     // ArrowKeys는 누르고 있는 동안 같은 키를 계속 알려 주므로 직전 프레임에 없던 키만 센다.
     private void countNewlyPressed(Set<Direction> pressed) {
         Set<Direction> previousPressed = lastFramePressed;
         lastFramePressed = Set.copyOf(pressed);
-        if (!moveInputActive) return;
+        if (!inputActive) return;
 
         if (isNewlyPressed(Direction.UP, pressed, previousPressed)) state.countUp();
         if (isNewlyPressed(Direction.DOWN, pressed, previousPressed)) state.countDown();
@@ -115,7 +118,7 @@ public final class TrainController implements ScreenController {
 
     @Override
     public void sendPendingInput(Set<Direction> pressed) {
-        if (!shouldSendInput(pressed)) return;
+        if (!shouldSendMoveInput(pressed)) return;
 
         ClientMsg.GameMoveInput input = new ClientMsg.GameMoveInput(pressed);
         send.accept(input);
@@ -123,13 +126,13 @@ public final class TrainController implements ScreenController {
         log.trace("열차 경기 방향 입력 전송 directions={}", lastSentDirections);
     }
 
-    private boolean shouldSendInput(Set<Direction> pressed) {
-        return moveInputActive && !lastSentDirections.equals(pressed);
+    private boolean shouldSendMoveInput(Set<Direction> pressed) {
+        return inputActive && !lastSentDirections.equals(pressed);
     }
 
     @Override
     public void deactivate() {
         sendPendingInput(Set.of());
-        moveInputActive = false;
+        inputActive = false;
     }
 }

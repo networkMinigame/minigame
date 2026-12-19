@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
@@ -121,7 +122,10 @@ public final class GameManager {
         };
     }
 
-    private record Round(MiniGame game, Supplier<Optional<ServerMsg.GameResult>> tryFinish) {}
+    private record Round(
+            MiniGame game,
+            Supplier<Optional<ServerMsg.GameResult>> tryFinish,
+            BiConsumer<Integer, Integer> submitTrainCount) {}
 
     private Round createMatch(MiniGameType type, List<PlayerInfo> players) {
         return switch (type) {
@@ -132,33 +136,47 @@ public final class GameManager {
 
     private Round createDodgeRound(List<PlayerInfo> players) {
         DodgeMatch match = new DodgeMatch(players, random);
-        return new Round(match, () -> match.tryFinish().map(outcome -> new ServerMsg.GameResult(MiniGameType.DODGE, match.standings())));
+        return new Round(match, () -> finishDodgeIfReady(match), (playerId, count) -> {});
     }
 
     private Round createTrainRound(List<PlayerInfo> players) {
         TrainMatch match = new TrainMatch(players, random);
-        return new Round(match, () -> match.isTimeUp()
-                ? Optional.of(new ServerMsg.GameResult(MiniGameType.TRAIN, match.standings()))
-                : Optional.empty());
+        return new Round(match, () -> trainResultIfTimeUp(match), match::submitCount);
+    }
+
+    void submitTrainCount(int playerId, int count) {
+        if (phase() == GamePhase.PLAYING) currentMatch.submitTrainCount().accept(playerId, count);
     }
 
     /** 결과 단계로 넘어가는 주기에만 전송할 순위를 반환한다. */
     public Optional<ServerMsg.GameResult> finishRoundIfReady(boolean noJoinedPlayers, long nowMillis) {
-        if (noJoinedPlayers && hasStartedRound()) {
+        if (shouldAbandonRound(noJoinedPlayers)) {
             clearMatchAndReturnToLobby();
             return Optional.empty();
         }
         if (phase() != GamePhase.PLAYING) return Optional.empty();
         Optional<ServerMsg.GameResult> result = currentMatch.tryFinish().get();
-        if (result.isPresent()) {
-            progress.enterResultPhase();
-            resultStartedMillis = nowMillis;
-        }
+        if (result.isPresent()) startResultDisplay(nowMillis);
         return result;
     }
 
-    private boolean hasStartedRound() {
-        return phase() == GamePhase.PLAYING || phase() == GamePhase.RESULT;
+    private boolean shouldAbandonRound(boolean noJoinedPlayers) {
+        return noJoinedPlayers && (phase() == GamePhase.PLAYING || phase() == GamePhase.RESULT);
+    }
+
+    private void startResultDisplay(long nowMillis) {
+        progress.enterResultPhase();
+        resultStartedMillis = nowMillis;
+    }
+
+    private static Optional<ServerMsg.GameResult> finishDodgeIfReady(DodgeMatch dodge) {
+        if (dodge.tryFinish().isEmpty()) return Optional.empty();
+        return Optional.of(new ServerMsg.GameResult(MiniGameType.DODGE, dodge.standings()));
+    }
+
+    private static Optional<ServerMsg.GameResult> trainResultIfTimeUp(TrainMatch train) {
+        if (!train.isTimeUp()) return Optional.empty();
+        return Optional.of(new ServerMsg.GameResult(MiniGameType.TRAIN, train.standings()));
     }
 
     public boolean hasResultDisplayEnded(long nowMillis) {
