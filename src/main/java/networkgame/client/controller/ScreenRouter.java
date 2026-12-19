@@ -136,7 +136,7 @@ public final class ScreenRouter {
                         .anyMatch(standing -> standing.playerId() == localPlayerId && standing.rank() == 1);
         if (result.gameType() == MiniGameType.DODGE && !won) {
             // 마지막 피격과 결과가 연달아 올 때 탈락음은 끝까지 들려준다.
-            sounds.stopMusic();
+            sounds.stopAllExcept(Effect.OUT);
             return;
         }
         sounds.stopAll();

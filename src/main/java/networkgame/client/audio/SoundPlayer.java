@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 import javax.sound.sampled.AudioSystem;
 import javax.swing.Timer;
 import networkgame.protocol.MiniGameType;
@@ -163,19 +164,27 @@ public final class SoundPlayer implements AutoCloseable {
     /** 화면을 떠날 때 이전 화면의 짧은 효과음까지 정리한다. */
     public void stopAll() {
         stopMusic();
-        stopEffects();
+        stopEffectsExcept(Set.of());
     }
 
-    private void stopEffects() {
+    /** 화면 전환 직전에 시작한 효과음 하나만 끝까지 재생한다. */
+    public void stopAllExcept(Effect keepPlaying) {
+        stopMusic();
+        stopEffectsExcept(Set.of(keepPlaying));
+    }
+
+    private void stopEffectsExcept(Set<Effect> keepPlaying) {
         cancelNextEffect();
-        playedEffects.forEach(effect -> effects.get(effect).stop());
-        playedEffects.clear();
+        for (Effect effect : playedEffects) {
+            if (!keepPlaying.contains(effect)) effects.get(effect).stop();
+        }
+        playedEffects.retainAll(keepPlaying);
     }
 
     /** 음소거를 켜고 끈다. 켜면 배경음악을 멈추고, 끄면 멈춘 자리부터 이어서 반복한다. */
     public void toggleMute() {
         muted = !muted;
-        if (muted) stopEffects();
+        if (muted) stopEffectsExcept(Set.of());
         if (currentMusic == null) {
             return;
         }
