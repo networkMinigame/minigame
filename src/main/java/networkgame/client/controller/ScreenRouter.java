@@ -29,16 +29,29 @@ public final class ScreenRouter {
     private final Consumer<ClientMsg> send;
     private final Function<ServerMsg.GameResult, ScreenController> resultFactory;
     private Consumer<ScreenController> screenChangeListener = screen -> {};
-    private final List<ServerMsg.Left> departuresDuringLoading = new ArrayList<>();
     private ScreenController currentScreen;
     private RoutePhase routePhase = RoutePhase.LOBBY;
     private final SoundPlayer sounds;
-    private ScreenController preparedGameScreen;
-    private MiniGameType preparedGameType;
     private Integer localPlayerId;
-    private Long loadingId;
+    private Loading loading;
     private long latestLoadingId;
-    private long loadingStartedNanos;
+
+    private static final class Loading {
+        private final long id;
+        private final MiniGameType gameType;
+        private final long startedNanos = System.nanoTime();
+        private final List<ServerMsg.Left> departures = new ArrayList<>();
+        private ScreenController gameScreen;
+
+        private Loading(ServerMsg.LoadGame request) {
+            id = request.loadingId();
+            gameType = request.gameType();
+        }
+
+        private long elapsedMillis() {
+            return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+        }
+    }
 
     public ScreenRouter(
             Map<ScreenType, Supplier<ScreenController>> screenFactories,
@@ -92,7 +105,7 @@ public final class ScreenRouter {
             case ServerMsg.LobbyReturned returned -> showLobbyAfterResult(returned);
             case ServerMsg.LoadingCancelled cancelled -> handleLoadingCancelled(cancelled);
             case ServerMsg.Left left -> {
-                if (routePhase == RoutePhase.LOADING) departuresDuringLoading.add(left);
+                if (loading != null) loading.departures.add(left);
                 if (isShowingGameOrResult()) {
                     lobbyScreen.handleServerMessage(left);
                 }
@@ -156,7 +169,10 @@ public final class ScreenRouter {
     }
 
     private void showLobbyAfterResult(ServerMsg.LobbyReturned returned) {
-        if (routePhase != RoutePhase.RESULT) return;
+        if (routePhase != RoutePhase.RESULT) {
+            log.debug("LOBBY_RETURNED 무시 phase={}", routePhase);
+            return;
+        }
 
         sounds.stopAll();
         lobbyScreen.handleServerMessage(returned);
@@ -165,125 +181,66 @@ public final class ScreenRouter {
         sounds.playMusic(Music.BLUE_HOUR_BAKERY);
     }
 
-    private boolean isDuplicateOrOlderLoadingRequest(long requestedLoadingId) {
-        return requestedLoadingId <= latestLoadingId;
-    }
-
-    private boolean hasPreparedGameScreen() {
-        return routePhase == RoutePhase.LOADING && preparedGameScreen != null;
-    }
-
-    private boolean isCurrentLoading(long candidateLoadingId) {
-        return loadingId != null && loadingId.longValue() == candidateLoadingId;
-    }
-
     private void startLoading(ServerMsg.LoadGame load) {
-        long requestedLoadingId = load.loadingId();
-        if (isDuplicateOrOlderLoadingRequest(requestedLoadingId)) {
-            log.debug("중복 또는 이전 LOAD_GAME 무시 loadingId={}", requestedLoadingId);
+        if (load.loadingId() <= latestLoadingId) {
+            log.debug("이전 또는 중복 LOAD_GAME 무시 loadingId={} latestLoadingId={}", load.loadingId(), latestLoadingId);
             return;
         }
-        enterLoadingPhase(requestedLoadingId);
+        latestLoadingId = load.loadingId();
+        loading = new Loading(load);
+        routePhase = RoutePhase.LOADING;
         sounds.stopAll();
         try {
-            showLoadingScreen();
-            prepareGameScreen(load.gameType());
+            replaceCurrentScreen(createScreen(ScreenType.LOADING));
+            loading.gameScreen = createGameScreen(loading.gameType);
         } catch (RuntimeException error) {
             log.error(
                     "경기 화면 준비 실패 loadingId={} gameType={} elapsedMs={}",
-                    requestedLoadingId,
-                    load.gameType(),
-                    elapsedLoadingMillis(),
+                    loading.id,
+                    loading.gameType,
+                    loading.elapsedMillis(),
                     error);
             return;
         }
-        sendLoadComplete(load);
-    }
-
-    private void enterLoadingPhase(long requestedLoadingId) {
-        loadingStartedNanos = System.nanoTime();
-        latestLoadingId = requestedLoadingId;
-        loadingId = requestedLoadingId;
-        routePhase = RoutePhase.LOADING;
-        preparedGameScreen = null;
-        preparedGameType = null;
-        departuresDuringLoading.clear();
-    }
-
-    private void showLoadingScreen() {
-        replaceCurrentScreen(createScreen(ScreenType.LOADING));
-    }
-
-    private void prepareGameScreen(MiniGameType gameType) {
-        preparedGameScreen = createGameScreen(gameType);
-        preparedGameType = gameType;
-    }
-
-    private void sendLoadComplete(ServerMsg.LoadGame load) {
-        send.accept(new ClientMsg.LoadComplete(load.loadingId()));
+        send.accept(new ClientMsg.LoadComplete(loading.id));
         log.info(
-                "경기 화면 준비 및 LOAD_COMPLETE 전송 loadingId={} gameType={} elapsedMs={}",
-                load.loadingId(),
-                load.gameType(),
-                elapsedLoadingMillis());
-    }
-
-    private long elapsedLoadingMillis() {
-        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadingStartedNanos);
+                "경기 화면 준비 및 LOAD_COMPLETE 전송 요청 loadingId={} gameType={} elapsedMs={}",
+                loading.id,
+                loading.gameType,
+                loading.elapsedMillis());
     }
 
     private void handleStart(ServerMsg.Start start) {
-        if (!hasPreparedGameScreen()) {
-            log.debug("준비되지 않았거나 중복된 START 무시");
+        if (loading == null || loading.gameScreen == null) {
+            log.debug("준비되지 않았거나 중복된 START 무시 phase={}", routePhase);
             return;
         }
-        showPreparedGameScreen(start);
-        sounds.playMusic(Music.forGame(preparedGameType));
-        sounds.play(Effect.START);
-        log.info("경기 화면 시작 loadingId={}", loadingId);
-        finishLoading();
-    }
 
-    private void showPreparedGameScreen(ServerMsg.Start start) {
-        preparedGameScreen.handleServerMessage(start);
+        loading.gameScreen.handleServerMessage(start);
         routePhase = RoutePhase.GAME;
-        replaceCurrentScreen(preparedGameScreen);
-    }
-
-    private void finishLoading() {
-        loadingId = null;
-        preparedGameScreen = null;
-        preparedGameType = null;
-        departuresDuringLoading.clear();
+        replaceCurrentScreen(loading.gameScreen);
+        sounds.playMusic(Music.forGame(loading.gameType));
+        sounds.play(Effect.START);
+        log.info("경기 화면 시작 loadingId={} gameType={}", loading.id, loading.gameType);
+        loading = null;
     }
 
     private void handleLoadingCancelled(ServerMsg.LoadingCancelled cancelled) {
-        if (!isCurrentLoading(cancelled.loadingId())) {
-            log.debug("현재 로딩과 다른 취소 무시 loadingId={}", cancelled.loadingId());
+        if (loading == null || loading.id != cancelled.loadingId()) {
+            log.debug(
+                    "다른 회차 취소 무시 loadingId={} currentLoadingId={}",
+                    cancelled.loadingId(),
+                    loading == null ? null : loading.id);
             return;
         }
-        cancelLoading();
-        returnToLobby(cancelled);
-        log.info("로딩 취소 후 로비 복귀 loadingId={}", cancelled.loadingId());
-    }
-
-    private void cancelLoading() {
-        loadingId = null;
-        preparedGameScreen = null;
-        preparedGameType = null;
-    }
-
-    private void returnToLobby(ServerMsg.LoadingCancelled cancelled) {
+        List<ServerMsg.Left> departures = loading.departures;
+        loading = null;
         routePhase = RoutePhase.LOBBY;
         replaceCurrentScreen(lobbyScreen);
         sounds.playMusic(Music.BLUE_HOUR_BAKERY);
-        deliverDeparturesToLobby();
+        for (ServerMsg.Left left : departures) lobbyScreen.handleServerMessage(left);
         lobbyScreen.handleServerMessage(cancelled);
-    }
-
-    private void deliverDeparturesToLobby() {
-        for (ServerMsg.Left left : departuresDuringLoading) lobbyScreen.handleServerMessage(left);
-        departuresDuringLoading.clear();
+        log.info("로딩 취소 후 로비 복귀 loadingId={}", cancelled.loadingId());
     }
 
     private void replaceCurrentScreen(ScreenController screen) {
