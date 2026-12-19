@@ -6,6 +6,7 @@ import static networkgame.server.game.MatchRunnerFixture.message;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerPassengers;
@@ -197,5 +198,49 @@ class MatchRunnerTest {
         MatchRunnerFixture train = new MatchRunnerFixture(FixedIndexRandom.pickingTrain());
         train.completeLoading(count);
         return train;
+    }
+
+    @Test
+    @DisplayName("로딩 중 퇴장하면 남은 참가자에게 취소를 알린다")
+    void cancelsWhenParticipantLeaves() {
+        // given
+        fixture.load(2);
+        fixture.joined.remove(101L);
+
+        // when
+        List<Outbound> cancelled = fixture.match.participantLeft(101, 1);
+
+        // then
+        assertThat(cancelled).containsExactly(Outbound.Send.to(100, new ServerMsg.LoadingCancelled(1)));
+    }
+
+    @Test
+    @DisplayName("로딩 중 퇴장자는 시작 명단에서 제외한다")
+    void removesPlayerBeforeStart() {
+        // given
+        fixture.load(2);
+        DodgeMatch dodge = (DodgeMatch) fixture.manager.currentGame();
+        fixture.joined.remove(101L);
+
+        // when
+        fixture.match.participantLeft(101, 1);
+
+        // then
+        assertThat(dodge.startingPlayers()).extracting(GamePlayerInfo::id).containsExactly(0);
+    }
+
+    @Test
+    @DisplayName("로딩 중 퇴장은 탈락으로 기록하지 않는다")
+    void ignoresDepartureBeforePlayForStandings() {
+        // given
+        fixture.load(2);
+        DodgeMatch dodge = (DodgeMatch) fixture.manager.currentGame();
+        fixture.joined.remove(101L);
+
+        // when
+        fixture.match.participantLeft(101, 1);
+
+        // then
+        assertThat(dodge.eliminationTimes()).isEmpty();
     }
 }

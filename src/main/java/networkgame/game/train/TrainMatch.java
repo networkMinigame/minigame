@@ -16,6 +16,7 @@ import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PassengerState;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.PlayerPassengers;
+import networkgame.protocol.ServerMsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -72,6 +73,26 @@ public final class TrainMatch implements MiniGame {
                     participant.playerId(), PassengerGenerator.generate(randomGenerator, passengerCount));
         }
         return Map.copyOf(generatedPassengers);
+    }
+
+    @Override
+    public List<ServerMsg> messagesAfterStart() {
+        ServerMsg.TrainPassengers passengers = new ServerMsg.TrainPassengers(playerPassengers());
+        log.info(
+                "열차 승객 배치 전송 participants={} passengerCount={}",
+                passengers.players().size(),
+                passengerCount);
+        return List.of(passengers);
+    }
+
+    @Override
+    public void participantLeftWhileLoading(int playerId) {
+        pressedDirectionsByPlayerId.remove(playerId);
+    }
+
+    @Override
+    public void participantLeftWhilePlaying(int playerId) {
+        pressedDirectionsByPlayerId.remove(playerId);
     }
 
     @Override

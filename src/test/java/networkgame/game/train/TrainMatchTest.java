@@ -281,4 +281,20 @@ class TrainMatchTest {
         // then
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    @DisplayName("경기 중 퇴장한 참가자의 방향 입력은 다음 갱신에 남지 않는다")
+    void stopsDepartedPlayer() {
+        // given
+        TrainMatch match = new TrainMatch(List.of(MOCHA, CLOUD), new SplittableRandom(1));
+        List<GamePlayerState> before = match.playerMoveStates();
+        match.setPressedDirections(MOCHA.id(), Set.of(Direction.RIGHT));
+
+        // when
+        match.participantLeftWhilePlaying(MOCHA.id());
+        match.updateGame(500);
+
+        // then
+        assertThat(match.playerMoveStates()).isEqualTo(before);
+    }
 }

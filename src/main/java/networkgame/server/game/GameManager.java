@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeArena;
@@ -25,7 +26,7 @@ public final class GameManager {
     private final GameProgress progress = new GameProgress();
     // DispatcherLoop 스레드에서만 뽑으므로 스레드 안전하지 않은 생성기여도 된다.
     private final RandomGenerator random;
-    private MiniGame currentMatch;
+    private Round currentMatch;
     private final Set<MiniGameType> playedGames = EnumSet.noneOf(MiniGameType.class);
     private long resultStartedMillis;
 
@@ -54,7 +55,7 @@ public final class GameManager {
             return Optional.empty();
         }
         MiniGameType gameType = candidates.get(random.nextInt(candidates.size()));
-        MiniGame matchToStart = createMatch(gameType, players);
+        Round matchToStart = createMatch(gameType, players);
         LoadingRound round = progress.startLoadingFromLobby(sessionIds, nowMillis);
         if (round == null) {
             log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", requestedBy, phase());
@@ -68,7 +69,7 @@ public final class GameManager {
                 requestedBy,
                 gameType,
                 candidates,
-                currentMatch.startingPlayers());
+                currentMatch.game().startingPlayers());
         return Optional.of(new ServerMsg.LoadGame(round.getLoadingId(), gameType));
     }
 
@@ -80,7 +81,7 @@ public final class GameManager {
         if (!progress.startIfLoaded(nowMillis)) {
             return Optional.empty();
         }
-        return Optional.of(new ServerMsg.Start(currentMatch.startingPlayers()));
+        return Optional.of(new ServerMsg.Start(currentMatch.game().startingPlayers()));
     }
 
     public Optional<ServerMsg.LoadingCancelled> cancelLoadingIfParticipantMissing(
@@ -120,16 +121,24 @@ public final class GameManager {
         };
     }
 
-    private MiniGame createMatch(MiniGameType type, List<PlayerInfo> players) {
+    // 결과가 구현된 돌진 피하기만 생성할 때 종료 판정을 연결한다.
+    private record Round(MiniGame game, Supplier<Optional<DodgeMatch>> tryFinishDodge) {}
+
+    private Round createMatch(MiniGameType type, List<PlayerInfo> players) {
         return switch (type) {
-            case DODGE -> new DodgeMatch(players, random);
-            case TRAIN -> new TrainMatch(players, random);
+            case DODGE -> createDodgeRound(players);
+            case TRAIN -> new Round(new TrainMatch(players, random), Optional::empty);
         };
+    }
+
+    private Round createDodgeRound(List<PlayerInfo> players) {
+        DodgeMatch match = new DodgeMatch(players, random);
+        return new Round(match, () -> match.tryFinish().map(outcome -> match));
     }
 
     /** 돌진 피하기의 종료를 처리하고 최종 상태를 전송할 때만 종료된 경기를 반환한다. */
     public Optional<DodgeMatch> finishDodgeRoundIfReady(boolean noJoinedPlayers, long nowMillis) {
-        if (!(currentMatch instanceof DodgeMatch dodgeMatch)) {
+        if (currentMatch == null) {
             return Optional.empty();
         }
 
@@ -141,19 +150,23 @@ public final class GameManager {
         if (phase() != GamePhase.PLAYING) {
             return Optional.empty();
         }
-        Optional<DodgeMatch.Outcome> finished = dodgeMatch.tryFinish();
+        Optional<DodgeMatch> finished = currentMatch.tryFinishDodge().get();
         if (finished.isEmpty()) {
             return Optional.empty();
         }
 
-        if (finished.get().reason() == DodgeMatch.FinishReason.ALL_DEPARTED && noJoinedPlayers) {
+        if (noJoinedPlayers && allParticipantsDeparted(finished.get())) {
             clearMatchAndReturnToLobby();
             return Optional.empty();
         }
 
         progress.enterResultPhase();
         resultStartedMillis = nowMillis;
-        return Optional.of(dodgeMatch);
+        return finished;
+    }
+
+    private static boolean allParticipantsDeparted(DodgeMatch match) {
+        return match.outcome().orElseThrow().reason() == DodgeMatch.FinishReason.ALL_DEPARTED;
     }
 
     public boolean hasResultDisplayEnded(long nowMillis) {
@@ -186,7 +199,7 @@ public final class GameManager {
 
     private LoadNextGame loadNextGame(
             MiniGameType gameType, List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
-        MiniGame nextMatch = createMatch(gameType, players);
+        Round nextMatch = createMatch(gameType, players);
         LoadingRound round = progress.startLoadingFromResult(sessionIds, nowMillis);
         currentMatch = nextMatch;
         playedGames.add(gameType);
@@ -203,11 +216,11 @@ public final class GameManager {
         if (progress.phase() != GamePhase.PLAYING) {
             return null;
         }
-        return currentMatch;
+        return currentGame();
     }
 
     public MiniGame currentGame() {
-        return currentMatch;
+        return currentMatch == null ? null : currentMatch.game();
     }
 
     public sealed interface PostResultTransition permits LoadNextGame, ReturnToLobby {}

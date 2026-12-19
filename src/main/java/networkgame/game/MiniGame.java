@@ -5,6 +5,7 @@ import java.util.Set;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.ServerMsg;
 
 /** 입력·갱신·상태 조회는 DispatcherLoop 스레드에서 호출한다. */
 public interface MiniGame {
@@ -18,4 +19,18 @@ public interface MiniGame {
 
     /** START에 실을 참가자 정보와 현재 위치의 변경 불가능한 목록을 반환한다. */
     List<GamePlayerInfo> startingPlayers();
+
+    /** START를 보낸 직후 한 번만 전달할 추가 메시지다. */
+    default List<ServerMsg> messagesAfterStart() {
+        return List.of();
+    }
+
+    /** 이동 상태에 이어 같은 주기에 전달할 추가 메시지다. */
+    default List<ServerMsg> periodicMessages() {
+        return List.of();
+    }
+
+    void participantLeftWhileLoading(int playerId);
+
+    void participantLeftWhilePlaying(int playerId);
 }
