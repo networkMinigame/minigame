@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/854492e1-e28d-4279-b4af-e55181fbe256
 
 ## 시작하기
 
-JDK를 따로 맞출 필요는 없습니다. JDK 25가 없으면 첫 빌드 때 Gradle이 자동으로 받습니다.
+Gradle은 JDK 25가 없으면 첫 빌드 때 자동으로 받습니다. Eclipse에서 직접 실행하려면 먼저 [Eclipse 설정](#eclipse-설정)을 완료하세요.
 
 1. IDE에서 `networkgame.server.ServerMain`을 한 번 실행합니다.
 2. 서버를 켜 둔 채 `networkgame.client.ClientMain`을 두 번 이상 실행하고 서로 다른 이름으로 입장합니다.
@@ -34,6 +34,14 @@ Gradle의 `run`도 클라이언트만 실행합니다. 서버를 먼저 실행�
 서로 다른 이름을 입력하면 같은 빌드로 여러 클라이언트를 실행할 수 있습니다.
 빈 이름은 다시 입력받으며, 취소하면 서버에 연결하지 않고 종료합니다.
 동일 이름으로 접속하면 서버가 입장을 거절합니다.
+
+### Eclipse 설정
+
+1. Java 25를 지원하는 Eclipse에서 `Window → Preferences → Java → Installed JREs`를 열고 JDK 25를 등록해 기본값으로 선택합니다.
+2. `File → Import → Gradle → Existing Gradle Project`에서 저장소 루트를 선택하고 Gradle Wrapper로 가져옵니다.
+3. 동기화가 끝나면 [시작하기](#시작하기) 순서대로 각 클래스에서 `Run As → Java Application`을 선택합니다. 리소스를 따로 복사할 필요는 없습니다.
+
+이미 가져온 프로젝트는 프로젝트를 우클릭하고 `Gradle → Refresh Gradle Project`를 실행해 변경된 리소스 설정을 반영하세요.
 
 ## 배포 서버
 
