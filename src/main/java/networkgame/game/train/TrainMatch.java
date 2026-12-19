@@ -11,6 +11,7 @@ import networkgame.game.MiniGame;
 import networkgame.game.train.carriage.TrainCarriage;
 import networkgame.game.train.passenger.Passenger;
 import networkgame.game.train.passenger.PassengerGenerator;
+import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
@@ -115,6 +116,13 @@ public final class TrainMatch implements MiniGame {
 
     private boolean hasParticipant(int playerId) {
         return participants.stream().anyMatch(participant -> participant.playerId() == playerId);
+    }
+
+    @Override
+    public boolean handleGameSpecificInput(int playerId, ClientMsg message) {
+        if (!(message instanceof ClientMsg.TrainCount(int count))) return false;
+        submitCount(playerId, count);
+        return true;
     }
 
     public void submitCount(int playerId, int count) {

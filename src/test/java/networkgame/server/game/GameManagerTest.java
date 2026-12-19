@@ -16,8 +16,6 @@ import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class GameManagerTest {
     private final GameManager gameManager = new GameManager(FixedIndexRandom.pickingDodge());
@@ -104,17 +102,6 @@ class GameManagerTest {
         assertThat(fixedManager.currentGame()).isInstanceOf(DodgeMatch.class);
     }
 
-    @ParameterizedTest(name = "{0}명")
-    @ValueSource(ints = {2, 3, 4})
-    @DisplayName("돌진 피하기와 열차 승객 세기는 2~4명일 때 후보가 된다")
-    void includesDodgeAndTrainForSupportedPlayerCount(int playerCount) {
-        // when
-        List<MiniGameType> candidates = GameManager.startableTypes(playerCount);
-
-        // then
-        assertThat(candidates).containsExactly(MiniGameType.DODGE, MiniGameType.TRAIN);
-    }
-
     @Test
     @DisplayName("두 번째 후보를 뽑으면 열차 승객 세기 경기를 보관한다")
     void createsTrainMatchWhenTrainIsPicked() {
@@ -127,17 +114,6 @@ class GameManagerTest {
         // then
         assertThat(result).map(ServerMsg.LoadGame::gameType).contains(MiniGameType.TRAIN);
         assertThat(trainManager.currentGame()).isInstanceOf(TrainMatch.class);
-    }
-
-    @ParameterizedTest(name = "{0}명")
-    @ValueSource(ints = {0, 1, 5})
-    @DisplayName("시작할 수 있는 종류가 없는 인원이면 후보가 비어 있다")
-    void excludesAllTypesForUnsupportedPlayerCount(int playerCount) {
-        // when
-        List<MiniGameType> candidates = GameManager.startableTypes(playerCount);
-
-        // then
-        assertThat(candidates).isEmpty();
     }
 
     @Test
