@@ -1,8 +1,8 @@
-package networkgame.server;
+package networkgame.server.round;
 
 import networkgame.protocol.ClientMsg;
 
-enum GamePhase {
+public enum GamePhase {
     LOBBY,
     LOADING,
     PLAYING,

@@ -21,6 +21,8 @@ import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.lobby.LobbyHostAndReady;
 import networkgame.server.lobby.PlayerManager;
+import networkgame.server.round.GameManager;
+import networkgame.server.round.GamePhase;
 import networkgame.server.session.SessionManager;
 import networkgame.server.session.SessionManager.Event;
 import org.slf4j.Logger;

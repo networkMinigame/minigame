@@ -9,6 +9,8 @@ import ch.qos.logback.core.read.ListAppender;
 import java.net.Socket;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.ServerMsg;
+import networkgame.server.round.FixedIndexRandom;
+import networkgame.server.round.GameManager;
 import networkgame.server.session.Session;
 import networkgame.server.session.SessionManager;
 import org.junit.jupiter.api.AfterEach;
