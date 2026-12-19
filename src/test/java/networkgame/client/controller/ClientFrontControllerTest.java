@@ -281,25 +281,6 @@ class ClientFrontControllerTest {
         assertThat(replies).isEmpty();
     }
 
-    @Test
-    @DisplayName("로딩 중에는 이전 로비와 준비한 경기의 입력을 전송하지 않는다")
-    void blocksInputDuringLoading() throws Exception {
-        // given
-        sendAndWaitForEdt(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
-        SwingUtilities.invokeAndWait(() -> first.inputSends = 0);
-
-        // when
-        boolean frameArrived = loading.frameReceived.await(3, TimeUnit.SECONDS);
-
-        // then
-        assertThat(frameArrived).isTrue();
-        SwingUtilities.invokeAndWait(() -> {
-            assertThat(first.inputSends).isZero();
-            assertThat(loading.inputSends).isZero();
-            assertThat(game.inputSends).isZero();
-        });
-    }
-
     private List<ClientMsg> sendAndWaitForEdt(ServerMsg... messages) throws Exception {
         for (ServerMsg message : messages) {
             peer.getOutputStream().write((MessageCodec.encode(message) + "\n").getBytes(StandardCharsets.UTF_8));

@@ -98,8 +98,10 @@ class ScreenRouterTest {
     void blocksInputWhileLoading() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
+            TestScreen lobby = new TestScreen();
             TestScreen loading = new TestScreen();
-            ScreenRouter router = createRouter(new TestScreen(), loading, TestScreen::new, message -> {});
+            TestScreen game = new TestScreen();
+            ScreenRouter router = createRouter(lobby, loading, () -> game, message -> {});
             router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
 
             // when
@@ -110,6 +112,8 @@ class ScreenRouterTest {
             assertThat(loading.pressed).isEmpty();
             assertThat(loading.presses).isEmpty();
             assertThat(loading.inputSends).isZero();
+            assertThat(lobby.inputSends).isZero();
+            assertThat(game.inputSends).isZero();
         });
     }
 
@@ -118,8 +122,10 @@ class ScreenRouterTest {
     void forwardsInputAfterStart() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // given
+            TestScreen lobby = new TestScreen();
+            TestScreen loading = new TestScreen();
             TestScreen game = new TestScreen();
-            ScreenRouter router = createRouter(new TestScreen(), new TestScreen(), () -> game, message -> {});
+            ScreenRouter router = createRouter(lobby, loading, () -> game, message -> {});
             router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
             router.routeServerMessage(new ServerMsg.Start(List.of()));
 
@@ -132,6 +138,8 @@ class ScreenRouterTest {
             assertThat(game.presses).containsExactly(Direction.UP, Direction.UP);
             assertThat(game.sentDirections).containsExactly(Direction.LEFT);
             assertThat(game.inputSends).isEqualTo(1);
+            assertThat(lobby.inputSends).isZero();
+            assertThat(loading.inputSends).isZero();
         });
     }
 
