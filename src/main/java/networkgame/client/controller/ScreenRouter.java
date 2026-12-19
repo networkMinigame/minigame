@@ -134,7 +134,7 @@ public final class ScreenRouter {
                 "경기 결과 표시 gameType={} standingCount={}",
                 result.gameType(),
                 result.standings().size());
-        ResultAudio.play(sounds, result, localPlayerId);
+        ResultAudio.onGameResult(sounds, result, localPlayerId);
     }
 
     private void showLobbyAfterResult(ServerMsg.LobbyReturned returned) {
