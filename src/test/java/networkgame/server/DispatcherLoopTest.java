@@ -14,6 +14,7 @@ import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
+import networkgame.server.session.SessionManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

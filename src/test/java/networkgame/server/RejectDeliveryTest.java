@@ -9,6 +9,7 @@ import networkgame.protocol.MessageCodec;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
+import networkgame.server.session.SessionManager;
 import networkgame.util.Utf8LineReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

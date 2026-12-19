@@ -1,4 +1,4 @@
-package networkgame.server;
+package networkgame.server.session;
 
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
@@ -7,7 +7,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
-import networkgame.server.session.Session;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -16,7 +15,7 @@ public final class SessionManager {
     private static final Logger log = LoggerFactory.getLogger(SessionManager.class);
 
     /** 수신 메시지와 연결 종료를 동일한 큐에 담는 서버 내부 이벤트다. */
-    sealed interface Event {
+    public sealed interface Event {
         record Received(long sessionId, ClientMsg message) implements Event {}
 
         record Leave(long sessionId) implements Event {}
@@ -35,7 +34,7 @@ public final class SessionManager {
     }
 
     /** DispatcherLoop가 가장 먼저 등록된 이벤트를 꺼낸다. 큐가 비어 있으면 null이다. */
-    Event pollEvent() {
+    public Event pollEvent() {
         return receiveQueue.poll();
     }
 
@@ -47,12 +46,12 @@ public final class SessionManager {
     }
 
     /** 종료된 연결을 전송 대상에서 제거한다. */
-    void remove(long sessionId) {
+    public void remove(long sessionId) {
         sessions.remove(sessionId);
     }
 
     /** 지정한 연결을 닫는다. 이미 제거된 연결이면 아무 작업도 하지 않는다. */
-    void closeSession(long sessionId) {
+    public void closeSession(long sessionId) {
         Session session = sessions.get(sessionId);
         if (session != null) {
             session.close();
@@ -60,7 +59,7 @@ public final class SessionManager {
     }
 
     /** 거절 응답을 Writer에 맡긴다. 전체 종료를 위해 연결 등록은 유지한다. Writer는 전송 후 연결을 닫는다. */
-    void reject(long sessionId, RejectReason reason) {
+    public void reject(long sessionId, RejectReason reason) {
         Session session = sessions.get(sessionId);
         if (session != null) {
             log.info("입장 거절 sessionId={} reason={}", sessionId, reason);
@@ -69,12 +68,12 @@ public final class SessionManager {
     }
 
     /** 등록 여부를 확인한다. 거절 뒤 큐에 남은 요청은 처리하지 않는다. */
-    boolean contains(long sessionId) {
+    public boolean contains(long sessionId) {
         return sessions.containsKey(sessionId);
     }
 
     /** 등록된 세션의 전송 큐에 응답을 넣는다. */
-    void send(long sessionId, ServerMsg message) {
+    public void send(long sessionId, ServerMsg message) {
         Session session = sessions.get(sessionId);
         if (session != null) {
             session.send(message);
@@ -87,7 +86,7 @@ public final class SessionManager {
      *
      * @return 모든 세션의 종료 요청에 성공했으면 true
      */
-    boolean closeAll() {
+    public boolean closeAll() {
         boolean success = true;
         for (var entry : List.copyOf(sessions.entrySet())) {
             try {

@@ -16,6 +16,7 @@ import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
+import networkgame.server.session.SessionManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

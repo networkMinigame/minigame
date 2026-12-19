@@ -1,4 +1,4 @@
-package networkgame.server;
+package networkgame.server.session;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,7 +6,6 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 import networkgame.protocol.ServerMsg;
-import networkgame.server.session.Session;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
