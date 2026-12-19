@@ -129,25 +129,7 @@ public final class ScreenRouter {
                 "경기 결과 표시 gameType={} standingCount={}",
                 result.gameType(),
                 result.standings().size());
-        playResult(result);
-    }
-
-    private void playResult(ServerMsg.GameResult result) {
-        boolean won = localPlayerId != null
-                && result.standings().stream()
-                        .anyMatch(standing -> standing.playerId() == localPlayerId && standing.rank() == 1);
-        if (result.gameType() == MiniGameType.DODGE && !won) {
-            // 마지막 피격과 결과가 연달아 올 때 탈락음은 끝까지 들려준다.
-            sounds.stopAllExcept(Effect.OUT);
-            return;
-        }
-        sounds.stopAll();
-        if (result.gameType() == MiniGameType.TRAIN) {
-            if (won) sounds.playThen(Effect.TIME_UP, Effect.VICTORY);
-            else sounds.play(Effect.TIME_UP);
-        } else if (won) {
-            sounds.play(Effect.VICTORY);
-        }
+        ResultAudio.onGameResult(sounds, result, localPlayerId);
     }
 
     private void showLobbyAfterResult(ServerMsg.LobbyReturned returned) {
