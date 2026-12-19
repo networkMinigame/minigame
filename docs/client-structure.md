@@ -39,6 +39,8 @@ ClientMain은 시작 스레드에서 [음원](audio-assets.md)을 한 번 읽는
 
 ScreenRouter가 EDT에서 WELCOME을 처리하면 로비 곡을 재생한다. 로딩과 결과 화면으로 전환할 때는 이전 소리를 멈추고, START를 받아 실제 경기를 시작할 때 LOAD_GAME의 종류에 맞는 곡을 재생한다. 로딩 취소나 결과 후 로비 복귀 시에는 로비 곡을 다시 재생한다.
 
+로비 버튼을 누르면 클릭음이 바로 난다. 준비음과 취소음은 첫 READY_STATE로 동기화한 뒤 내 준비 여부가 달라질 때만 난다. 시작음은 유효한 START를 처리할 때, 승리음은 GAME_RESULT에서 내 순위가 1등일 때 공동 1등을 포함해 한 번만 재생한다.
+
 ## 에셋과 화면 등록
 
 ClientMain은 이름 입력 뒤 CatAssets, LobbyAssetLoader, DodgeAssetLoader, TrainAssets와 로딩 배경으로 ClientAssets를 준비한다. 고양이 그림은 CatAssets 한 벌을 로비와 모든 경기 화면이 함께 쓴다. 재접속할 때도 같은 에셋 묶음을 사용한다.
