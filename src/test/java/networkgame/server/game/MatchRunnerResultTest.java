@@ -216,7 +216,8 @@ class MatchRunnerResultTest {
         matchRunnerFixture.sessions().forEach(id -> matchRunnerFixture.gameManager.completeLoading(id, 2));
         runner.startLoadedGame(trainStartedAt);
         runner.updateCurrentGame(trainEndedAt);
-        ServerMsg.GameResult result = (ServerMsg.GameResult) message(runner.finishIfReady(trainEndedAt).getLast());
+        ServerMsg.GameResult result = (ServerMsg.GameResult)
+                message(runner.finishIfReady(trainEndedAt).getLast());
         assertThat(result.gameType()).isEqualTo(MiniGameType.TRAIN);
         Outbound expected = new Outbound.Send(
                 matchRunnerFixture.sessions(),
