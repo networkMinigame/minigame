@@ -1,7 +1,6 @@
 package networkgame.server;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +23,7 @@ import networkgame.server.game.GameManager;
 import networkgame.server.game.GamePhase;
 import networkgame.server.lobby.LobbyHostAndReady;
 import networkgame.server.lobby.PlayerManager;
+import networkgame.server.session.Heartbeat;
 import networkgame.server.session.Outbound;
 import networkgame.server.session.SessionManager;
 import networkgame.server.session.SessionManager.Event;
@@ -35,19 +35,15 @@ public final class DispatcherLoop implements Runnable {
     private static final Logger log = LoggerFactory.getLogger(DispatcherLoop.class);
     private static final long TICK_MILLIS = 33;
     private static final long GAME_STATE_SEND_INTERVAL_MILLIS = 33;
-    private static final long PING_INTERVAL_MILLIS = 3_000;
-    private static final long RESPONSE_TIMEOUT_MILLIS = 10_000;
 
     private final PlayerManager playerManager = new PlayerManager();
     private final SessionManager sessionManager;
-    private Long lastPingMillis;
     private final GameManager gameManager;
     private Long lastGameStateSentMillis;
     private Long lastGameUpdateMillis;
     private final LobbyHostAndReady hostAndReady = new LobbyHostAndReady();
     private final Set<Long> rejectedSessions = new HashSet<>();
-    // DispatcherLoop 스레드만 접근한다. JOIN 시각을 첫 응답 대기의 기준으로 사용한다.
-    private final Map<Long, Long> lastResponseMillisBySession = new HashMap<>();
+    private final Heartbeat heartbeat = new Heartbeat();
 
     /** 서버와 연결 목록을 공유하는 요청 처리 루프를 구성한다. */
     DispatcherLoop(SessionManager sessionManager) {
@@ -103,7 +99,7 @@ public final class DispatcherLoop implements Runnable {
                 });
         deliver(advanceAfterResultIfDue(nowMillis));
         deliver(gameStatesIfDue(nowMillis));
-        deliver(pingIfDue(nowMillis));
+        deliver(heartbeat.pingIfDue(nowMillis));
     }
 
     /** 반환받은 즉시 보낸다. 받는 사람은 만들 때 정했으므로 이후 입장·퇴장의 영향을 받지 않는다. */
@@ -247,30 +243,13 @@ public final class DispatcherLoop implements Runnable {
         currentGame.updateGame(elapsedMillis);
     }
 
-    /** 응답 이후 10초가 지난 연결을 닫고 퇴장시킨다. 뒤늦은 LEAVE는 기존 퇴장 처리에서 무시한다. */
+    /** 응답이 끊긴 연결을 닫고 퇴장시킨다. 뒤늦은 LEAVE는 기존 퇴장 처리에서 무시한다. */
     private void disconnectTimedOut(long nowMillis) {
-        for (long sessionId : List.copyOf(lastResponseMillisBySession.keySet())) {
-            long lastResponse = lastResponseMillisBySession.get(sessionId);
-            if (nowMillis - lastResponse >= RESPONSE_TIMEOUT_MILLIS) {
-                log.warn("응답 시간 초과 sessionId={}", sessionId);
-                deliver(List.of(new Outbound.Close(sessionId)));
-                deliver(leave(sessionId));
-            }
+        for (long sessionId : heartbeat.timedOutSessionIds(nowMillis)) {
+            log.warn("응답 시간 초과 sessionId={}", sessionId);
+            deliver(List.of(new Outbound.Close(sessionId)));
+            deliver(leave(sessionId));
         }
-    }
-
-    /** 첫 주기를 기준으로 3초마다 입장자에게 PING을 보낸다. 지연된 주기를 몰아서 보내지 않는다. */
-    private List<Outbound> pingIfDue(long nowMillis) {
-        if (lastPingMillis == null) {
-            lastPingMillis = nowMillis;
-            return List.of();
-        }
-        if (nowMillis - lastPingMillis < PING_INTERVAL_MILLIS) {
-            return List.of();
-        }
-
-        lastPingMillis = nowMillis;
-        return List.of(toJoinedPlayers(new ServerMsg.Ping(nowMillis)));
     }
 
     /** 수신 큐가 빌 때까지 메시지와 연결 종료 이벤트를 등록된 순서대로 처리한다. */
@@ -292,7 +271,7 @@ public final class DispatcherLoop implements Runnable {
      */
     private List<Outbound> leave(long sessionId) {
         rejectedSessions.remove(sessionId);
-        lastResponseMillisBySession.remove(sessionId);
+        heartbeat.forget(sessionId);
         PlayerInfo departed = playerManager.remove(sessionId);
         sessionManager.remove(sessionId);
         if (departed == null) {
@@ -405,7 +384,7 @@ public final class DispatcherLoop implements Runnable {
                 yield List.of();
             }
             case ClientMsg.Pong ignored -> {
-                recordPong(sessionId, nowMillis);
+                heartbeat.recordPong(sessionId, nowMillis);
                 yield List.of();
             }
         };
@@ -456,23 +435,6 @@ public final class DispatcherLoop implements Runnable {
         }
     }
 
-    /**
-     * 입장한 세션의 마지막 응답 시각을 서버의 현재 처리 시각으로 갱신한다.
-     * PONG의 t는 PING 전송 시각이므로 응답 시각으로 사용하지 않는다.
-     * 입장 전이거나 이미 퇴장한 세션의 PONG은 무시한다.
-     */
-    private void recordPong(long sessionId, long nowMillis) {
-        lastResponseMillisBySession.replace(sessionId, nowMillis);
-    }
-
-    /**
-     * 마지막 응답 시각을 반환한다. 아직 PONG이 없으면 JOIN 처리 시각이다.
-     * DispatcherLoop 스레드에서 조회하며, 입장 기록이 없으면 null을 반환한다.
-     */
-    Long lastResponseMillis(long sessionId) {
-        return lastResponseMillisBySession.get(sessionId);
-    }
-
     /** 입장에 성공하면 본인에게 전체 목록을 보내고 기존 입장자에게 새 플레이어를 알린다. */
     private List<Outbound> join(long sessionId, ClientMsg.Join message, long nowMillis) {
         if (playerManager.sessionIds().contains(sessionId)) {
@@ -489,7 +451,7 @@ public final class DispatcherLoop implements Runnable {
         }
 
         log.info("로비 입장 sessionId={} playerId={}", sessionId, player.id());
-        lastResponseMillisBySession.put(sessionId, nowMillis);
+        heartbeat.watch(sessionId, nowMillis);
         List<Outbound> outbounds = new ArrayList<>();
         outbounds.add(Outbound.Send.to(sessionId, new ServerMsg.Welcome(player.id(), playerManager.players())));
         outbounds.add(new Outbound.Send(otherSessionIds(sessionId), new ServerMsg.Joined(player)));
