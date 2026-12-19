@@ -40,8 +40,8 @@ class DodgePlayerStateTest {
         // then
         assertThat(states)
                 .containsExactly(
-                        new GamePlayerState(7, 1.5, 1.5, Direction.DOWN),
-                        new GamePlayerState(3, 3.5, 3.5, Direction.DOWN));
+                        new GamePlayerState(7, 1.5, 1.5, Direction.DOWN, 3, false),
+                        new GamePlayerState(3, 3.5, 3.5, Direction.DOWN, 3, false));
     }
 
     @ParameterizedTest
@@ -158,7 +158,9 @@ class DodgePlayerStateTest {
                                 10 + index,
                                 before.get(index).x() + 0.2,
                                 before.get(index).y(),
-                                Direction.RIGHT));
+                                Direction.RIGHT,
+                                3,
+                                false));
             } else {
                 assertThat(after.get(index)).isEqualTo(before.get(index));
             }
@@ -179,8 +181,8 @@ class DodgePlayerStateTest {
         // then
         assertThat(before)
                 .containsExactly(
-                        new GamePlayerState(7, 1.5, 1.5, Direction.DOWN),
-                        new GamePlayerState(3, 3.5, 3.5, Direction.DOWN));
+                        new GamePlayerState(7, 1.5, 1.5, Direction.DOWN, 3, false),
+                        new GamePlayerState(3, 3.5, 3.5, Direction.DOWN, 3, false));
     }
 
     private GamePlayerState stateOf(int playerId) {

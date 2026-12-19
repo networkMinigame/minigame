@@ -357,7 +357,7 @@ public final class DispatcherLoop implements Runnable {
     private void handleGameDeparture(int playerId) {
         MiniGame currentGame = gameManager.currentGame();
         if (currentGame instanceof DodgeMatch dodgeMatch) {
-            dodgeMatch.playerLeft(playerId);
+            dodgeMatch.removeParticipant(playerId);
         } else if (currentGame != null) {
             currentGame.setPressedDirections(playerId, Set.of());
         }

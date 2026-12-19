@@ -268,7 +268,7 @@ class DispatcherMovementTest {
                 .findFirst()
                 .orElseThrow();
         startingPlayerStates = start.players().stream()
-                .map(player -> new GamePlayerState(player.id(), player.x(), player.y(), Direction.DOWN))
+                .map(player -> new GamePlayerState(player.id(), player.x(), player.y(), Direction.DOWN, 3, false))
                 .toList();
     }
 
