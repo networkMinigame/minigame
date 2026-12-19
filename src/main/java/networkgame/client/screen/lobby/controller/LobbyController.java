@@ -73,6 +73,10 @@ public final class LobbyController implements ScreenController {
         switch (serverMsg) {
             case ServerMsg.Welcome(int id, List<PlayerInfo> players) -> {
                 state.welcome(id, players);
+                Player local = state.findLocalPlayer();
+                if (local != null) {
+                    log.info("로비 입장 playerId={} assignedCharacter={}", id, local.character());
+                }
                 readySynced = false;
             }
             case ServerMsg.Joined joined -> state.save(Player.from(joined.player()));

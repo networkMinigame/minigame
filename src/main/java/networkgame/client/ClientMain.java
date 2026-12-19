@@ -44,7 +44,7 @@ public class ClientMain {
     private static final Logger log = LoggerFactory.getLogger(ClientMain.class);
     private static final String HOST = "localhost";
     private static final int PORT = 12345;
-    private static final int CHARACTER_INDEX = 0;
+    private static final int JOIN_CHARACTER_PLACEHOLDER = 0;
     private static final String LOADING_BACKGROUND = "map/loading-noticeboard.png";
 
     private final SoundPlayer sounds;
@@ -104,7 +104,7 @@ public class ClientMain {
 
         SwingUtilities.invokeLater(() -> {
             new ClientMain(sounds)
-                    .startClient(client, assets, walkArea, new ClientMsg.Join(playerName, CHARACTER_INDEX));
+                    .startClient(client, assets, walkArea, new ClientMsg.Join(playerName, JOIN_CHARACTER_PLACEHOLDER));
         });
     }
 

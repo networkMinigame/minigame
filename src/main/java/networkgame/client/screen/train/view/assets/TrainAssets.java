@@ -18,7 +18,7 @@ public record TrainAssets(
         BufferedImage counterDown,
         List<Map<Direction, BufferedImage>> passengerIdleByAppearance) {
 
-    // 참가자 고양이 그림은 공용 CatAssets의 것을 쓴다. 승객도 로비에서 고를 수 있는 player1부터 쓰며, 참가자가 고른 고양이와 같은 그림일 수 있다.
+    // 참가자 고양이 그림은 공용 CatAssets의 것을 쓴다. 승객도 player1부터 쓰며, 참가자에게 배정된 고양이와 같은 그림일 수 있다.
     private static final int FIRST_PASSENGER_CAT = 1;
 
     public static TrainAssets load() throws IOException {

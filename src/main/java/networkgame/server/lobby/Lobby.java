@@ -63,7 +63,7 @@ public final class Lobby {
             return List.of();
         }
 
-        log.info("로비 입장 sessionId={} playerId={}", sessionId, player.id());
+        log.info("로비 입장 sessionId={} playerId={} assignedCharacter={}", sessionId, player.id(), player.character());
         hostAndReady.joinNotReady(player.id());
         return joinMessages(sessionId, player);
     }
