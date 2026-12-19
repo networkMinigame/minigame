@@ -3,7 +3,6 @@ package networkgame.server;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
-import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
@@ -29,7 +28,7 @@ class DispatcherResultTest {
         fixture.loop.tick(RESULT_TICK_MILLIS);
 
         // when
-        List<ServerMsg> received = joinNewPlayer(RESULT_TICK_MILLIS + 1);
+        List<ServerMsg> received = fixture.joinAt(900, "새참가자", 0, RESULT_TICK_MILLIS + 1);
 
         // then
         assertThat(received).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
@@ -47,7 +46,7 @@ class DispatcherResultTest {
         fixture.loop.tick(2 * RESULT_TICK_MILLIS);
 
         // when
-        List<ServerMsg> received = joinNewPlayer(2 * RESULT_TICK_MILLIS + 1);
+        List<ServerMsg> received = fixture.joinAt(900, "새참가자", 0, 2 * RESULT_TICK_MILLIS + 1);
 
         // then
         assertThat(received).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
@@ -96,17 +95,10 @@ class DispatcherResultTest {
         fixture.loop.tick(RESULT_DISPLAY_END_AFTER_DEPARTURE);
 
         // when
-        List<ServerMsg> received = joinNewPlayer(RESULT_DISPLAY_END_AFTER_DEPARTURE + 1);
+        List<ServerMsg> received = fixture.joinAt(900, "새참가자", 0, RESULT_DISPLAY_END_AFTER_DEPARTURE + 1);
 
         // then
         assertThat(received).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
-    }
-
-    private List<ServerMsg> joinNewPlayer(long nowMillis) {
-        List<ServerMsg> newPlayer = fixture.connect(900);
-        fixture.sessions.receive(900, new ClientMsg.Join("새참가자", 0));
-        fixture.loop.tick(nowMillis);
-        return newPlayer;
     }
 
     private List<ServerMsg> finishDodgeAfterGuestLeaves() {

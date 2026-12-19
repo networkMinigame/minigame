@@ -113,13 +113,7 @@ class DispatcherMovementTest {
     }
 
     private DodgeArena.Position startingPositionOf(int playerId) {
-        GamePlayerInfo player = fixture.messages(100).stream()
-                .filter(ServerMsg.Start.class::isInstance)
-                .map(ServerMsg.Start.class::cast)
-                .findFirst()
-                .orElseThrow()
-                .players()
-                .stream()
+        GamePlayerInfo player = fixture.firstMessage(100, ServerMsg.Start.class).players().stream()
                 .filter(info -> info.id() == playerId)
                 .findFirst()
                 .orElseThrow();

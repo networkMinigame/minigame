@@ -17,8 +17,16 @@ final class DispatcherFixture implements AutoCloseable {
     static final long LOADING_START_MILLIS = -LoadingTiming.MIN_LOADING_MILLIS;
 
     final SessionManager sessions = new SessionManager();
-    final DispatcherLoop loop = new DispatcherLoop(sessions, FixedIndexRandom.pickingDodge());
+    final DispatcherLoop loop;
     private final Map<Long, RecordingSession> connections = new HashMap<>();
+
+    DispatcherFixture() {
+        this(FixedIndexRandom.pickingDodge());
+    }
+
+    DispatcherFixture(FixedIndexRandom random) {
+        loop = new DispatcherLoop(sessions, random);
+    }
 
     List<ServerMsg> connect(long sessionId) {
         RecordingSession connection = new RecordingSession(new Socket(), sessionId, sessions);
@@ -40,9 +48,13 @@ final class DispatcherFixture implements AutoCloseable {
     }
 
     List<ServerMsg> join(long sessionId, String name, int character) {
+        return joinAt(sessionId, name, character, 0);
+    }
+
+    List<ServerMsg> joinAt(long sessionId, String name, int character, long nowMillis) {
         List<ServerMsg> responses = connect(sessionId);
         sessions.receive(sessionId, new ClientMsg.Join(name, character));
-        loop.tick(0);
+        loop.tick(nowMillis);
         return responses;
     }
 
@@ -58,12 +70,15 @@ final class DispatcherFixture implements AutoCloseable {
     }
 
     long loadingId(long sessionId) {
+        return firstMessage(sessionId, ServerMsg.LoadGame.class).loadingId();
+    }
+
+    <T extends ServerMsg> T firstMessage(long sessionId, Class<T> type) {
         return messages(sessionId).stream()
-                .filter(ServerMsg.LoadGame.class::isInstance)
-                .map(ServerMsg.LoadGame.class::cast)
+                .filter(type::isInstance)
+                .map(type::cast)
                 .findFirst()
-                .orElseThrow()
-                .loadingId();
+                .orElseThrow();
     }
 
     void completeLoading(long loadingId, long nowMillis, long... sessionIds) {
@@ -73,7 +88,7 @@ final class DispatcherFixture implements AutoCloseable {
         loop.tick(nowMillis);
     }
 
-    // 이동과 결과 테스트에서 START 시각을 0ms로 맞춘다.
+    // 최소 로딩 시간만큼 먼저 입장해 START 시각을 0ms로 맞춘다.
     void prepareLobbyBeforeStart(long... sessionIds) {
         for (int index = 0; index < sessionIds.length; index++) {
             long sessionId = sessionIds[index];
