@@ -56,19 +56,6 @@ application {
     mainClass = "networkgame.client.ClientMain"
 }
 
-val protocol = sourceSets.create("protocol") {
-    compileClasspath += sourceSets.main.get().runtimeClasspath
-    runtimeClasspath += sourceSets.main.get().runtimeClasspath
-}
-
-tasks.register<JavaExec>("protocolDocs") {
-    group = "documentation"
-    description = "로컬에서 TCP 프로토콜 문서와 메시지 실행기를 연다."
-    classpath = protocol.runtimeClasspath
-    mainClass = "networkgame.server.ProtocolDocs"
-    systemProperty("networkgame.log.level", "WARN")
-}
-
 tasks.processResources {
     from("docs/tutorial") {
         include("train-tutorial.png", "dodge-tutorial.png")
