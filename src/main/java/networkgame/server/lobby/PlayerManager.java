@@ -1,4 +1,4 @@
-package networkgame.server;
+package networkgame.server.lobby;
 
 import java.util.*;
 import networkgame.lobby.LobbyWalkArea;
@@ -7,7 +7,7 @@ import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 
 /** 입장자 목록을 관리한다. DispatcherLoop 스레드에서만 사용한다. */
-final class PlayerManager {
+public final class PlayerManager {
     private static final int MAX_PLAYERS = 4;
 
     /** 입장 시 배정할 고양이 번호 순서. 0~3은 각각 player1~player4 그림에 대응한다. */
@@ -30,7 +30,7 @@ final class PlayerManager {
      * @param name 입장 요청에 담긴 플레이어 이름
      * @return 등록한 플레이어. 이미 입장했거나 정원이 찼으면 {@code null}
      */
-    PlayerInfo register(long sessionId, String name) {
+    public PlayerInfo register(long sessionId, String name) {
         if (players.containsKey(sessionId) || players.size() == MAX_PLAYERS) {
             return null;
         }
@@ -46,7 +46,7 @@ final class PlayerManager {
      * 마지막 승인 위치와 요청한 위치가 모두 로비 이동 범위 안에 있으면 이동을 반영한다.
      * 위치나 방향이 바뀌면 MOVED를 보낼 대상으로 표시한다.
      */
-    void move(long sessionId, double x, double y, Direction direction) {
+    public void move(long sessionId, double x, double y, Direction direction) {
         PlayerInfo playerInfo = players.get(sessionId);
         if (playerInfo == null) {
             return;
@@ -71,13 +71,13 @@ final class PlayerManager {
      * @param sessionId 제거할 세션의 식별자
      * @return 제거한 플레이어. 이미 나갔거나 입장하지 않은 세션이면 {@code null}
      */
-    PlayerInfo remove(long sessionId) {
+    public PlayerInfo remove(long sessionId) {
         movedSessionIds.remove(sessionId);
         return players.remove(sessionId);
     }
 
     /** 입장 가능한지 검사한다. 정원 초과를 이름 중복보다 우선 판정한다. */
-    RejectReason rejectionReason(String name) {
+    public RejectReason rejectionReason(String name) {
         if (players.size() >= MAX_PLAYERS) {
             return RejectReason.FULL;
         }
@@ -96,17 +96,17 @@ final class PlayerManager {
      *
      * @return 입장한 플레이어. 입장하지 않았거나 이미 나간 세션이면 {@code null}
      */
-    PlayerInfo findBySessionId(long sessionId) {
+    public PlayerInfo findBySessionId(long sessionId) {
         return players.get(sessionId);
     }
 
     /** 현재 입장자 정보를 등록 순서대로 복사해 반환한다. */
-    List<PlayerInfo> players() {
+    public List<PlayerInfo> players() {
         return List.copyOf(players.values());
     }
 
     /** 입장한 플레이어의 세션 식별자를 등록 순서대로 모아 반환한다. */
-    List<Long> sessionIds() {
+    public List<Long> sessionIds() {
         return List.copyOf(players.keySet());
     }
 
@@ -150,7 +150,7 @@ final class PlayerManager {
     /**
      * {@link #clearMoved()}뒤로 위치가 바뀐 플레이어를 세션 식별자와 함께 바뀐 순서대로 돌려준다.
      */
-    Map<Long, PlayerInfo> movedPlayerInfos() {
+    public Map<Long, PlayerInfo> movedPlayerInfos() {
         Map<Long, PlayerInfo> movedPlayerInfos = new LinkedHashMap<>();
         for (Long movedSessionId : movedSessionIds) {
             movedPlayerInfos.put(movedSessionId, players.get(movedSessionId));
@@ -161,7 +161,7 @@ final class PlayerManager {
     /**
      * 위치가 바뀌었다는 표시를 모두 지운다. MOVED를 보낸 뒤 호출한다.
      */
-    void clearMoved() {
+    public void clearMoved() {
         movedSessionIds.clear();
     }
 }

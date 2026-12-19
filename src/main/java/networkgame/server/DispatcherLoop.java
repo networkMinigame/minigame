@@ -19,6 +19,8 @@ import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
+import networkgame.server.lobby.LobbyHostAndReady;
+import networkgame.server.lobby.PlayerManager;
 import networkgame.server.session.SessionManager;
 import networkgame.server.session.SessionManager.Event;
 import org.slf4j.Logger;

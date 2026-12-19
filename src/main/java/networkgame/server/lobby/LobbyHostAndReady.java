@@ -1,4 +1,4 @@
-package networkgame.server;
+package networkgame.server.lobby;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -7,29 +7,29 @@ import java.util.OptionalInt;
 import java.util.Set;
 
 /** DispatcherLoop 스레드에서만 사용하므로 락을 두지 않는다. */
-final class LobbyHostAndReady {
+public final class LobbyHostAndReady {
     private static final int MIN_PLAYERS_TO_START = 2;
 
     private final Set<Integer> playerIdsInEntryOrder = new LinkedHashSet<>();
     private final Set<Integer> readyGuestIds = new LinkedHashSet<>();
 
-    enum StartCheck {
+    public enum StartCheck {
         ALLOWED,
         NOT_HOST,
         NOT_ENOUGH_PLAYERS,
         NOT_ALL_READY
     }
 
-    void joinNotReady(int playerId) {
+    public void joinNotReady(int playerId) {
         playerIdsInEntryOrder.add(playerId);
     }
 
-    void leave(int playerId) {
+    public void leave(int playerId) {
         playerIdsInEntryOrder.remove(playerId);
         readyGuestIds.remove(playerId);
     }
 
-    boolean tryChangeGuestReady(int playerId, boolean ready) {
+    public boolean tryChangeGuestReady(int playerId, boolean ready) {
         if (!isGuest(playerId)) {
             return false;
         }
@@ -39,11 +39,11 @@ final class LobbyHostAndReady {
         return readyGuestIds.remove(playerId);
     }
 
-    void resetGuestsToNotReady() {
+    public void resetGuestsToNotReady() {
         readyGuestIds.clear();
     }
 
-    OptionalInt hostId() {
+    public OptionalInt hostId() {
         if (playerIdsInEntryOrder.isEmpty()) {
             return OptionalInt.empty();
         }
@@ -58,7 +58,7 @@ final class LobbyHostAndReady {
         return List.copyOf(playerIdsInEntryOrder);
     }
 
-    List<Integer> readyOrHostIdsInEntryOrder() {
+    public List<Integer> readyOrHostIdsInEntryOrder() {
         List<Integer> readyOrHostIds = new ArrayList<>();
         for (int playerId : playerIdsInEntryOrder) {
             if (isReadyOrHost(playerId)) {
@@ -68,7 +68,7 @@ final class LobbyHostAndReady {
         return List.copyOf(readyOrHostIds);
     }
 
-    StartCheck checkStartRequestFrom(int requesterId) {
+    public StartCheck checkStartRequestFrom(int requesterId) {
         if (!isHost(requesterId)) {
             return StartCheck.NOT_HOST;
         }

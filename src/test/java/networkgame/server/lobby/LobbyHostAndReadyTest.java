@@ -1,4 +1,4 @@
-package networkgame.server;
+package networkgame.server.lobby;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
