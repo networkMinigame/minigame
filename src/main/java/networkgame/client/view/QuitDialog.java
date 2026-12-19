@@ -30,10 +30,7 @@ public final class QuitDialog {
     private QuitDialog(JFrame frame, QuitDialogAssets quitDialogAssets, boolean muted, Runnable toggleMute) {
         dialog = createBorderlessModal(frame);
         dialog.setContentPane(createPanel(quitDialogAssets.panel()));
-        // this::chooseQuit은 버튼을 눌렀을 때 부를 메서드를 넘긴다(() -> chooseQuit()와 같다).
-        // chooseQuit()처럼 괄호를 붙이면 대화상자를 만드는 지금 바로 실행돼 버린다.
-        // 람다 본문을 여기 직접 쓰지 않는 건, 결과(quitChosen)를 바꾸는 곳을 chooseQuit·chooseCancel 두 메서드로 모으기 위해서다.
-        // Esc·Enter(bindKeysToCancel)도 같은 chooseCancel을 부른다.
+        // Esc와 Enter도 취소 버튼과 같은 동작을 한다.
         addButton(ImageButtons.create(quitDialogAssets.quit(), this::chooseQuit), QUIT_BUTTON_X);
         addButton(ImageButtons.create(quitDialogAssets.cancel(), this::chooseCancel), CANCEL_BUTTON_X);
         JToggleButton mute = MuteButton.create(muted, toggleMute);
