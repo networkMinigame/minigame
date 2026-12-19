@@ -107,8 +107,12 @@ public final class DispatcherLoop implements Runnable {
         }
     }
 
+    private boolean shouldIgnoreMessagesFrom(long sessionId) {
+        return lobby.wasRejected(sessionId) || !sessionManager.contains(sessionId);
+    }
+
     private void processClientMessage(long sessionId, ClientMsg message, long nowMillis) {
-        if (lobby.wasRejected(sessionId) || !sessionManager.contains(sessionId)) {
+        if (shouldIgnoreMessagesFrom(sessionId)) {
             return;
         }
         if (!gameManager.acceptsClientMessage(message)) {
