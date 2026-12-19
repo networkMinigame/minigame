@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
@@ -12,7 +13,9 @@ import networkgame.protocol.Direction;
 import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.GameStanding;
 import networkgame.protocol.LoadingTiming;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
 import org.junit.jupiter.api.DisplayName;
@@ -25,7 +28,7 @@ class GameMoveBroadcastTest {
     private static final long LOADING_START_MILLIS = -LoadingTiming.MIN_LOADING_MILLIS;
 
     private final SessionManager sessionManager = new SessionManager();
-    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
+    private DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
 
     @Nested
     @DisplayName("강아지 상태 전송")
@@ -473,6 +476,15 @@ class GameMoveBroadcastTest {
                 .satisfies(state -> assertThat(state.players())
                         .extracting(GamePlayerState::id)
                         .containsExactly(0));
+        List<ServerMsg.GameResult> results = remaining.stream()
+                .filter(ServerMsg.GameResult.class::isInstance)
+                .map(ServerMsg.GameResult.class::cast)
+                .toList();
+        assertThat(results).hasSize(1);
+        assertThat(results.getFirst().standings())
+                .filteredOn(standing -> standing.rank() == 1)
+                .extracting(GameStanding::playerId)
+                .containsExactly(0);
 
         // 이후 입력과 갱신이 들어와도 최종 상태를 다시 전송하지 않는다.
         remaining.clear();
@@ -521,6 +533,59 @@ class GameMoveBroadcastTest {
         sessionManager.receive(900, new ClientMsg.Join("새참가자", 0));
         dispatcherLoop.tick(nowMillis);
         assertThat(newPlayer).filteredOn(ServerMsg.Welcome.class::isInstance).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("퇴장자를 포함한 같은 결과를 연결 중인 참가자마다 한 번만 전송한다")
+    void sendsTheSameFinalResultOnceToEachConnectedParticipant() {
+        // given
+        dispatcherLoop = new DispatcherLoop(sessionManager, diceForDownwardWavesThroughBothPlayers());
+        List<ServerMsg> unjoined = registerSession(900);
+        List<List<ServerMsg>> responses = startGame(3);
+        List<GamePlayerInfo> roster = startMessage(responses.getFirst()).players();
+        sessionManager.leave(102);
+        dispatcherLoop.tick(33);
+        dispatcherLoop.tick(3_000);
+        dispatcherLoop.tick(6_000);
+        assertThat(responses.getFirst()).noneMatch(ServerMsg.GameResult.class::isInstance);
+
+        // when
+        dispatcherLoop.tick(9_000);
+        dispatcherLoop.tick(9_033);
+
+        // then
+        ServerMsg.GameResult expected = new ServerMsg.GameResult(
+                MiniGameType.DODGE,
+                List.of(standingOf(roster.get(0), 2), standingOf(roster.get(1), 2), standingOf(roster.get(2), 4)));
+        assertThat(responses.get(0))
+                .filteredOn(ServerMsg.GameResult.class::isInstance)
+                .containsExactly(expected);
+        assertThat(responses.get(1))
+                .filteredOn(ServerMsg.GameResult.class::isInstance)
+                .containsExactly(expected);
+        assertThat(responses.get(2)).noneMatch(ServerMsg.GameResult.class::isInstance);
+        assertThat(unjoined).noneMatch(ServerMsg.GameResult.class::isInstance);
+    }
+
+    private static GameStanding standingOf(GamePlayerInfo player, int rank) {
+        return new GameStanding(player.id(), player.name(), player.character(), rank);
+    }
+
+    /** 돌진 피하기를 선택한 뒤 매 웨이브를 두 시작 위치가 있는 1번과 3번 열로 보낸다. */
+    private static Random diceForDownwardWavesThroughBothPlayers() {
+        return new Random(0) {
+            private int draw;
+
+            @Override
+            public int nextInt(int bound) {
+                if (draw++ == 0) return 0;
+                return switch ((draw - 2) % 7) {
+                    case 0, 3 -> 2;
+                    case 1 -> 1;
+                    default -> 0;
+                };
+            }
+        };
     }
 
     private List<List<ServerMsg>> startGame(int playerCount) {

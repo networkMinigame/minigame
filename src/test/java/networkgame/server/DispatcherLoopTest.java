@@ -898,7 +898,8 @@ class DispatcherLoopTest {
         assertThat(withoutReadyState(remaining))
                 .satisfiesExactly(
                         message -> assertThat(message).isEqualTo(new ServerMsg.Left(0)),
-                        message -> assertThat(message).isInstanceOf(ServerMsg.GameMoveState.class));
+                        message -> assertThat(message).isInstanceOf(ServerMsg.GameMoveState.class),
+                        message -> assertThat(message).isInstanceOf(ServerMsg.GameResult.class));
         assertThat(dispatcherLoop.lastResponseMillis(100)).isNull();
     }
 

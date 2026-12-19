@@ -13,6 +13,8 @@ import networkgame.game.dodge.DogCharge;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.GameStanding;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.RejectReason;
 import networkgame.protocol.ServerMsg;
@@ -87,7 +89,7 @@ public final class DispatcherLoop implements Runnable {
         disconnectTimedOut(nowMillis);
         gameManager
                 .finishDodgeRoundIfReady(playerManager.sessionIds().isEmpty())
-                .ifPresent(this::broadcastGameMoveState);
+                .ifPresent(this::sendFinalDodgeStateAndResult);
         sendGameStatesIfDue(nowMillis);
         sendPingIfDue(nowMillis);
     }
@@ -146,6 +148,22 @@ public final class DispatcherLoop implements Runnable {
         }
         sendToJoinedPlayers(new ServerMsg.GameMoveState(playerMoveStates));
         log.trace("경기 이동 상태 전송 playerCount={}", playerMoveStates.size());
+    }
+
+    /** 결과 단계로 넘어가는 주기에만 마지막 상태와 동일한 순위 메시지를 전달한다. */
+    private void sendFinalDodgeStateAndResult(DodgeMatch match) {
+        broadcastGameMoveState(match);
+        ServerMsg.GameResult result = new ServerMsg.GameResult(MiniGameType.DODGE, match.standings());
+        Set<Integer> participantIds = new HashSet<>();
+        for (GameStanding standing : result.standings()) {
+            participantIds.add(standing.playerId());
+        }
+        for (long sessionId : playerManager.sessionIds()) {
+            PlayerInfo player = playerManager.findBySessionId(sessionId);
+            if (participantIds.contains(player.id())) {
+                sessionManager.send(sessionId, result);
+            }
+        }
     }
 
     private List<GamePlayerState> joinedPlayerMoveStates(MiniGame game) {

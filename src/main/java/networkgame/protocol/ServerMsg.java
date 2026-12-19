@@ -58,6 +58,14 @@ public sealed interface ServerMsg {
         }
     }
 
+    /** 경기가 끝나면 시작 명단 전체의 순위를 연결된 경기 참가자에게 보낸다. */
+    @JsonTypeName("GAME_RESULT")
+    record GameResult(MiniGameType gameType, List<GameStanding> standings) implements ServerMsg {
+        public GameResult {
+            standings = List.copyOf(standings);
+        }
+    }
+
     /**
      * 로비의 방장과 준비 상태. 입장·퇴장·준비 변경 때 로비 전원에게 보낸다.
      * {@code readyIds}는 입장 순서이고, 늘 준비한 것으로 보는 방장도 들어 있다.
