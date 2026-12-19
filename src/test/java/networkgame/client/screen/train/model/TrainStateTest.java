@@ -2,9 +2,10 @@ package networkgame.client.screen.train.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import networkgame.game.train.carriage.TrainCarriage;
+import networkgame.game.train.rules.TrainRules;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
@@ -17,7 +18,7 @@ class TrainStateTest {
     private static final GamePlayerInfo FIRST_AT_START = new GamePlayerInfo(0, "모카", 0, 640, 676);
     private static final GamePlayerInfo SECOND_AT_START = new GamePlayerInfo(1, "구름", 1, 640, 676);
     private static final int TIME_LIMIT_SECONDS =
-            (int) TimeUnit.MILLISECONDS.toSeconds(TrainCarriage.TIME_LIMIT_MILLIS);
+            Math.toIntExact(Duration.ofMillis(TrainRules.TIME_LIMIT_MILLIS).toSeconds());
     private static final GamePlayerState SECOND_STANDING = new GamePlayerState(1, 640, 676, Direction.RIGHT);
 
     @Test
@@ -259,7 +260,7 @@ class TrainStateTest {
         state.startTimer(0);
 
         // when
-        int remaining = state.remainingSeconds(nanosOfMillis(TrainCarriage.TIME_LIMIT_MILLIS + 1_000));
+        int remaining = state.remainingSeconds(nanosOfMillis(TrainRules.TIME_LIMIT_MILLIS + 1_000));
 
         // then
         assertThat(remaining).isZero();

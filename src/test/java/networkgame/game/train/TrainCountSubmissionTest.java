@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import ch.qos.logback.classic.Level;
 import java.util.List;
 import java.util.SplittableRandom;
-import networkgame.game.train.carriage.TrainCarriage;
+import networkgame.game.train.rules.TrainRules;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GameStanding;
 import networkgame.protocol.PlayerInfo;
@@ -30,7 +30,7 @@ class TrainCountSubmissionTest {
 
         // when
         trainMatch.submitCount(MOCHA.id(), answer - 2);
-        trainMatch.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
+        trainMatch.updateGame(TrainRules.TIME_LIMIT_MILLIS);
 
         // then
         assertThat(winnerIds()).containsExactly(CLOUD.id());
@@ -40,7 +40,7 @@ class TrainCountSubmissionTest {
     @DisplayName("마감 뒤 답안을 무시하면 숫자를 노출하지 않고 참가자와 사유만 기록한다")
     void logsLateSubmissionWithoutCount() {
         // given
-        trainMatch.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
+        trainMatch.updateGame(TrainRules.TIME_LIMIT_MILLIS);
         try (LogCapture logs = new LogCapture(TrainMatch.class, Level.DEBUG)) {
             // when
             trainMatch.submitCount(CLOUD.id(), 12345);
@@ -60,7 +60,7 @@ class TrainCountSubmissionTest {
     void ignoresLateCount() {
         // given
         trainMatch.submitCount(MOCHA.id(), answer - 1);
-        trainMatch.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
+        trainMatch.updateGame(TrainRules.TIME_LIMIT_MILLIS);
 
         // when
         trainMatch.submitCount(CLOUD.id(), answer);
@@ -77,7 +77,7 @@ class TrainCountSubmissionTest {
 
         // when
         trainMatch.submitCount(CLOUD.id(), -1);
-        trainMatch.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
+        trainMatch.updateGame(TrainRules.TIME_LIMIT_MILLIS);
 
         // then
         assertThat(winnerIds()).containsExactly(CLOUD.id());

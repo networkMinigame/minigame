@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import networkgame.game.train.carriage.TrainCarriage;
+import networkgame.game.train.rules.TrainRules;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PassengerState;
@@ -39,7 +39,7 @@ public final class TrainState {
 
     /** 남은 시간을 올림한 초다. 표시용이고 마감 판정은 서버가 한다. */
     public int remainingSeconds(long nowNanos) {
-        long remainingMillis = Math.max(0, TrainCarriage.TIME_LIMIT_MILLIS - elapsedMillis(nowNanos));
+        long remainingMillis = Math.max(0, TrainRules.TIME_LIMIT_MILLIS - elapsedMillis(nowNanos));
         return (int) Math.ceilDiv(remainingMillis, MILLIS_PER_SECOND);
     }
 
