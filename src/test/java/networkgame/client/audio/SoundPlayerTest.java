@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.audio.SoundPlayer.Music;
@@ -304,6 +305,25 @@ class SoundPlayerTest {
     @Test
     @DisplayName("종료음 도중에 음소거하면 해제해도 예약한 승리음이 재생되지 않는다")
     void cancelsPendingVictoryOnMute() throws Exception {
+        assertVictoryCancelled(audio -> {
+            audio.toggleMute();
+            audio.toggleMute();
+        });
+    }
+
+    @Test
+    @DisplayName("종료음 도중에 화면을 떠나면 예약한 승리음이 재생되지 않는다")
+    void cancelsPendingVictoryOnScreenChange() throws Exception {
+        assertVictoryCancelled(SoundPlayer::stopAll);
+    }
+
+    @Test
+    @DisplayName("종료음 도중에 재생기를 닫으면 예약한 승리음이 재생되지 않는다")
+    void cancelsPendingVictoryOnClose() throws Exception {
+        assertVictoryCancelled(SoundPlayer::close);
+    }
+
+    private void assertVictoryCancelled(Consumer<SoundPlayer> interruptPlayback) throws Exception {
         // given
         CountDownLatch elapsed = new CountDownLatch(1);
         SoundPlayer audio = SoundPlayer.loadWith(path -> new RecordingSound(path, calls, 15, () -> {}));
@@ -311,8 +331,7 @@ class SoundPlayerTest {
         // when
         SwingUtilities.invokeAndWait(() -> {
             audio.playThen(Effect.TIME_UP, Effect.VICTORY);
-            audio.toggleMute();
-            audio.toggleMute();
+            interruptPlayback.accept(audio);
             javax.swing.Timer afterDelay = new javax.swing.Timer(50, event -> elapsed.countDown());
             afterDelay.setRepeats(false);
             afterDelay.start();

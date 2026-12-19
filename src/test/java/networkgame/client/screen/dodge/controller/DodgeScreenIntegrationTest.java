@@ -205,18 +205,20 @@ class DodgeScreenIntegrationTest {
         // when
         Peer active = pressUpInFocusedWindow();
         Peer other = peers.getFirst().equals(active) ? peers.getLast() : peers.getFirst();
-        SwingUtilities.invokeAndWait(other.audio().player()::toggleMute);
         ClientMsg message;
         do {
             message = MessageCodec.decodeClient(active.input().readLine());
         } while (message instanceof ClientMsg.GameMoveInput);
-        SwingUtilities.invokeAndWait(() -> {});
+        SwingUtilities.invokeAndWait(other.audio().player()::toggleMute);
+        var result = new ServerMsg.GameResult(
+                MiniGameType.TRAIN, List.of(new GameStanding(0, "Dong9", 2, 1), new GameStanding(1, "박지호", 0, 2)));
+        for (Peer peer : peers) deliver(peer, result);
 
         // then
         assertThat(message).isEqualTo(new ClientMsg.TrainCount(1));
         assertThat(active.audio().events()).containsOnlyOnce("play TRAIN_COUNT_UP");
-        assertThat(other.audio().events()).doesNotContain("play TRAIN_COUNT_UP");
-        assertThat(active.audio().player().isMuted()).isFalse();
+        assertThat(active.audio().events()).containsOnlyOnce("play TIME_UP");
+        assertThat(other.audio().events()).doesNotContain("play TRAIN_COUNT_UP", "play TIME_UP", "play VICTORY");
     }
 
     @ParameterizedTest
