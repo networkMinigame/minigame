@@ -11,6 +11,7 @@ import networkgame.client.input.ArrowKeys;
 import networkgame.client.network.Client;
 import networkgame.client.view.DepartureNotice;
 import networkgame.client.view.FullScreenWindow;
+import networkgame.client.view.MuteButton;
 import networkgame.client.view.QuitDialog;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.RejectReason;
@@ -65,6 +66,7 @@ public final class ClientFrontController {
         FullScreenWindow.coverScreen(window);
         // 제목 표시줄이 없어서 Esc로 닫는다. dispose하면 아래 windowClosed 정리 경로를 그대로 탄다.
         FullScreenWindow.bindEscape(window, this::quitIfConfirmed);
+        MuteButton.bindShortcut(window.getRootPane(), screenRouter::toggleMute);
         window.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent event) {
@@ -87,7 +89,8 @@ public final class ClientFrontController {
 
     // 모달 대화상자가 떠 있는 동안 연결이 끊기거나 입장이 거절돼 창이 먼저 닫혔을 수 있다.
     private boolean confirmQuitWhileOpen() {
-        return QuitDialog.confirm(window, quitDialogAssets) && window.isDisplayable();
+        return QuitDialog.confirm(window, quitDialogAssets, screenRouter.isMuted(), screenRouter::toggleMute)
+                && window.isDisplayable();
     }
 
     private void configureInputAndTimers() {

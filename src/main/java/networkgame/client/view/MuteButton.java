@@ -3,56 +3,55 @@ package networkgame.client.view;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.Icon;
 import javax.swing.JComponent;
-import javax.swing.JLayeredPane;
 import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 
-/** 화면 내용이 교체돼도 창 왼쪽 아래에 남는 소리 버튼. */
+/** Esc 창에서 소리 상태를 보여 주고 마우스와 M 키로 전환한다. */
 public final class MuteButton {
     private MuteButton() {}
 
-    public static void install(JLayeredPane layers, boolean muted, Runnable toggle) {
+    public static JToggleButton create(boolean muted, Runnable toggle) {
         JToggleButton button = new JToggleButton(new SpeakerIcon(false), muted);
         button.setSelectedIcon(new SpeakerIcon(true));
         button.setFocusable(false);
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        button.setFont(button.getFont().deriveFont(Font.BOLD, 14f));
         button.putClientProperty("JButton.buttonType", "roundRect");
-        button.setBackground(new Color(255, 242, 206));
-        button.setForeground(new Color(79, 47, 26));
+        button.putClientProperty(
+                "FlatLaf.style",
+                "borderColor: #C19558; hoverBorderColor: #92561F; selectedBackground: #E4C295; selectedForeground: #683912");
+        button.setBackground(new Color(255, 240, 204));
+        button.setForeground(new Color(92, 51, 20));
         label(button);
         button.addActionListener(event -> {
             toggle.run();
             label(button);
         });
-        button.registerKeyboardAction(
-                event -> button.doClick(0),
-                KeyStroke.getKeyStroke(KeyEvent.VK_M, 0),
-                JComponent.WHEN_IN_FOCUSED_WINDOW);
-        layers.add(button, JLayeredPane.PALETTE_LAYER);
-        position(layers, button);
-        layers.addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent event) {
-                position(layers, button);
-            }
-        });
+        bindShortcut(button, () -> button.doClick(0));
+        return button;
     }
 
-    private static void position(JLayeredPane layers, JToggleButton button) {
-        button.setBounds(16, layers.getHeight() - 60, 44, 44);
+    /** 키를 누르고 있어도 한 번만 바뀌도록 뗄 때 처리한다. */
+    public static void bindShortcut(JComponent component, Runnable toggle) {
+        component.registerKeyboardAction(
+                event -> toggle.run(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_M, 0, true),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
     }
 
     private static void label(JToggleButton button) {
-        String text = button.isSelected() ? "소리 켜기" : "음소거";
-        button.setToolTipText(text + " (M)");
-        button.getAccessibleContext().setAccessibleName(text);
+        button.setText(button.isSelected() ? "소리 꺼짐   M" : "소리 켜짐   M");
+        String action = button.isSelected() ? "소리 켜기" : "음소거";
+        button.setToolTipText(action + " (M)");
+        button.getAccessibleContext().setAccessibleName(action);
     }
 
     private record SpeakerIcon(boolean muted) implements Icon {
