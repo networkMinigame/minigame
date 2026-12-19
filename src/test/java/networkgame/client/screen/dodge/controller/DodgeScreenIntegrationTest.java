@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
@@ -39,7 +41,7 @@ import networkgame.client.screen.dodge.model.DodgePlayer;
 import networkgame.client.screen.dodge.view.DodgeView;
 import networkgame.client.screen.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.screen.loading.controller.LoadingController;
-import networkgame.client.screen.loading.view.LoadingView;
+import networkgame.client.screen.loading.view.TutorialView;
 import networkgame.client.screen.lobby.controller.LobbyController;
 import networkgame.client.screen.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.screen.result.controller.ResultController;
@@ -52,6 +54,7 @@ import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.GameStanding;
+import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.MessageCodec;
 import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
@@ -83,7 +86,10 @@ class DodgeScreenIntegrationTest {
                 DodgeAssetLoader.load(),
                 TrainAssets.load(),
                 QuitDialogAssets.load(),
-                ResourceImages.read("map/loading-noticeboard.png"));
+                ResourceImages.read("map/loading-noticeboard.png"),
+                Map.of(
+                        MiniGameType.DODGE, ResourceImages.read("tutorial/dodge-tutorial.png"),
+                        MiniGameType.TRAIN, ResourceImages.read("tutorial/train-tutorial.png")));
     }
 
     // static 필드는 클래스가 끝나도 남아서, 큰 그림을 다음 테스트 클래스까지 들고 가지 않게 놓아 준다.
@@ -104,6 +110,8 @@ class DodgeScreenIntegrationTest {
         Socket socket = listener.accept();
         socket.setSoTimeout(3000);
         JFrame[] window = new JFrame[1];
+        ScreenRouter[] routers = new ScreenRouter[1];
+        AtomicLong clock = new AtomicLong();
         RecordingAudio audio = new RecordingAudio();
         SwingUtilities.invokeAndWait(() -> {
             window[0] = new JFrame();
@@ -111,7 +119,8 @@ class DodgeScreenIntegrationTest {
                     assets.lobby(), assets.cats(), LobbyWalkArea.standard(), client::send, audio.player()::play);
             Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
                     ScreenType.LOBBY, () -> lobby,
-                    ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
+                    ScreenType.LOADING,
+                            () -> new LoadingController(assets.loadingBackground(), assets.tutorials(), clock::get));
             EnumMap<MiniGameType, Supplier<ScreenController>> gameFactories = new EnumMap<>(MiniGameType.class);
             gameFactories.put(
                     MiniGameType.DODGE,
@@ -135,11 +144,13 @@ class DodgeScreenIntegrationTest {
                     client::send,
                     result -> new ResultController(result, assets.cats()::frontFacingSprite),
                     audio.player());
+            routers[0] = router;
             new ClientFrontController(
                             window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
                     .start();
         });
-        Peer peer = new Peer(client, socket, new Utf8LineReader(socket.getInputStream()), window[0], audio);
+        Peer peer = new Peer(
+                client, socket, new Utf8LineReader(socket.getInputStream()), window[0], audio, routers[0], clock);
         int id = peers.size();
         peers.add(peer);
         assertThat(MessageCodec.decodeClient(peer.input().readLine())).isEqualTo(new ClientMsg.Join(name, 0));
@@ -378,9 +389,16 @@ class DodgeScreenIntegrationTest {
     private void prepareScreens() throws Exception {
         for (Peer peer : peers) {
             assertThat(deliver(peer, new ServerMsg.LoadGame(1, MiniGameType.DODGE)))
-                    .containsExactly(new ClientMsg.LoadComplete(1));
-            SwingUtilities.invokeAndWait(
-                    () -> assertThat(peer.window().getContentPane()).isInstanceOf(LoadingView.class));
+                    .isEmpty();
+            SwingUtilities.invokeAndWait(() -> {
+                peer.clock().addAndGet(TimeUnit.MILLISECONDS.toNanos(LoadingTiming.MIN_LOADING_MILLIS));
+                peer.router().updateFrame(Set.of(), List.of());
+                assertThat(peer.window().getContentPane().getComponents())
+                        .anyMatch(view -> view instanceof TutorialView && view.isVisible());
+                peer.clock().addAndGet(TimeUnit.MILLISECONDS.toNanos(LoadingTiming.TUTORIAL_DISPLAY_MILLIS));
+                peer.router().updateFrame(Set.of(), List.of());
+            });
+            assertThat(MessageCodec.decodeClient(peer.input().readLine())).isEqualTo(new ClientMsg.LoadComplete(1));
         }
     }
 
@@ -427,5 +445,12 @@ class DodgeScreenIntegrationTest {
         return image.getRGB(0, 0, width, height, null, 0, width);
     }
 
-    private record Peer(Client client, Socket socket, Utf8LineReader input, JFrame window, RecordingAudio audio) {}
+    private record Peer(
+            Client client,
+            Socket socket,
+            Utf8LineReader input,
+            JFrame window,
+            RecordingAudio audio,
+            ScreenRouter router,
+            AtomicLong clock) {}
 }

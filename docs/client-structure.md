@@ -55,7 +55,7 @@ ClientMain은 이름 입력 뒤 CatAssets, LobbyAssetLoader, DodgeAssetLoader, T
 
 ## 로딩·시작·취소
 
-- LOAD_GAME은 이전 화면을 비활성화하고 로딩 화면으로 바꾼 뒤 `gameType`의 경기 화면을 만들어 두기만 한다. 둘 다 성공하면 같은 loadingId의 LOAD_COMPLETE를 전송하고 걸린 시간을 INFO로 남긴다.
+- LOAD_GAME을 받으면 로딩 화면을 띄우고 `gameType`에 맞는 경기 화면을 준비한다. 2초 로딩 표시와 화면 준비가 끝나면 해당 경기의 튜토리얼 이미지를 5초 동안 보여 준다. 카운트다운이 끝나면 같은 `loadingId`의 LOAD_COMPLETE를 보내며, 전원이 완료하면 서버가 START를 보낸다.
 - START는 준비된 경기 화면에 한 번만 전달한 뒤 로딩 화면과 교체한다. DodgeController가 서버의 닉네임·색상·시작 좌표를 반영한 상태로 처음 그려진다.
 - LOADING에서는 빈 키 입력으로 프레임을 갱신하고 입력 메시지 전송을 막는다. 로딩 중 LEFT는 로딩 화면에 전달하고 취소에 대비해 보관한다. 서버가 로딩 중 퇴장을 취소로 처리하고 경기 참가자는 START 명단으로 정하므로 준비한 경기 화면에는 전달하지 않는다.
 - 현재 loadingId의 LOADING_CANCELLED는 로비로 복귀하고 보관한 LEFT를 로비에 반영한 뒤 로비 입력을 재개한다.

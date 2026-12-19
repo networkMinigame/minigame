@@ -5,5 +5,9 @@ public final class LoadingTiming {
     /** 서버는 LOAD_GAME을 보낸 때부터, 클라이언트는 받은 때부터 잰다. */
     public static final long MIN_LOADING_MILLIS = 2_000;
 
+    public static final long TUTORIAL_DISPLAY_MILLIS = 5_000;
+    /** 기존 화면 준비 시간 제한에 튜토리얼 표시 시간을 더한다. */
+    public static final long LOADING_TIMEOUT_MILLIS = 10_000 + TUTORIAL_DISPLAY_MILLIS;
+
     private LoadingTiming() {}
 }

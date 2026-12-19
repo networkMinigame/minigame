@@ -139,7 +139,8 @@ public class ClientMain {
         LobbyController lobby = new LobbyController(assets.lobby(), assets.cats(), walkArea, send, sounds::play);
         Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
                 ScreenType.LOBBY, () -> lobby,
-                ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
+                ScreenType.LOADING,
+                        () -> new LoadingController(assets.loadingBackground(), assets.tutorials(), System::nanoTime));
         EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories = new EnumMap<>(MiniGameType.class);
         // 화면 등록은 WELCOME보다 이르므로 두 게임 모두 LOAD_GAME 때 내 ID를 읽는다.
         gameScreenFactories.put(
@@ -192,7 +193,10 @@ public class ClientMain {
                 DodgeAssetLoader.load(),
                 TrainAssets.load(),
                 QuitDialogAssets.load(),
-                ResourceImages.read(LOADING_BACKGROUND));
+                ResourceImages.read(LOADING_BACKGROUND),
+                Map.of(
+                        MiniGameType.TRAIN, ResourceImages.read("tutorial/train-tutorial.png"),
+                        MiniGameType.DODGE, ResourceImages.read("tutorial/dodge-tutorial.png")));
     }
 
     private static void scheduleErrorDialog(String title, String message) {

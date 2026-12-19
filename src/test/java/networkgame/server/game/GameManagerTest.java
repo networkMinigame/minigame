@@ -10,6 +10,7 @@ import networkgame.game.dodge.DodgeMatch;
 import networkgame.game.train.TrainMatch;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
@@ -225,7 +226,8 @@ class GameManagerTest {
                 manager.tryStartGame(100, players, sessionIds, 0).orElseThrow().loadingId();
 
         // when
-        Optional<ServerMsg.LoadingCancelled> result = manager.cancelLoadingIfTimedOut(10_000);
+        Optional<ServerMsg.LoadingCancelled> result =
+                manager.cancelLoadingIfTimedOut(LoadingTiming.LOADING_TIMEOUT_MILLIS);
 
         // then
         assertThat(result).contains(new ServerMsg.LoadingCancelled(loadingId));
@@ -262,7 +264,8 @@ class GameManagerTest {
         MiniGame original = manager.currentGame();
 
         // when
-        Optional<ServerMsg.LoadingCancelled> result = manager.cancelLoadingIfTimedOut(10_000);
+        Optional<ServerMsg.LoadingCancelled> result =
+                manager.cancelLoadingIfTimedOut(LoadingTiming.LOADING_TIMEOUT_MILLIS);
 
         // then
         assertThat(result).isEmpty();

@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 import networkgame.client.audio.SoundPlayer;
 import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.audio.SoundPlayer.Music;
+import networkgame.client.screen.loading.controller.LoadingController;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.MiniGameType;
@@ -188,6 +189,7 @@ public final class ScreenRouter {
         try {
             showLoadingScreen();
             prepareGameScreen(load.gameType());
+            showTutorialThenAcknowledge(load);
         } catch (RuntimeException error) {
             log.error(
                     "경기 화면 준비 실패 loadingId={} gameType={} elapsedMs={}",
@@ -195,9 +197,15 @@ public final class ScreenRouter {
                     load.gameType(),
                     elapsedLoadingMillis(),
                     error);
-            return;
         }
-        sendLoadComplete(load);
+    }
+
+    private void showTutorialThenAcknowledge(ServerMsg.LoadGame load) {
+        if (currentScreen instanceof LoadingController loading) {
+            loading.showTutorialWhenLoaded(load.gameType(), () -> sendLoadComplete(load));
+        } else {
+            sendLoadComplete(load);
+        }
     }
 
     private void enterLoadingPhase(long requestedLoadingId) {

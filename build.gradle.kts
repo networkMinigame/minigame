@@ -57,6 +57,10 @@ application {
 }
 
 tasks.processResources {
+    from("docs/tutorial") {
+        include("train-tutorial.png", "dodge-tutorial.png")
+        into("tutorial")
+    }
     from("resources") {
         include("map/shoulder-bash-arena-grass-v4.png", "map/lobby.png", "map/loading-noticeboard.png",
                 "characters/round-cats/**/*_idle_*.png", "characters/round-cats/**/*_run_*.png",
