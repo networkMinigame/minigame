@@ -9,12 +9,19 @@ import networkgame.game.train.carriage.TrainCarriage;
 import networkgame.game.train.carriage.TrainPerspective;
 
 public final class PassengerGenerator {
+    static final int MIN_PASSENGERS = 15;
+    static final int MAX_PASSENGERS = 20;
+
+    // 두 승객 그림이 겹친 넓이는 작은 쪽 그림 넓이의 이 비율까지 허락한다.
+    // 바닥 y 570~650에 20마리를 3,000번 배치해 실패가 없던 비율이다.
+    static final double PASSENGER_MAX_OVERLAP_RATIO = 0.5;
+
     private static final int MAX_ATTEMPTS_PER_PASSENGER = 1_000;
 
     private PassengerGenerator() {}
 
     public static int randomCount(RandomGenerator randomGenerator) {
-        return randomGenerator.nextInt(TrainCarriage.MIN_PASSENGERS, TrainCarriage.MAX_PASSENGERS + 1);
+        return randomGenerator.nextInt(MIN_PASSENGERS, MAX_PASSENGERS + 1);
     }
 
     public static List<Passenger> generate(RandomGenerator randomGenerator, int passengerCount) {
@@ -42,8 +49,8 @@ public final class PassengerGenerator {
         Rectangle2D candidateBounds = TrainPerspective.passengerBounds(candidate.footPosition(), candidate.depthY());
         return placedPassengers.stream()
                 .map(placed -> TrainPerspective.passengerBounds(placed.footPosition(), placed.depthY()))
-                .allMatch(placedBounds -> TrainPerspective.overlapRatio(candidateBounds, placedBounds)
-                        <= TrainCarriage.PASSENGER_MAX_OVERLAP_RATIO);
+                .allMatch(placedBounds ->
+                        TrainPerspective.overlapRatio(candidateBounds, placedBounds) <= PASSENGER_MAX_OVERLAP_RATIO);
     }
 
     private static Passenger passengerAt(PassengerSpot spot, int id, int appearance) {

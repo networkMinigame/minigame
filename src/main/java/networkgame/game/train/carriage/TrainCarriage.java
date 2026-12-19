@@ -5,9 +5,6 @@ import networkgame.protocol.Direction;
 
 /** 좌표는 resources/train/layout.json의 객차 픽셀이고, 위치는 양발 사이의 바닥점이다. */
 public final class TrainCarriage {
-    public static final int MIN_PLAYERS = 2;
-    public static final int MAX_PLAYERS = 4;
-
     public static final FootPosition ENTRY = new FootPosition(91, 676);
     // 첫 화면(카메라 폭 1280)의 가운데다.
     public static final FootPosition START = new FootPosition(640, ENTRY.y());
@@ -15,22 +12,7 @@ public final class TrainCarriage {
     public static final Direction START_FACING = Direction.RIGHT;
     public static final double PLAYER_MIN_X = ENTRY.x();
     public static final double PLAYER_MAX_X = 1800;
-    // 실제로 움직여 보며 정할 임시값이다.
-    public static final double PLAYER_PIXELS_PER_SECOND = 400;
-    // 시작 위치에서 객차를 한 번 훑고(약 5.7초) 조금 남는 시간이다.
-    public static final long TIME_LIMIT_MILLIS = 10_000;
-
-    public static final int MIN_PASSENGERS = 15;
-    public static final int MAX_PASSENGERS = 20;
-
-    // 두 승객 그림이 겹친 넓이는 작은 쪽 그림 넓이의 이 비율까지 허락한다.
-    // 바닥 y 570~650에 20마리를 3,000번 배치해 실패가 없던 비율이다.
-    public static final double PASSENGER_MAX_OVERLAP_RATIO = 0.5;
-
     public static final int PASSENGER_APPEARANCE_COUNT = 4;
-
-    // 승객 자리마다 이 확률로 바닥을 고르고, 나머지는 바닥 밖 자리 종류를 고르게 고른다.
-    public static final double FLOOR_PICK_RATIO = 0.5;
 
     // 아래 자리 좌표의 출처는 resources/train/carriage.png다.
     private static final List<Direction> ANY_FACING = List.of(Direction.values());
@@ -88,9 +70,5 @@ public final class TrainCarriage {
 
     private static PassengerSpot seatAt(double footX, Direction facing) {
         return new PassengerSpot(PassengerPlace.SEAT, new FootPosition(footX, SEAT_FOOT_Y), SEAT_DEPTH_Y, facing);
-    }
-
-    public static boolean canStartWith(int playerCount) {
-        return playerCount >= MIN_PLAYERS && playerCount <= MAX_PLAYERS;
     }
 }

@@ -6,7 +6,7 @@ import java.util.random.RandomGenerator;
 import networkgame.game.dodge.DodgeArena;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.game.train.TrainMatch;
-import networkgame.game.train.carriage.TrainCarriage;
+import networkgame.game.train.rules.TrainRules;
 import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
 
@@ -23,7 +23,7 @@ public final class MiniGameFactory {
     private static boolean canStartWith(MiniGameType type, int playerCount) {
         return switch (type) {
             case DODGE -> DodgeArena.canStartWith(playerCount);
-            case TRAIN -> TrainCarriage.canStartWith(playerCount);
+            case TRAIN -> TrainRules.canStartWith(playerCount);
         };
     }
 

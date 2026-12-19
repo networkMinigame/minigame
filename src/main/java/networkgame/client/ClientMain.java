@@ -6,17 +6,12 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.EnumMap;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
-import networkgame.client.assets.CatAssets;
-import networkgame.client.assets.ClientAssets;
-import networkgame.client.assets.QuitDialogAssets;
-import networkgame.client.assets.ResourceImages;
 import networkgame.client.audio.SoundPlayer;
 import networkgame.client.controller.ClientFrontController;
 import networkgame.client.controller.ReconnectController;
@@ -24,13 +19,10 @@ import networkgame.client.controller.ScreenController;
 import networkgame.client.controller.ScreenRouter;
 import networkgame.client.network.Client;
 import networkgame.client.screen.dodge.controller.DodgeController;
-import networkgame.client.screen.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.screen.loading.controller.LoadingController;
 import networkgame.client.screen.lobby.controller.LobbyController;
-import networkgame.client.screen.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.screen.result.controller.ResultController;
 import networkgame.client.screen.train.controller.TrainController;
-import networkgame.client.screen.train.view.assets.TrainAssets;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.MiniGameType;
@@ -42,7 +34,6 @@ public class ClientMain {
     private static final String HOST = "localhost";
     private static final int PORT = 12345;
     private static final int JOIN_CHARACTER_PLACEHOLDER = 0;
-    private static final String LOADING_BACKGROUND = "map/loading-noticeboard.png";
 
     private final SoundPlayer soundPlayer;
     private JFrame activeClientFrame;
@@ -62,7 +53,7 @@ public class ClientMain {
         ClientAssets clientAssets;
         SoundPlayer soundPlayer;
         try {
-            clientAssets = loadClientAssets();
+            clientAssets = ClientAssets.load();
             soundPlayer = SoundPlayer.load();
             log.info("클라이언트 에셋 준비 완료");
         } catch (IOException e) {
@@ -201,19 +192,6 @@ public class ClientMain {
             return null;
         }
         return result.get();
-    }
-
-    private static ClientAssets loadClientAssets() throws IOException {
-        return new ClientAssets(
-                CatAssets.load(),
-                LobbyAssetLoader.load(),
-                DodgeAssetLoader.load(),
-                TrainAssets.load(),
-                QuitDialogAssets.load(),
-                ResourceImages.read(LOADING_BACKGROUND),
-                Map.of(
-                        MiniGameType.TRAIN, ResourceImages.read("tutorial/train-tutorial.png"),
-                        MiniGameType.DODGE, ResourceImages.read("tutorial/dodge-tutorial.png")));
     }
 
     private static void scheduleErrorDialog(String title, String message) {

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.SplittableRandom;
 import networkgame.game.train.carriage.TrainCarriage;
+import networkgame.game.train.rules.TrainRules;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,7 +18,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 class TrainMovementTest {
     private static final double START_X = TrainCarriage.START.x();
     private static final double START_Y = TrainCarriage.START.y();
-    private static final double PIXELS_PER_SECOND = TrainCarriage.PLAYER_PIXELS_PER_SECOND;
+    private static final double PIXELS_PER_SECOND = TrainRules.PLAYER_PIXELS_PER_SECOND;
 
     private TrainMatch trainMatch;
     private List<TrainMatch.Participant> startingParticipants;

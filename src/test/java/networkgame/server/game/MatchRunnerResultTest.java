@@ -1,6 +1,6 @@
 package networkgame.server.game;
 
-import static networkgame.game.train.carriage.TrainCarriage.TIME_LIMIT_MILLIS;
+import static networkgame.game.train.rules.TrainRules.TIME_LIMIT_MILLIS;
 import static networkgame.server.game.MatchRunnerFixture.SEND_INTERVAL;
 import static networkgame.server.game.MatchRunnerFixture.message;
 import static org.assertj.core.api.Assertions.assertThat;
