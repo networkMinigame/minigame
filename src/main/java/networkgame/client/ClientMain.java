@@ -89,9 +89,42 @@ public class ClientMain {
         });
     }
 
-    private void startClient(Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
-        JFrame window = new JFrame();
-        installAudio(window);
+    private boolean startClient(Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
+        boolean started = startWindow(client, window -> startFrontController(window, client, assets, walkArea, join));
+        if (isInitialStartupFailure(started)) {
+            JOptionPane.showMessageDialog(null, "화면을 시작하지 못했습니다.", "화면 오류", JOptionPane.ERROR_MESSAGE);
+        }
+        return started;
+    }
+
+    private boolean isInitialStartupFailure(boolean started) {
+        return !started && activeWindow == null;
+    }
+
+    boolean startWindow(Client client, Consumer<JFrame> start) {
+        JFrame window = null;
+        boolean started = false;
+        try {
+            window = new JFrame();
+            start.accept(window);
+            // 새 창이 정상적으로 시작된 뒤에만 이전 창에서 음원 관리를 넘겨받는다.
+            installAudio(window);
+            started = true;
+            return true;
+        } catch (RuntimeException error) {
+            log.error("클라이언트 화면 시작 실패 reconnect={}", activeWindow != null, error);
+            return false;
+        } finally {
+            if (!started) {
+                if (window != null) window.dispose();
+                client.close();
+                if (activeWindow == null) sounds.close();
+            }
+        }
+    }
+
+    private void startFrontController(
+            JFrame window, Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
         ReconnectController reconnect =
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
         ScreenRouter screenRouter = createScreenRouter(assets, walkArea, client::send);

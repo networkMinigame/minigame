@@ -1,7 +1,7 @@
 package networkgame.client.controller;
 
 import java.util.concurrent.ExecutionException;
-import java.util.function.Consumer;
+import java.util.function.Function;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingWorker;
@@ -14,9 +14,9 @@ public final class ReconnectController {
     private static final Logger log = LoggerFactory.getLogger(ReconnectController.class);
     private final JFrame window;
     private final Client client;
-    private final Consumer<Client> startClient;
+    private final Function<Client, Boolean> startClient;
 
-    public ReconnectController(JFrame window, Client client, Consumer<Client> startClient) {
+    public ReconnectController(JFrame window, Client client, Function<Client, Boolean> startClient) {
         this.window = window;
         this.client = client;
         this.startClient = startClient;
@@ -66,10 +66,14 @@ public final class ReconnectController {
 
     private void startReconnectedClient(Client reconnected) {
         if (!window.isDisplayable()) {
+            log.debug("재접속 중 창이 닫혀 새 연결 정리");
             reconnected.close();
             return;
         }
-        startClient.accept(reconnected);
+        if (!startClient.apply(reconnected)) {
+            if (window.isDisplayable()) showReconnectOptions("화면을 시작하지 못했습니다.");
+            return;
+        }
         log.info("재접속한 클라이언트 시작 완료");
         window.dispose();
     }
