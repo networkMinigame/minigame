@@ -25,7 +25,9 @@ final class ResultPodium {
     }
 
     private static boolean hasSingleWinnerWithOtherParticipants(List<ResultEntry> ordered) {
-        return ordered.size() > 1 && ordered.get(0).rank() == 1 && ordered.get(1).rank() > 1;
+        return ordered.size() > 1
+                && ordered.get(0).rank() == 1
+                && ordered.get(1).rank() > 1;
     }
 
     static int stepHeight(int rank) {
