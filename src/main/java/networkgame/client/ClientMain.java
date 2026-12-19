@@ -37,9 +37,6 @@ import networkgame.protocol.MiniGameType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * 클라이언트 실행 진입점. 로비·경기 에셋을 읽고 서버에 연결한 뒤 로비 창을 띄운다.
- */
 public class ClientMain {
     private static final Logger log = LoggerFactory.getLogger(ClientMain.class);
     private static final String HOST = "localhost";
@@ -55,39 +52,19 @@ public class ClientMain {
     }
 
     public static void main(String[] args) {
-        AtomicReference<String> enteredName = new AtomicReference<>();
-        try {
-            SwingUtilities.invokeAndWait(() -> {
-                FlatLightLaf.setup();
-                enteredName.set(NamePrompt.show());
-            });
-        } catch (InterruptedException error) {
-            Thread.currentThread().interrupt();
-            log.warn("이름 입력 중단", error);
-            return;
-        } catch (InvocationTargetException error) {
-            log.error("이름 입력 실패", error.getCause());
-            return;
-        }
-        String playerName = enteredName.get();
+        String playerName = setupLookAndFeelAndPromptForName();
         if (playerName == null) {
             return;
         }
         ClientAssets assets;
         SoundPlayer sounds;
         try {
-            assets = new ClientAssets(
-                    CatAssets.load(),
-                    LobbyAssetLoader.load(),
-                    DodgeAssetLoader.load(),
-                    TrainAssets.load(),
-                    QuitDialogAssets.load(),
-                    ResourceImages.read(LOADING_BACKGROUND));
+            assets = loadClientAssets();
             sounds = SoundPlayer.load();
             log.info("클라이언트 에셋 준비 완료");
         } catch (IOException e) {
             log.error("클라이언트 에셋 로딩 실패", e);
-            showErrorDialog("에셋 오류", e.getMessage());
+            scheduleErrorDialog("에셋 오류", e.getMessage());
             return;
         }
 
@@ -98,7 +75,7 @@ public class ClientMain {
         } catch (IOException e) {
             SwingUtilities.invokeLater(sounds::close);
             log.warn("서버 연결 실패 {}:{}", HOST, PORT, e);
-            showErrorDialog("서버 연결", "연결 실패");
+            scheduleErrorDialog("서버 연결", "연결 실패");
             return;
         }
 
@@ -106,6 +83,34 @@ public class ClientMain {
             new ClientMain(sounds)
                     .startClient(client, assets, walkArea, new ClientMsg.Join(playerName, CHARACTER_INDEX));
         });
+    }
+
+    private static String setupLookAndFeelAndPromptForName() {
+        AtomicReference<String> enteredName = new AtomicReference<>();
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                FlatLightLaf.setup();
+                enteredName.set(NamePrompt.show());
+            });
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            log.warn("이름 입력 중단", error);
+            return null;
+        } catch (InvocationTargetException error) {
+            log.error("이름 입력 실패", error.getCause());
+            return null;
+        }
+        return enteredName.get();
+    }
+
+    private static ClientAssets loadClientAssets() throws IOException {
+        return new ClientAssets(
+                CatAssets.load(),
+                LobbyAssetLoader.load(),
+                DodgeAssetLoader.load(),
+                TrainAssets.load(),
+                QuitDialogAssets.load(),
+                ResourceImages.read(LOADING_BACKGROUND));
     }
 
     private void startClient(Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
@@ -156,8 +161,7 @@ public class ClientMain {
         });
     }
 
-    // 대화상자도 Swing 화면이라 EDT에서 띄운다.
-    private static void showErrorDialog(String title, String message) {
+    private static void scheduleErrorDialog(String title, String message) {
         SwingUtilities.invokeLater(
                 () -> JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE));
     }
