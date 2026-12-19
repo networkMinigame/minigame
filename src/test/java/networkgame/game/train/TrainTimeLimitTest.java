@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.SplittableRandom;
 import networkgame.game.train.carriage.TrainCarriage;
+import networkgame.game.train.rules.TrainRules;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PlayerInfo;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,7 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class TrainTimeLimitTest {
-    private static final long TIME_LIMIT_MILLIS = TrainCarriage.TIME_LIMIT_MILLIS;
+    private static final long TIME_LIMIT_MILLIS = TrainRules.TIME_LIMIT_MILLIS;
     private static final int PLAYER_ID = 7;
 
     private TrainMatch trainMatch;
@@ -72,7 +73,7 @@ class TrainTimeLimitTest {
         trainMatch.updateGame(1_000);
 
         // then
-        double halfSecondWalk = TrainCarriage.PLAYER_PIXELS_PER_SECOND / 2;
+        double halfSecondWalk = TrainRules.PLAYER_PIXELS_PER_SECOND / 2;
         assertThat(footX()).isEqualTo(TrainCarriage.START.x() + halfSecondWalk);
     }
 

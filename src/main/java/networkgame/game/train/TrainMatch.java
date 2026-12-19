@@ -10,6 +10,7 @@ import networkgame.game.MiniGame;
 import networkgame.game.train.carriage.TrainCarriage;
 import networkgame.game.train.passenger.Passenger;
 import networkgame.game.train.passenger.PassengerGenerator;
+import networkgame.game.train.rules.TrainRules;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
@@ -50,7 +51,7 @@ public final class TrainMatch implements MiniGame {
     }
 
     private static void requireStartablePlayerCount(List<PlayerInfo> players) {
-        if (!TrainCarriage.canStartWith(players.size())) {
+        if (!TrainRules.canStartWith(players.size())) {
             throw new IllegalArgumentException("경기 참가자는 2~4명이어야 합니다.");
         }
     }
@@ -155,7 +156,7 @@ public final class TrainMatch implements MiniGame {
     }
 
     private long remainingMillis() {
-        return TrainCarriage.TIME_LIMIT_MILLIS - playedMillis;
+        return TrainRules.TIME_LIMIT_MILLIS - playedMillis;
     }
 
     private void logIfTimeUp() {
@@ -179,7 +180,7 @@ public final class TrainMatch implements MiniGame {
     }
 
     private static double walkDistance(long elapsedMillis) {
-        return TrainCarriage.PLAYER_PIXELS_PER_SECOND * elapsedMillis / 1000.0;
+        return TrainRules.PLAYER_PIXELS_PER_SECOND * elapsedMillis / 1000.0;
     }
 
     private static Direction facingOf(int horizontal) {

@@ -29,8 +29,10 @@ class PassengerGeneratorTest {
         long seed = 42;
 
         // when
-        List<Passenger> first = PassengerGenerator.generate(new SplittableRandom(seed), TrainCarriage.MAX_PASSENGERS);
-        List<Passenger> second = PassengerGenerator.generate(new SplittableRandom(seed), TrainCarriage.MAX_PASSENGERS);
+        List<Passenger> first =
+                PassengerGenerator.generate(new SplittableRandom(seed), PassengerGenerator.MAX_PASSENGERS);
+        List<Passenger> second =
+                PassengerGenerator.generate(new SplittableRandom(seed), PassengerGenerator.MAX_PASSENGERS);
 
         // then
         assertThat(first).isEqualTo(second);
@@ -49,8 +51,8 @@ class PassengerGeneratorTest {
 
         // then
         assertThat(counts)
-                .allSatisfy(count ->
-                        assertThat(count).isBetween(TrainCarriage.MIN_PASSENGERS, TrainCarriage.MAX_PASSENGERS));
+                .allSatisfy(count -> assertThat(count)
+                        .isBetween(PassengerGenerator.MIN_PASSENGERS, PassengerGenerator.MAX_PASSENGERS));
     }
 
     @Test
@@ -72,7 +74,8 @@ class PassengerGeneratorTest {
         // given
         List<SplittableRandom> randomGenerators =
                 IntStream.range(0, SEED_COUNT).mapToObj(SplittableRandom::new).toList();
-        Set<Integer> allowedCounts = integersBetween(TrainCarriage.MIN_PASSENGERS, TrainCarriage.MAX_PASSENGERS);
+        Set<Integer> allowedCounts =
+                integersBetween(PassengerGenerator.MIN_PASSENGERS, PassengerGenerator.MAX_PASSENGERS);
 
         // when
         Set<Integer> distinctCounts =
@@ -280,7 +283,7 @@ class PassengerGeneratorTest {
                 .orElseThrow();
 
         // then
-        assertThat(largestOverlapRatio).isLessThanOrEqualTo(TrainCarriage.PASSENGER_MAX_OVERLAP_RATIO);
+        assertThat(largestOverlapRatio).isLessThanOrEqualTo(PassengerGenerator.PASSENGER_MAX_OVERLAP_RATIO);
     }
 
     @Test
@@ -290,7 +293,7 @@ class PassengerGeneratorTest {
         SplittableRandom randomGenerator = new SplittableRandom(7);
 
         // when
-        List<Passenger> passengers = PassengerGenerator.generate(randomGenerator, TrainCarriage.MIN_PASSENGERS);
+        List<Passenger> passengers = PassengerGenerator.generate(randomGenerator, PassengerGenerator.MIN_PASSENGERS);
 
         // then
         assertThat(passengers)
@@ -319,7 +322,8 @@ class PassengerGeneratorTest {
 
     private static List<List<Passenger>> generatedForManySeeds() {
         return IntStream.range(0, SEED_COUNT)
-                .mapToObj(seed -> PassengerGenerator.generate(new SplittableRandom(seed), TrainCarriage.MAX_PASSENGERS))
+                .mapToObj(seed ->
+                        PassengerGenerator.generate(new SplittableRandom(seed), PassengerGenerator.MAX_PASSENGERS))
                 .toList();
     }
 
