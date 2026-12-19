@@ -3,10 +3,9 @@ package networkgame.client.minigame.train.controller;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
+import java.util.function.IntFunction;
 import javax.swing.JComponent;
 import networkgame.client.controller.ScreenController;
-import networkgame.client.minigame.train.model.TrainPlayer;
 import networkgame.client.minigame.train.model.TrainState;
 import networkgame.client.minigame.train.view.TrainView;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
@@ -27,10 +26,9 @@ public final class TrainController implements ScreenController {
 
     public TrainController(TrainAssets trainAssets, int localPlayerId, Consumer<ClientMsg> send) {
         this.send = send;
-        Supplier<TrainPlayer> localPlayer = () -> state.findByPlayerId(localPlayerId);
         // 승객은 아직 서버에서 받지 않는다.
-        Supplier<List<Passenger>> noPassengers = List::of;
-        view = new TrainView(trainAssets, localPlayer, noPassengers);
+        IntFunction<List<Passenger>> noPassengers = playerId -> List.of();
+        view = new TrainView(trainAssets, localPlayerId, state::findAll, noPassengers);
         log.info("열차 경기 화면 준비 완료 localPlayerId={}", localPlayerId);
     }
 

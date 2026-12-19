@@ -16,8 +16,9 @@ public final class TrainState {
         if (started) {
             return false;
         }
-        for (GamePlayerInfo startingPlayer : startingPlayers) {
-            trainPlayers.put(startingPlayer.id(), TrainPlayer.atStart(startingPlayer));
+        for (int startOrder = 0; startOrder < startingPlayers.size(); startOrder++) {
+            GamePlayerInfo startingPlayer = startingPlayers.get(startOrder);
+            trainPlayers.put(startingPlayer.id(), TrainPlayer.atStart(startingPlayer, startOrder));
         }
         started = true;
         return true;

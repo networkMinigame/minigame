@@ -15,7 +15,7 @@ class TrainStateTest {
     private static final GamePlayerState SECOND_STANDING = new GamePlayerState(1, 640, 676, Direction.RIGHT);
 
     @Test
-    @DisplayName("시작할 때 모든 플레이어는 받은 순서대로 오른쪽을 보고 멈춰 있다")
+    @DisplayName("시작할 때 모든 플레이어는 받은 순서대로 START 순서를 받고 오른쪽을 보고 멈춰 있다")
     void allPlayersStartIdle() {
         // given
         TrainState state = new TrainState();
@@ -26,8 +26,8 @@ class TrainStateTest {
         // then
         assertThat(state.findAll())
                 .containsExactly(
-                        new TrainPlayer(0, 640, 676, Direction.RIGHT, false),
-                        new TrainPlayer(1, 640, 676, Direction.RIGHT, false));
+                        new TrainPlayer(0, 0, 640, 676, Direction.RIGHT, false),
+                        new TrainPlayer(1, 1, 640, 676, Direction.RIGHT, false));
     }
 
     @Test
@@ -57,7 +57,7 @@ class TrainStateTest {
         state.moveAll(List.of(new GamePlayerState(0, 630, 676, Direction.LEFT)));
 
         // then
-        assertThat(state.findByPlayerId(0)).isEqualTo(new TrainPlayer(0, 630, 676, Direction.LEFT, true));
+        assertThat(state.findByPlayerId(0)).isEqualTo(new TrainPlayer(0, 0, 630, 676, Direction.LEFT, true));
     }
 
     @Test
@@ -116,5 +116,19 @@ class TrainStateTest {
 
         // then
         assertThat(state.findByPlayerId(0)).isNull();
+    }
+
+    @Test
+    @DisplayName("다른 참가자가 나가도 남은 참가자의 START 순서는 그대로다")
+    void keepsStartOrderAfterLeave() {
+        // given
+        TrainState state = new TrainState();
+        state.start(List.of(FIRST_AT_START, SECOND_AT_START));
+
+        // when
+        state.removeByPlayerId(0);
+
+        // then
+        assertThat(state.findAll()).extracting(TrainPlayer::startOrder).containsExactly(1);
     }
 }
