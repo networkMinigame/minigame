@@ -7,6 +7,7 @@ import java.awt.Image;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -275,6 +276,34 @@ class LobbyControllerTest {
 
         // then
         assertThat(localPlayerId).hasValue(1);
+    }
+
+    @Test
+    @DisplayName("결과 뒤 돌아오면 서버 명단으로 교체하고 로비 이동 전송을 재개한다")
+    void refreshesRosterAndResumesMovementAfterResult() throws Exception {
+        // given
+        PlayerInfo localPlayer = TWO_PLAYERS.getFirst();
+        PlayerInfo replacement = new PlayerInfo(2, "나비", 2, 956, 470, Direction.DOWN);
+        ClientMsg.Move lobbyPosition = new ClientMsg.Move(localPlayer.x(), localPlayer.y(), localPlayer.direction());
+        receive(new ServerMsg.Welcome(localPlayer.id(), TWO_PLAYERS));
+        SwingUtilities.invokeAndWait(() -> {
+            controller.sendPendingInput(Set.of());
+            controller.updateFrame(Set.of(Direction.RIGHT));
+            controller.deactivate();
+            controller.sendPendingInput(Set.of());
+        });
+        assertThat(sent).containsExactly(lobbyPosition);
+        sent.clear();
+
+        // when
+        receive(
+                new ServerMsg.LobbyReturned(List.of(localPlayer, replacement)),
+                new ServerMsg.ReadyState(localPlayer.id(), List.of(localPlayer.id(), replacement.id())));
+        SwingUtilities.invokeAndWait(() -> controller.sendPendingInput(Set.of()));
+
+        // then
+        SwingUtilities.invokeAndWait(() -> assertThat(startButton.isEnabled()).isTrue());
+        assertThat(sent).containsExactly(lobbyPosition);
     }
 
     private void receive(ServerMsg... messages) throws Exception {

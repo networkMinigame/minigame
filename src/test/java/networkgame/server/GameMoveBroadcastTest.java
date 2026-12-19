@@ -26,6 +26,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class GameMoveBroadcastTest {
     private static final long LOADING_START_MILLIS = -LoadingTiming.MIN_LOADING_MILLIS;
+    private static final long EXPECTED_RESULT_DISPLAY_MILLIS = 5_000;
+    private static final long DODGE_WAVE_INTERVAL_MILLIS = 3_000;
+    private static final int WAVES_UNTIL_BOTH_PLAYERS_FALL = 3;
 
     private final SessionManager sessionManager = new SessionManager();
     private DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
@@ -571,15 +574,92 @@ class GameMoveBroadcastTest {
         return new GameStanding(player.id(), player.name(), player.character(), rank);
     }
 
+    @Test
+    @DisplayName("결과를 5초 표시한 뒤 아직 진행하지 않은 열차 경기를 한 번만 로딩한다")
+    void loadsRemainingGameAfterResultDelay() {
+        // given
+        dispatcherLoop = new DispatcherLoop(sessionManager, diceForDownwardWavesThroughBothPlayers());
+        List<List<ServerMsg>> responses = startGame(2);
+        long resultStartedAt = WAVES_UNTIL_BOTH_PLAYERS_FALL * DODGE_WAVE_INTERVAL_MILLIS;
+        long resultEndsAt = resultStartedAt + EXPECTED_RESULT_DISPLAY_MILLIS;
+        for (long waveEndsAt = DODGE_WAVE_INTERVAL_MILLIS;
+                waveEndsAt <= resultStartedAt;
+                waveEndsAt += DODGE_WAVE_INTERVAL_MILLIS) {
+            sessionManager.receive(100, new ClientMsg.Pong(0));
+            sessionManager.receive(101, new ClientMsg.Pong(0));
+            dispatcherLoop.tick(waveEndsAt);
+        }
+        assertThat(responses.getFirst()).anyMatch(ServerMsg.GameResult.class::isInstance);
+        responses.forEach(List::clear);
+        dispatcherLoop.tick(resultEndsAt - 1);
+        assertThat(responses.getFirst()).noneMatch(ServerMsg.LoadGame.class::isInstance);
+
+        // when
+        dispatcherLoop.tick(resultEndsAt);
+        dispatcherLoop.tick(resultEndsAt + 1);
+
+        // then
+        ServerMsg.LoadGame next = new ServerMsg.LoadGame(2, MiniGameType.TRAIN);
+        for (List<ServerMsg> received : responses) {
+            assertThat(received)
+                    .filteredOn(ServerMsg.LoadGame.class::isInstance)
+                    .containsExactly(next);
+        }
+        sessionManager.receive(100, new ClientMsg.LoadComplete(next.loadingId()));
+        sessionManager.receive(101, new ClientMsg.LoadComplete(next.loadingId()));
+        dispatcherLoop.tick(resultEndsAt + LoadingTiming.MIN_LOADING_MILLIS);
+        assertThat(responses.getFirst()).anyMatch(ServerMsg.Start.class::isInstance);
+    }
+
+    @Test
+    @DisplayName("남은 인원으로 가능한 미진행 경기가 없으면 결과 표시 후 로비로 한 번 복귀한다")
+    void returnsToLobbyWhenNoRemainingGameCanStart() {
+        // given
+        List<List<ServerMsg>> responses = startGame(2);
+        long departureAt = 33;
+        long resultEndsAt = departureAt + EXPECTED_RESULT_DISPLAY_MILLIS;
+        sessionManager.leave(101);
+        dispatcherLoop.tick(departureAt);
+        List<ServerMsg> remaining = responses.getFirst();
+        assertThat(remaining).anyMatch(ServerMsg.GameResult.class::isInstance);
+        remaining.clear();
+        dispatcherLoop.tick(resultEndsAt - 1);
+        assertThat(remaining).noneMatch(ServerMsg.LobbyReturned.class::isInstance);
+
+        // when
+        dispatcherLoop.tick(resultEndsAt);
+        dispatcherLoop.tick(resultEndsAt + 1);
+
+        // then
+        assertThat(remaining)
+                .filteredOn(ServerMsg.LobbyReturned.class::isInstance)
+                .singleElement()
+                .isInstanceOfSatisfying(
+                        ServerMsg.LobbyReturned.class,
+                        returned -> assertThat(returned.players())
+                                .extracting(player -> player.id())
+                                .containsExactly(0));
+        assertThat(remaining).noneMatch(ServerMsg.LoadGame.class::isInstance);
+        assertNewPlayerCanJoin(resultEndsAt + 2);
+    }
+
     /** 돌진 피하기를 선택한 뒤 매 웨이브를 두 시작 위치가 있는 1번과 3번 열로 보낸다. */
     private static Random diceForDownwardWavesThroughBothPlayers() {
+        int gameSelectionDraws = 1;
+        int laneAndSpeedDrawsPerDog = 2;
+        int dogsPerWave = 3;
+        int drawsPerWave = 1 + dogsPerWave * laneAndSpeedDrawsPerDog;
+        // 마지막 충돌을 처리하는 tick에서도 다음 웨이브 하나를 생성한다.
+        int scriptedWaves = WAVES_UNTIL_BOTH_PLAYERS_FALL + 1;
         return new Random(0) {
             private int draw;
 
             @Override
             public int nextInt(int bound) {
-                if (draw++ == 0) return 0;
-                return switch ((draw - 2) % 7) {
+                int waveDraw = draw++ - gameSelectionDraws;
+                if (waveDraw < 0) return 0;
+                if (waveDraw >= scriptedWaves * drawsPerWave) return super.nextInt(bound);
+                return switch (waveDraw % drawsPerWave) {
                     case 0, 3 -> 2;
                     case 1 -> 1;
                     default -> 0;

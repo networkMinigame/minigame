@@ -1,8 +1,10 @@
 package networkgame.server;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeArena;
@@ -19,10 +21,13 @@ import org.slf4j.LoggerFactory;
 /** 상태 변경은 DispatcherLoop 스레드에서만 수행한다. */
 final class GameManager {
     private static final Logger log = LoggerFactory.getLogger(GameManager.class);
+    private static final long RESULT_DISPLAY_MILLIS = 5_000;
     private final GameProgress progress = new GameProgress();
     // DispatcherLoop 스레드에서만 뽑으므로 스레드 안전하지 않은 생성기여도 된다.
     private final RandomGenerator random;
     private MiniGame currentMatch;
+    private final Set<MiniGameType> playedGames = EnumSet.noneOf(MiniGameType.class);
+    private long resultStartedMillis;
 
     GameManager() {
         this(RandomGenerator.getDefault());
@@ -55,6 +60,8 @@ final class GameManager {
             log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", requestedBy, phase());
             return Optional.empty();
         }
+        playedGames.clear();
+        playedGames.add(gameType);
         currentMatch = matchToStart;
         log.info(
                 "게임 시작 sessionId={} gameType={} candidates={} participants={}",
@@ -95,6 +102,7 @@ final class GameManager {
             return Optional.empty();
         }
         currentMatch = null;
+        playedGames.clear();
         return Optional.of(new ServerMsg.LoadingCancelled(cancelledRound.getLoadingId()));
     }
 
@@ -120,13 +128,13 @@ final class GameManager {
     }
 
     /** 돌진 피하기의 종료를 처리하고 최종 상태를 전송할 때만 종료된 경기를 반환한다. */
-    Optional<DodgeMatch> finishDodgeRoundIfReady(boolean noJoinedPlayers) {
+    Optional<DodgeMatch> finishDodgeRoundIfReady(boolean noJoinedPlayers, long nowMillis) {
         if (!(currentMatch instanceof DodgeMatch dodgeMatch)) {
             return Optional.empty();
         }
 
         if (phase() == GamePhase.RESULT && noJoinedPlayers) {
-            clearDodgeMatchAndReturnToLobby();
+            clearMatchAndReturnToLobby();
             return Optional.empty();
         }
 
@@ -139,16 +147,43 @@ final class GameManager {
         }
 
         if (finished.get().reason() == DodgeMatch.FinishReason.ALL_DEPARTED && noJoinedPlayers) {
-            clearDodgeMatchAndReturnToLobby();
+            clearMatchAndReturnToLobby();
             return Optional.empty();
         }
 
         progress.enterResultPhase();
+        resultStartedMillis = nowMillis;
         return Optional.of(dodgeMatch);
     }
 
-    private void clearDodgeMatchAndReturnToLobby() {
+    /** 결과 표시 시간이 지난 뒤 아직 플레이하지 않은 경기의 로딩이나 로비 복귀를 결정한다. */
+    Optional<ServerMsg> advanceAfterResult(List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
+        if (phase() != GamePhase.RESULT || nowMillis - resultStartedMillis < RESULT_DISPLAY_MILLIS) {
+            return Optional.empty();
+        }
+        List<MiniGameType> remaining = startableTypes(players.size()).stream()
+                .filter(type -> !playedGames.contains(type))
+                .toList();
+        if (remaining.isEmpty()) {
+            clearMatchAndReturnToLobby();
+            return Optional.of(new ServerMsg.LobbyReturned(players));
+        }
+        MiniGameType gameType = remaining.get(random.nextInt(remaining.size()));
+        return Optional.of(loadNextGame(gameType, players, sessionIds, nowMillis));
+    }
+
+    private ServerMsg.LoadGame loadNextGame(
+            MiniGameType gameType, List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
+        MiniGame nextMatch = createMatch(gameType, players);
+        LoadingRound round = progress.startLoadingFromResult(sessionIds, nowMillis);
+        currentMatch = nextMatch;
+        playedGames.add(gameType);
+        return new ServerMsg.LoadGame(round.getLoadingId(), gameType);
+    }
+
+    private void clearMatchAndReturnToLobby() {
         currentMatch = null;
+        playedGames.clear();
         progress.returnToLobbyAfterMatch();
     }
 

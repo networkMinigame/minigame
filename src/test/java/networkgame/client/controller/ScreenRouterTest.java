@@ -298,6 +298,58 @@ class ScreenRouterTest {
         });
     }
 
+    @Test
+    @DisplayName("결과 표시 후 서버가 다음 경기를 요청하면 로딩 화면으로 전환한다")
+    void loadsNextGameFromResultScreen() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            TestScreen loading = new TestScreen();
+            TestScreen resultScreen = new TestScreen();
+            List<ClientMsg> sent = new ArrayList<>();
+            ScreenRouter router = new ScreenRouter(
+                    Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, () -> loading),
+                    gameScreens(TestScreen::new),
+                    sent::add,
+                    result -> resultScreen);
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+            router.routeServerMessage(new ServerMsg.Start(List.of()));
+            router.routeServerMessage(new ServerMsg.GameResult(MiniGameType.DODGE, List.of()));
+            sent.clear();
+
+            // when
+            ServerMsg.LoadGame next = new ServerMsg.LoadGame(2, MiniGameType.TRAIN);
+            router.routeServerMessage(next);
+            router.routeServerMessage(next);
+
+            // then
+            assertThat(router.currentScreen()).isSameAs(loading);
+            assertThat(resultScreen.deactivations).isEqualTo(1);
+            assertThat(sent).containsExactly(new ClientMsg.LoadComplete(2));
+        });
+    }
+
+    @Test
+    @DisplayName("결과 뒤 로비 복귀 메시지를 받으면 기존 로비에 서버 명단을 한 번만 전달한다")
+    void restoresLobbyFromServerRosterAfterResult() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            TestScreen lobby = new TestScreen();
+            ScreenRouter router = createRouter(lobby, new TestScreen(), TestScreen::new, message -> {});
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+            router.routeServerMessage(new ServerMsg.Start(List.of()));
+            router.routeServerMessage(new ServerMsg.GameResult(MiniGameType.DODGE, List.of()));
+            ServerMsg.LobbyReturned returned = new ServerMsg.LobbyReturned(List.of());
+
+            // when
+            router.routeServerMessage(returned);
+            router.routeServerMessage(returned);
+
+            // then
+            assertThat(router.currentScreen()).isSameAs(lobby);
+            assertThat(lobby.messages).containsExactly(returned);
+        });
+    }
+
     private static ScreenRouter createRouter(
             ScreenController lobby,
             ScreenController loading,

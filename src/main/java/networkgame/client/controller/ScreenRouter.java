@@ -67,9 +67,13 @@ public final class ScreenRouter {
             case ServerMsg.LoadGame load -> startLoading(load);
             case ServerMsg.Start start -> handleStart(start);
             case ServerMsg.GameResult result -> showResultScreen(result);
+            case ServerMsg.LobbyReturned returned -> showLobbyAfterResult(returned);
             case ServerMsg.LoadingCancelled cancelled -> handleLoadingCancelled(cancelled);
             case ServerMsg.Left left -> {
                 if (routePhase == RoutePhase.LOADING) departuresDuringLoading.add(left);
+                if (routePhase == RoutePhase.GAME || routePhase == RoutePhase.RESULT) {
+                    lobbyScreen.handleServerMessage(left);
+                }
                 currentScreen.handleServerMessage(left);
             }
             default -> currentScreen.handleServerMessage(serverMsg);
@@ -92,6 +96,15 @@ public final class ScreenRouter {
         ScreenController resultScreen = Objects.requireNonNull(resultFactory.apply(result));
         routePhase = RoutePhase.RESULT;
         replaceCurrentScreen(resultScreen);
+    }
+
+    private void showLobbyAfterResult(ServerMsg.LobbyReturned returned) {
+        if (routePhase != RoutePhase.RESULT) return;
+
+        lobbyScreen.handleServerMessage(returned);
+        roundGameType = null;
+        routePhase = RoutePhase.LOBBY;
+        replaceCurrentScreen(lobbyScreen);
     }
 
     private boolean isDuplicateOrOlderLoadingRequest(long requestedLoadingId) {
