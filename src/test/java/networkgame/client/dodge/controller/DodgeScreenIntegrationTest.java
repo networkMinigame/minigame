@@ -43,6 +43,7 @@ import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.minigame.train.controller.TrainController;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.network.Client;
+import networkgame.client.result.controller.ResultController;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
@@ -118,7 +119,11 @@ class DodgeScreenIntegrationTest {
                     MiniGameType.TRAIN,
                     () -> new TrainController(
                             assets.train(), assets.cats()::sprite, lobby.localPlayerId(), client::send));
-            ScreenRouter router = new ScreenRouter(factories, gameFactories, client::send);
+            ScreenRouter router = new ScreenRouter(
+                    factories,
+                    gameFactories,
+                    client::send,
+                    result -> new ResultController(result, assets.cats()::frontFacingSprite));
             new ClientFrontController(
                             window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
                     .start();

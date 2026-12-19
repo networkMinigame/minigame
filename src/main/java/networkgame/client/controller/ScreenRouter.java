@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
@@ -23,6 +24,7 @@ public final class ScreenRouter {
     private final Map<ScreenType, Supplier<ScreenController>> screenFactories;
     private final EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories;
     private final Consumer<ClientMsg> send;
+    private final Function<ServerMsg.GameResult, ScreenController> resultFactory;
     private Consumer<ScreenController> screenChangeListener = screen -> {};
     private final List<ServerMsg.Left> departuresDuringLoading = new ArrayList<>();
     private ScreenController currentScreen;
@@ -35,10 +37,12 @@ public final class ScreenRouter {
     public ScreenRouter(
             Map<ScreenType, Supplier<ScreenController>> screenFactories,
             EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories,
-            Consumer<ClientMsg> send) {
+            Consumer<ClientMsg> send,
+            Function<ServerMsg.GameResult, ScreenController> resultFactory) {
         this.screenFactories = Map.copyOf(screenFactories);
         this.gameScreenFactories = new EnumMap<>(gameScreenFactories);
         this.send = send;
+        this.resultFactory = Objects.requireNonNull(resultFactory);
         requireRegisteredScreen(ScreenType.LOADING);
         requireAllGameScreens();
         this.lobbyScreen = createScreen(ScreenType.LOBBY);
@@ -61,6 +65,7 @@ public final class ScreenRouter {
         switch (serverMsg) {
             case ServerMsg.LoadGame load -> startLoading(load);
             case ServerMsg.Start start -> handleStart(start);
+            case ServerMsg.GameResult result -> showResultScreen(result);
             case ServerMsg.LoadingCancelled cancelled -> handleLoadingCancelled(cancelled);
             case ServerMsg.Left left -> {
                 if (routePhase == RoutePhase.LOADING) departuresDuringLoading.add(left);
@@ -75,7 +80,17 @@ public final class ScreenRouter {
     }
 
     public void sendPendingInput(Set<Direction> pressed) {
-        if (routePhase != RoutePhase.LOADING) currentScreen.sendPendingInput(pressed);
+        if (routePhase == RoutePhase.LOBBY || routePhase == RoutePhase.GAME) {
+            currentScreen.sendPendingInput(pressed);
+        }
+    }
+
+    private void showResultScreen(ServerMsg.GameResult result) {
+        if (routePhase != RoutePhase.GAME) return;
+
+        ScreenController resultScreen = Objects.requireNonNull(resultFactory.apply(result));
+        routePhase = RoutePhase.RESULT;
+        replaceCurrentScreen(resultScreen);
     }
 
     private boolean isDuplicateOrOlderLoadingRequest(long requestedLoadingId) {

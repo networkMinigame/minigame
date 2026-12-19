@@ -43,6 +43,11 @@ public final class CatAssets {
         return cats.get(character).frame(direction, walking, tick);
     }
 
+    /** 고양이의 정면 기본 자세를 반환한다. */
+    public BufferedImage frontFacingSprite(int character) {
+        return sprite(character, Direction.DOWN, false, 0);
+    }
+
     private static CatSprites loadCat(int character) throws IOException {
         String base = basePath(character);
         Map<Direction, BufferedImage> idle = new EnumMap<>(Direction.class);
