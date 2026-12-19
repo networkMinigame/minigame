@@ -281,7 +281,7 @@ class GameManagerTest {
         train.playingGame().participantLeftWhilePlaying(players.getLast().id());
 
         // when
-        Optional<DodgeMatch> finished = train.finishDodgeRoundIfReady(false, 2_100);
+        Optional<ServerMsg.GameResult> finished = train.finishRoundIfReady(false, 2_100);
 
         // then
         assertThat(finished).isEmpty();

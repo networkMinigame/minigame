@@ -7,12 +7,10 @@ import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.Set;
 import networkgame.game.MiniGame;
-import networkgame.game.dodge.DodgeMatch;
 import networkgame.game.train.TrainMatch;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.GameStanding;
-import networkgame.protocol.MiniGameType;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Outbound;
@@ -76,14 +74,14 @@ public final class MatchRunner {
 
     public List<Outbound> finishIfReady(long nowMillis) {
         return gameManager
-                .finishDodgeRoundIfReady(joined.isEmpty(), nowMillis)
+                .finishRoundIfReady(joined.isEmpty(), nowMillis)
                 .map(this::finalMessages)
                 .orElseGet(List::of);
     }
 
-    private List<Outbound> finalMessages(DodgeMatch match) {
-        List<Outbound> messages = new ArrayList<>(gameMoveState(match));
-        messages.add(dodgeResult(match));
+    private List<Outbound> finalMessages(ServerMsg.GameResult result) {
+        List<Outbound> messages = new ArrayList<>(gameMoveState(gameManager.currentGame()));
+        messages.add(new Outbound.Send(resultRecipientSessionIds(result.standings()), result));
         return messages;
     }
 
@@ -126,12 +124,6 @@ public final class MatchRunner {
         }
         log.trace("경기 이동 상태 전송 playerCount={}", playerMoveStates.size());
         return List.of(toJoinedPlayers(new ServerMsg.GameMoveState(playerMoveStates)));
-    }
-
-    /** 연결된 참가자에게 동일한 순위 메시지를 전달한다. */
-    private Outbound dodgeResult(DodgeMatch match) {
-        ServerMsg.GameResult result = new ServerMsg.GameResult(MiniGameType.DODGE, match.standings());
-        return new Outbound.Send(resultRecipientSessionIds(result.standings()), result);
     }
 
     private List<Long> resultRecipientSessionIds(List<GameStanding> standings) {

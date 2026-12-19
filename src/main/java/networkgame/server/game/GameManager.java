@@ -121,52 +121,44 @@ public final class GameManager {
         };
     }
 
-    // 결과가 구현된 돌진 피하기만 생성할 때 종료 판정을 연결한다.
-    private record Round(MiniGame game, Supplier<Optional<DodgeMatch>> tryFinishDodge) {}
+    private record Round(MiniGame game, Supplier<Optional<ServerMsg.GameResult>> tryFinish) {}
 
     private Round createMatch(MiniGameType type, List<PlayerInfo> players) {
         return switch (type) {
             case DODGE -> createDodgeRound(players);
-            case TRAIN -> new Round(new TrainMatch(players, random), Optional::empty);
+            case TRAIN -> createTrainRound(players);
         };
     }
 
     private Round createDodgeRound(List<PlayerInfo> players) {
         DodgeMatch match = new DodgeMatch(players, random);
-        return new Round(match, () -> match.tryFinish().map(outcome -> match));
+        return new Round(match, () -> match.tryFinish().map(outcome -> new ServerMsg.GameResult(MiniGameType.DODGE, match.standings())));
     }
 
-    /** 돌진 피하기의 종료를 처리하고 최종 상태를 전송할 때만 종료된 경기를 반환한다. */
-    public Optional<DodgeMatch> finishDodgeRoundIfReady(boolean noJoinedPlayers, long nowMillis) {
-        if (currentMatch == null) {
-            return Optional.empty();
-        }
+    private Round createTrainRound(List<PlayerInfo> players) {
+        TrainMatch match = new TrainMatch(players, random);
+        return new Round(match, () -> match.isTimeUp()
+                ? Optional.of(new ServerMsg.GameResult(MiniGameType.TRAIN, match.standings()))
+                : Optional.empty());
+    }
 
-        if (phase() == GamePhase.RESULT && noJoinedPlayers) {
+    /** 결과 단계로 넘어가는 주기에만 전송할 순위를 반환한다. */
+    public Optional<ServerMsg.GameResult> finishRoundIfReady(boolean noJoinedPlayers, long nowMillis) {
+        if (noJoinedPlayers && hasStartedRound()) {
             clearMatchAndReturnToLobby();
             return Optional.empty();
         }
-
-        if (phase() != GamePhase.PLAYING) {
-            return Optional.empty();
+        if (phase() != GamePhase.PLAYING) return Optional.empty();
+        Optional<ServerMsg.GameResult> result = currentMatch.tryFinish().get();
+        if (result.isPresent()) {
+            progress.enterResultPhase();
+            resultStartedMillis = nowMillis;
         }
-        Optional<DodgeMatch> finished = currentMatch.tryFinishDodge().get();
-        if (finished.isEmpty()) {
-            return Optional.empty();
-        }
-
-        if (noJoinedPlayers && allParticipantsDeparted(finished.get())) {
-            clearMatchAndReturnToLobby();
-            return Optional.empty();
-        }
-
-        progress.enterResultPhase();
-        resultStartedMillis = nowMillis;
-        return finished;
+        return result;
     }
 
-    private static boolean allParticipantsDeparted(DodgeMatch match) {
-        return match.outcome().orElseThrow().reason() == DodgeMatch.FinishReason.ALL_DEPARTED;
+    private boolean hasStartedRound() {
+        return phase() == GamePhase.PLAYING || phase() == GamePhase.RESULT;
     }
 
     public boolean hasResultDisplayEnded(long nowMillis) {
