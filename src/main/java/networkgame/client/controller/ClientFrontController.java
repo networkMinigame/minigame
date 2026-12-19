@@ -51,7 +51,9 @@ public final class ClientFrontController {
 
     public void start() {
         configureWindow();
-        configureInputAndTimers();
+        ArrowKeys keys = new ArrowKeys(window);
+        screenRouter.setScreenChangeListener(screen -> onScreenChanged(screen, keys));
+        timers = createTimers(keys);
         window.setVisible(true);
         for (Timer timer : timers) {
             timer.start();
@@ -92,14 +94,15 @@ public final class ClientFrontController {
                 && window.isDisplayable();
     }
 
-    private void configureInputAndTimers() {
-        ArrowKeys keys = new ArrowKeys(window);
-        screenRouter.setScreenChangeListener(screen -> {
-            // 마지막 로딩 프레임과 START 사이에 누른 키도 다음 화면으로 넘기지 않는다.
-            keys.takePresses();
-            applyScreenToWindow(screen);
-        });
-        timers = new Timer[] {
+    private void onScreenChanged(ScreenController screen, ArrowKeys keys) {
+        // 마지막 로딩 프레임과 START 사이에 누른 키도 다음 화면으로 넘기지 않는다.
+        keys.takePresses();
+        if (!screenRouter.isShowingGameOrResult()) departureNotice.dismiss();
+        applyScreenToWindow(screen);
+    }
+
+    private Timer[] createTimers(ArrowKeys keys) {
+        return new Timer[] {
             new Timer(FRAME_MILLIS, event -> screenRouter.updateFrame(keys.pressed(), keys.takePresses())),
             new Timer(INPUT_SEND_MILLIS, event -> screenRouter.sendPendingInput(keys.pressed()))
         };
@@ -128,7 +131,6 @@ public final class ClientFrontController {
     }
 
     private void applyScreenToWindow(ScreenController screen) {
-        if (!screenRouter.isShowingGameOrResult()) departureNotice.dismiss();
         window.setContentPane(screen.view());
         window.setTitle(screen.windowTitle());
         window.revalidate();
