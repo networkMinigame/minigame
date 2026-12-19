@@ -1,7 +1,6 @@
 package networkgame.client.screen.lobby.view;
 
 import java.awt.FlowLayout;
-import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -9,6 +8,7 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 import networkgame.client.assets.ButtonImages;
 import networkgame.client.screen.lobby.view.assets.LobbyAssets;
+import networkgame.client.view.ImageButtons;
 
 /**
  * 로비 지도 오른쪽 아래에 올리는 버튼 자리. 방장에게는 게임 시작, 나머지 참가자에게는 준비 버튼 하나만 보인다.
@@ -30,11 +30,11 @@ public final class LobbyButtons {
         readyNormal = new ImageIcon(ready.normal());
         readyHover = new ImageIcon(ready.hover());
         readyPressed = new ImageIcon(ready.pressed());
-        readyButton = imageButton(ready, () -> {
+        readyButton = ImageButtons.create(ready, () -> {
             holdReadyPressed();
             onReady.run();
         });
-        startButton = imageButton(assets.startButton(), onStart);
+        startButton = ImageButtons.create(assets.startButton(), onStart);
         startButton.setDisabledIcon(new ImageIcon(assets.startButtonDisabled()));
         // 배경을 칠하지 않아 버튼 뒤로 지도가 보인다.
         panel.setOpaque(false);
@@ -72,17 +72,5 @@ public final class LobbyButtons {
     public void hide() {
         readyButton.setVisible(false);
         startButton.setVisible(false);
-    }
-
-    // 버튼이 포커스를 가져가면 Space·Enter가 버튼을 눌러 버리고, 방향키 입력도 버튼으로 간다.
-    private static JButton imageButton(ButtonImages images, Runnable onClick) {
-        JButton button = new JButton(new ImageIcon(images.normal()));
-        button.setRolloverIcon(new ImageIcon(images.hover()));
-        button.setPressedIcon(new ImageIcon(images.pressed()));
-        button.setContentAreaFilled(false);
-        button.setBorder(BorderFactory.createEmptyBorder());
-        button.setFocusable(false);
-        button.addActionListener(event -> onClick.run());
-        return button;
     }
 }
