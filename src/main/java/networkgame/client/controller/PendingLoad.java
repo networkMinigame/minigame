@@ -13,6 +13,7 @@ final class PendingLoad {
     private final long startedNanos = System.nanoTime();
     private final List<ServerMsg.Left> departures = new ArrayList<>();
     private ScreenController preparedGameScreen;
+    private boolean acknowledged;
 
     PendingLoad(ServerMsg.LoadGame request) {
         this.request = request;
@@ -36,6 +37,12 @@ final class PendingLoad {
 
     ScreenController preparedGameScreen() {
         return preparedGameScreen;
+    }
+
+    boolean markAcknowledged() {
+        if (acknowledged) return false;
+        acknowledged = true;
+        return true;
     }
 
     void recordDeparture(ServerMsg.Left departure) {
