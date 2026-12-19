@@ -43,9 +43,13 @@ public final class CatAssets {
         return cats.get(character).frame(direction, walking, tick);
     }
 
+    public BufferedImage idleSprite(int character, Direction direction) {
+        return sprite(character, direction, false, 0);
+    }
+
     /** 고양이의 정면 기본 자세를 반환한다. */
     public BufferedImage frontFacingSprite(int character) {
-        return sprite(character, Direction.DOWN, false, 0);
+        return idleSprite(character, Direction.DOWN);
     }
 
     private static CatSprites loadCat(int character) throws IOException {

@@ -26,7 +26,7 @@ flowchart TD
 
 ## 역할과 의존 방향
 
-- **ClientMain**은 main 스레드에서 로비·경기 에셋을 읽고 서버에 연결한다. EDT에서는 화면 생성 함수를 Map에 등록하고 Router와 Front를 연결해 실행한다. 로비 화면은 먼저 하나 만들어 로비 생성 함수가 그 인스턴스를 돌려주게 하고, 열차 화면 생성 함수는 그 로비에서 WELCOME으로 받은 내 playerId를 읽는다. 실제 화면 생성 함수는 사전 로딩한 에셋을 사용하므로 파일을 다시 읽지 않는다.
+- **ClientMain**은 main 스레드에서 로비·경기 에셋을 읽고 서버에 연결한다. EDT에서는 화면 생성 함수를 Map에 등록하고 Router와 Front를 연결해 실행한다. 로비 화면은 먼저 하나 만들어 로비 생성 함수가 그 인스턴스를 돌려주게 하고, 두 경기 화면의 생성 함수는 그 로비에서 WELCOME으로 받은 내 playerId를 읽는다. 실제 화면 생성 함수는 사전 로딩한 에셋을 사용하므로 파일을 다시 읽지 않는다.
 - **ClientFrontController**는 Client의 메시지·종료 콜백을 등록하고 EDT로 넘긴다. 창·키 수집·공용 타이머·JOIN 전송·거절 안내·연결 종료를 관리한다. 화면별 요청은 Router에 전달하고 화면 변경 알림을 받으면 창 내용을 교체한다. 재접속 작업은 ReconnectController에 맡긴다.
 - **ScreenRouter**는 주입받은 Map에서 화면 생성 함수를 찾아 현재 화면을 선택하고 RoutePhase를 관리한다. 메시지·프레임·입력은 현재 ScreenController에 넘긴다. 경기와 결과 화면에서 받은 LEFT는 로비 명단에도 반영한다. Client·JFrame·Timer에 직접 의존하지 않는다.
 - **화면 Controller**는 ScreenController를 구현하며 자기 화면의 상태·입력·View만 관리한다. 교체·종료 시 deactivate로 입력 UI를 비활성화한다.
@@ -47,7 +47,7 @@ ScreenRouter가 EDT에서 WELCOME을 처리하면 로비 곡을 재생한다. �
 
 ## 에셋과 화면 등록
 
-ClientMain은 이름 입력 뒤 CatAssets, LobbyAssetLoader, DodgeAssetLoader, TrainAssets와 로딩 배경으로 ClientAssets를 준비한다. 고양이 그림은 CatAssets 한 벌을 로비와 모든 경기 화면이 함께 쓴다. 재접속할 때도 같은 에셋 묶음을 사용한다.
+ClientMain은 이름 입력 뒤 CatAssets, LobbyAssetLoader, DodgeAssetLoader, TrainAssets, QuitDialogAssets와 로딩 배경으로 ClientAssets를 준비한다. 고양이 그림은 CatAssets 한 벌을 로비와 모든 경기 화면이 함께 쓴다. 재접속할 때도 같은 에셋 묶음을 사용한다.
 
 로비·로딩 화면은 Map<ScreenType, Supplier<ScreenController>>로, 경기 화면은 EnumMap<MiniGameType, Supplier<ScreenController>>로 등록한다. LOBBY·LOADING과 모든 MiniGameType의 경기 화면이 있어야 하며, 빠지면 Router 생성 때 실패한다. Router는 로비를 한 번 생성해 보관하고 로딩 취소 시 복귀한다. 로딩 화면과 경기 화면은 새 로딩마다 생성하여 이전 경기 상태를 재사용하지 않는다.
 
