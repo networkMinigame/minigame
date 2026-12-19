@@ -38,7 +38,6 @@ public final class LoadingView extends JPanel {
 
     @Override
     protected void paintComponent(Graphics graphics) {
-        super.paintComponent(graphics);
         if (!hasPaintableSize()) {
             return;
         }
@@ -51,11 +50,7 @@ public final class LoadingView extends JPanel {
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
             canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            background.paint(
-                    canvas,
-                    getWidth(),
-                    getHeight(),
-                    base -> base.drawImage(loadingBackground, x, y, width, height, null));
+            background.paint(canvas, this, base -> base.drawImage(loadingBackground, x, y, width, height, null));
             drawProgressBar(canvas, layout);
         } finally {
             canvas.dispose();

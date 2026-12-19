@@ -54,7 +54,6 @@ public final class DodgeView extends JPanel {
 
     @Override
     protected void paintComponent(Graphics graphics) {
-        super.paintComponent(graphics);
         if (getWidth() <= 0 || getHeight() <= 0) {
             return;
         }
@@ -67,7 +66,7 @@ public final class DodgeView extends JPanel {
         try {
             canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            background.paint(canvas, getWidth(), getHeight(), base -> drawArena(base, viewport));
+            background.paint(canvas, this, base -> drawArena(base, viewport));
             DogWaveRenderer.draw(canvas, viewport, assets.dogs(), dogs.get());
             List<DodgePlayer> currentPlayers = players.get();
             List<DodgePlayer> sortedPlayers = currentPlayers.stream()

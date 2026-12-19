@@ -8,8 +8,6 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
-import java.awt.geom.AffineTransform;
-import java.awt.image.BufferedImage;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
@@ -17,6 +15,7 @@ import javax.swing.JPanel;
 import networkgame.client.assets.CatAssets;
 import networkgame.client.screen.lobby.model.Player;
 import networkgame.client.screen.lobby.view.assets.LobbyAssets;
+import networkgame.client.view.StaticBackground;
 
 /**
  * 로비 지도와 플레이어들을 그린다. 플레이어 목록은 읽기 함수로만 받아서 상태를 바꿀 수 없다.
@@ -44,8 +43,7 @@ public final class LobbyView extends JPanel {
     private final Supplier<List<Player>> players;
     private final LobbyAssets assets;
     private final CatAssets cats;
-    private BufferedImage background;
-    private BackgroundSize backgroundSize;
+    private final StaticBackground background = new StaticBackground();
     private long animationTick;
 
     public LobbyView(Supplier<List<Player>> players, LobbyAssets assets, CatAssets cats) {
@@ -64,57 +62,29 @@ public final class LobbyView extends JPanel {
 
     @Override
     protected void paintComponent(Graphics graphics) {
+        if (getWidth() <= 0 || getHeight() <= 0) {
+            return;
+        }
+        LobbyViewport viewport = LobbyViewport.fitToWindow(getWidth(), getHeight(), assets.map());
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
-            drawBackground(canvas);
-            fitMapToPanel(canvas);
+            configureRendering(canvas);
+            background.paint(canvas, this, base -> drawMap(base, viewport));
+            viewport.applyTo(canvas);
             drawPlayers(canvas);
         } finally {
             canvas.dispose();
         }
     }
 
-    // Windows 화면 배율까지 적용한 실제 픽셀 크기로 지도를 한 번만 확대한다.
-    private void drawBackground(Graphics2D canvas) {
-        AffineTransform transform = canvas.getTransform();
-        BackgroundSize size = new BackgroundSize(getWidth(), getHeight(), transform.getScaleX(), transform.getScaleY());
-        if (!size.equals(backgroundSize)) {
-            background = renderBackground(size);
-            backgroundSize = size;
-        }
-        canvas.drawImage(background, AffineTransform.getScaleInstance(1 / size.scaleX(), 1 / size.scaleY()), null);
-    }
-
-    private BufferedImage renderBackground(BackgroundSize size) {
-        int width = (int) Math.ceil(size.width() * size.scaleX());
-        int height = (int) Math.ceil(size.height() * size.scaleY());
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-        Graphics2D canvas = image.createGraphics();
-        try {
-            canvas.setColor(getBackground());
-            canvas.fillRect(0, 0, width, height);
-            canvas.scale(size.scaleX(), size.scaleY());
-            fitMapToPanel(canvas);
-            canvas.drawImage(assets.map(), 0, 0, null);
-        } finally {
-            canvas.dispose();
-        }
-        return image;
-    }
-
-    private record BackgroundSize(int width, int height, double scaleX, double scaleY) {}
-
-    // 이후에 그리는 좌표를 지도 픽셀 좌표 그대로 쓸 수 있게, 지도가 비율을 유지한 채 패널 가운데에 꽉 차도록 옮기고 늘린다.
-    private void fitMapToPanel(Graphics2D canvas) {
-        int mapWidth = assets.map().getWidth();
-        int mapHeight = assets.map().getHeight();
-        double scale = Math.min((double) getWidth() / mapWidth, (double) getHeight() / mapHeight);
-        canvas.translate((getWidth() - mapWidth * scale) / 2, (getHeight() - mapHeight * scale) / 2);
-        canvas.scale(scale, scale);
-        canvas.clipRect(0, 0, mapWidth, mapHeight);
-        // 늘리거나 줄인 그림과 이름표 모서리가 계단처럼 보이지 않게 한다.
+    private static void configureRendering(Graphics2D canvas) {
         canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    }
+
+    private void drawMap(Graphics2D canvas, LobbyViewport viewport) {
+        viewport.applyTo(canvas);
+        canvas.drawImage(assets.map(), 0, 0, null);
     }
 
     // 앞(아래)에 선 고양이가 뒤 고양이를 가리도록 y가 작은 순서대로 그린다.
