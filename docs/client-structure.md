@@ -26,7 +26,7 @@ flowchart TD
 
 ## 역할과 의존 방향
 
-- **ClientMain**은 main 스레드에서 로비·경기 에셋을 읽고 서버에 연결한다. EDT에서는 화면 생성 함수를 Map에 등록하고 Router와 Front를 연결해 실행한다. 로비 화면은 먼저 하나 만들어 로비 생성 함수가 그 인스턴스를 돌려주게 하고, 열차 화면 생성 함수는 그 로비에서 WELCOME으로 받은 내 playerId를 읽는다. 실제 화면 생성 함수는 사전 로딩한 에셋을 사용하므로 파일을 다시 읽지 않는다.
+- **ClientMain**은 main 스레드에서 로비·경기 에셋을 읽고 서버에 연결한다. EDT에서는 화면 생성 함수를 Map에 등록하고 Router와 Front를 연결해 실행한다. 로비 화면은 먼저 하나 만들어 로비 생성 함수가 그 인스턴스를 돌려주게 하고, 두 경기 화면의 생성 함수는 그 로비에서 WELCOME으로 받은 내 playerId를 읽는다. 실제 화면 생성 함수는 사전 로딩한 에셋을 사용하므로 파일을 다시 읽지 않는다.
 - **ClientFrontController**는 Client의 메시지·종료 콜백을 등록하고 EDT로 넘긴다. 창·키 수집·공용 타이머·JOIN 전송·거절 안내·연결 종료를 관리한다. 화면별 요청은 Router에 전달하고 화면 변경 알림을 받으면 창 내용을 교체한다. 재접속 작업은 ReconnectController에 맡긴다.
 - **ScreenRouter**는 주입받은 Map에서 화면 생성 함수를 찾아 현재 화면을 선택하고 RoutePhase를 관리한다. 메시지·프레임·입력은 현재 ScreenController에 넘긴다. 경기와 결과 화면에서 받은 LEFT는 로비 명단에도 반영한다. Client·JFrame·Timer에 직접 의존하지 않는다.
 - **화면 Controller**는 ScreenController를 구현하며 자기 화면의 상태·입력·View만 관리한다. 교체·종료 시 deactivate로 입력 UI를 비활성화한다.
@@ -47,7 +47,7 @@ ScreenRouter가 EDT에서 WELCOME을 처리하면 로비 곡을 재생한다. �
 
 ## 에셋과 화면 등록
 
-ClientMain은 이름 입력 뒤 CatAssets, LobbyAssetLoader, DodgeAssetLoader, TrainAssets와 로딩 배경으로 ClientAssets를 준비한다. 고양이 그림은 CatAssets 한 벌을 로비와 모든 경기 화면이 함께 쓴다. 재접속할 때도 같은 에셋 묶음을 사용한다.
+ClientMain은 이름 입력 뒤 CatAssets, LobbyAssetLoader, DodgeAssetLoader, TrainAssets, QuitDialogAssets와 로딩 배경으로 ClientAssets를 준비한다. 고양이 그림은 CatAssets 한 벌을 로비와 모든 경기 화면이 함께 쓴다. 재접속할 때도 같은 에셋 묶음을 사용한다.
 
 로비·로딩 화면은 Map<ScreenType, Supplier<ScreenController>>로, 경기 화면은 EnumMap<MiniGameType, Supplier<ScreenController>>로 등록한다. LOBBY·LOADING과 모든 MiniGameType의 경기 화면이 있어야 하며, 빠지면 Router 생성 때 실패한다. Router는 로비를 한 번 생성해 보관하고 로딩 취소 시 복귀한다. 로딩 화면과 경기 화면은 새 로딩마다 생성하여 이전 경기 상태를 재사용하지 않는다.
 
@@ -65,7 +65,7 @@ ClientMain은 이름 입력 뒤 CatAssets, LobbyAssetLoader, DodgeAssetLoader, T
 - START 이후 DodgeController와 TrainController는 공용 입력 전송 타이머가 전달한 방향 집합이 직전 전송과 다를 때만 GAME_MOVE_INPUT을 보낸다. 모든 방향키를 떼거나 창이 포커스를 잃으면 다음 전송 주기에 빈 집합을 보내고, 이동 중 화면이 비활성화되면 즉시 빈 집합을 전송 큐에 넣는다.
 - ScreenRouter는 GAME_MOVE_STATE를 다른 일반 메시지와 같이 현재 화면에 전달한다. 경기 화면 Controller가 이동 상태를 반영하고 로비와 로딩 화면은 이 메시지를 무시한다.
 - DodgeState는 START의 참가자 ID·이름·색상과 시작 위치를 저장한다. 처음에는 아래를 보고, 이후에는 EDT에서 본인을 포함한 각 참가자의 좌표와 방향을 서버 값으로 갱신한다. LEFT를 받으면 해당 참가자를 명단에서 제거하고, 이동 상태는 명단에 있는 ID에만 반영한다. DodgeView는 매 프레임 최신 위치와 방향에 맞는 고양이 그림을 표시한다.
-- TrainState는 START의 참가자 ID·고른 고양이·시작 위치·명단 순서를 오른쪽을 보는 상태로 저장하고, 이후 서버 좌표가 직전과 다르면 걷는 중으로 표시한다. LEFT와 이동 상태 반영 규칙은 DodgeState와 같다. TrainView는 2×2 칸에 참가자마다 START 순서(왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래)로 그 참가자를 따라가는 객차를 그리고, 참가자 고양이는 DodgeView처럼 ClientMain이 넘긴 로비 고양이 그림으로 그린다. 발밑 원은 내 playerId의 칸에만 그린다. 나간 참가자의 칸과 START 전 화면은 배경만 그린다. TrainState는 [TRAIN_PASSENGERS](thread-diagram/v2/server.md#열차-승객-배치)의 참가자별 승객을 담고, TrainView는 칸마다 그 참가자의 승객을 깊이 y가 작은 것부터 그린다. 승객 배치를 받기 전에는 승객 없이 그린다.
+- TrainState는 START의 참가자 ID·배정받은 고양이·시작 위치·명단 순서를 오른쪽을 보는 상태로 저장하고, 이후 서버 좌표가 직전과 다르면 걷는 중으로 표시한다. LEFT와 이동 상태 반영 규칙은 DodgeState와 같다. TrainView는 2×2 칸에 참가자마다 START 순서(왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래)로 그 참가자를 따라가는 객차를 그리고, 참가자 고양이는 DodgeView처럼 ClientMain이 넘긴 로비 고양이 그림으로 그린다. 발밑 원은 내 playerId의 칸에만 그린다. 나간 참가자의 칸과 START 전 화면은 배경만 그린다. TrainState는 [TRAIN_PASSENGERS](thread-diagram/v2/server.md#열차-승객-배치)의 참가자별 승객을 담고, TrainView는 칸마다 그 참가자의 승객을 깊이 y가 작은 것부터 그린다. 승객 배치를 받기 전에는 승객 없이 그린다.
 - ArrowKeys는 방향키를 새로 누른 순서를 기록한다. 키를 떼기 전의 자동 반복은 무시하고 화면이 바뀌거나 창이 포커스를 잃으면 기록을 비운다. START 이후 TrainController는 프레임마다 ↑·↓를 누른 순서대로 승객 수에 반영한다. 0 아래로 내려가지 않으며 값이 바뀐 프레임에만 [TRAIN_COUNT](thread-diagram/v2/server.md#계약)를 보낸다. TrainView는 내 칸 오른쪽 위에 센 수를, 화면 위쪽 가운데에 남은 시간을 표시한다.
 - 열차 경기의 GAME_RESULT도 ScreenRouter가 기존 ResultController에 넘겨 공통 단상에 표시한다.
 - 경기 중과 결과 화면에서 LEFT를 받으면 ClientFrontController가 퇴장 안내를 잠시 표시한다.

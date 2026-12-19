@@ -170,8 +170,10 @@ public final class GameManager {
     }
 
     private static Optional<ServerMsg.GameResult> finishDodgeIfReady(DodgeMatch dodge) {
-        if (dodge.tryFinish().isEmpty()) return Optional.empty();
-        return Optional.of(new ServerMsg.GameResult(MiniGameType.DODGE, dodge.standings()));
+        return dodge.tryFinish().map(outcome -> {
+            log.info("돌진 피하기 경기 종료 reason={}", outcome.reason());
+            return new ServerMsg.GameResult(MiniGameType.DODGE, dodge.standings());
+        });
     }
 
     private static Optional<ServerMsg.GameResult> trainResultIfTimeUp(TrainMatch train) {

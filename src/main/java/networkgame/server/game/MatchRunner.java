@@ -88,7 +88,13 @@ public final class MatchRunner {
 
     private List<Outbound> finalMessages(ServerMsg.GameResult result) {
         List<Outbound> messages = new ArrayList<>(gameMoveState(gameManager.currentGame()));
-        messages.add(new Outbound.Send(resultRecipientSessionIds(result.standings()), result));
+        List<Long> recipients = resultRecipientSessionIds(result.standings());
+        messages.add(new Outbound.Send(recipients, result));
+        log.info(
+                "경기 결과 전송 대상 gameType={} recipientSessionIds={} standingCount={}",
+                result.gameType(),
+                recipients,
+                result.standings().size());
         return messages;
     }
 

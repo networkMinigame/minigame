@@ -8,6 +8,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -44,7 +45,7 @@ public class ClientMain {
     private static final Logger log = LoggerFactory.getLogger(ClientMain.class);
     private static final String HOST = "localhost";
     private static final int PORT = 12345;
-    private static final int CHARACTER_INDEX = 0;
+    private static final int JOIN_CHARACTER_PLACEHOLDER = 0;
     private static final String LOADING_BACKGROUND = "map/loading-noticeboard.png";
 
     private final SoundPlayer sounds;
@@ -104,7 +105,7 @@ public class ClientMain {
 
         SwingUtilities.invokeLater(() -> {
             new ClientMain(sounds)
-                    .startClient(client, assets, walkArea, new ClientMsg.Join(playerName, CHARACTER_INDEX));
+                    .startClient(client, assets, walkArea, new ClientMsg.Join(playerName, JOIN_CHARACTER_PLACEHOLDER));
         });
     }
 
@@ -132,36 +133,35 @@ public class ClientMain {
             JFrame window, Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
         ReconnectController reconnect =
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
-        LobbyController lobby =
-                new LobbyController(assets.lobby(), assets.cats(), walkArea, client::send, sounds::play);
-        Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
-                ScreenType.LOBBY, () -> lobby,
-                ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
-        EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories = new EnumMap<>(MiniGameType.class);
-        gameScreenFactories.put(
-                MiniGameType.DODGE,
-                () -> new DodgeController(
-                        assets.dodge(),
-                        (character, direction) -> assets.cats().sprite(character, direction, false, 0),
-                        client::send,
-                        lobby.localPlayerId(),
-                        sounds::play));
-        // LOAD_GAME 때 만들어지므로 WELCOME으로 받은 내 ID가 이미 있다.
-        gameScreenFactories.put(
-                MiniGameType.TRAIN,
-                () -> new TrainController(
-                        assets.train(), assets.cats()::sprite, lobby.localPlayerId(), client::send, sounds::play));
-        ScreenRouter screenRouter = new ScreenRouter(
-                screenFactories,
-                gameScreenFactories,
-                client::send,
-                result -> new ResultController(result, assets.cats()::frontFacingSprite),
-                sounds);
+        ScreenRouter screenRouter = createScreenRouter(assets, walkArea, client::send);
         new ClientFrontController(window, client, join, screenRouter, assets.quitDialog(), () -> {
                     sounds.stopAll();
                     reconnect.showReconnectOptions("서버 연결이 끊겼습니다.");
                 })
                 .start();
+    }
+
+    private ScreenRouter createScreenRouter(ClientAssets assets, LobbyWalkArea walkArea, Consumer<ClientMsg> send) {
+        LobbyController lobby = new LobbyController(assets.lobby(), assets.cats(), walkArea, send, sounds::play);
+        Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
+                ScreenType.LOBBY, () -> lobby,
+                ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
+        EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories = new EnumMap<>(MiniGameType.class);
+        // 화면 등록은 WELCOME보다 이르므로 두 게임 모두 LOAD_GAME 때 내 ID를 읽는다.
+        gameScreenFactories.put(
+                MiniGameType.DODGE,
+                () -> new DodgeController(
+                        assets.dodge(), assets.cats()::idleSprite, send, lobby.localPlayerId(), sounds::play));
+        gameScreenFactories.put(
+                MiniGameType.TRAIN,
+                () -> new TrainController(
+                        assets.train(), assets.cats()::sprite, lobby.localPlayerId(), send, sounds::play));
+        return new ScreenRouter(
+                screenFactories,
+                gameScreenFactories,
+                send,
+                result -> new ResultController(result, assets.cats()::frontFacingSprite),
+                sounds);
     }
 
     void installAudio(JFrame window) {
