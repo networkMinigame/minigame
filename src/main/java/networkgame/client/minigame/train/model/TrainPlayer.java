@@ -5,17 +5,24 @@ import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 
-/** walking은 프로토콜에 없는 값이라 클라이언트가 직전 좌표와 비교해 정한다. */
-public record TrainPlayer(int playerId, double x, double y, Direction direction, boolean walking) {
+/**
+ * startOrder는 START 명단에서의 순서(0부터)다. walking은 프로토콜에 없는 값이라 클라이언트가 직전 좌표와 비교해 정한다.
+ */
+public record TrainPlayer(int playerId, int startOrder, double x, double y, Direction direction, boolean walking) {
 
-    static TrainPlayer atStart(GamePlayerInfo startingPlayer) {
+    static TrainPlayer atStart(GamePlayerInfo startingPlayer, int startOrder) {
         return new TrainPlayer(
-                startingPlayer.id(), startingPlayer.x(), startingPlayer.y(), TrainCarriage.START_FACING, false);
+                startingPlayer.id(),
+                startOrder,
+                startingPlayer.x(),
+                startingPlayer.y(),
+                TrainCarriage.START_FACING,
+                false);
     }
 
     TrainPlayer moveTo(GamePlayerState gamePlayerState) {
         boolean walking = gamePlayerState.x() != x || gamePlayerState.y() != y;
         return new TrainPlayer(
-                playerId, gamePlayerState.x(), gamePlayerState.y(), gamePlayerState.direction(), walking);
+                playerId, startOrder, gamePlayerState.x(), gamePlayerState.y(), gamePlayerState.direction(), walking);
     }
 }

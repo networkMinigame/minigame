@@ -33,4 +33,16 @@ public final class TrainPerspective {
         double spriteTop = foot.y() - size;
         return new Rectangle2D.Double(spriteLeft, spriteTop, size, size);
     }
+
+    /** 두 그림이 겹친 넓이를 작은 쪽 그림 넓이로 나눈 값. 0은 안 겹침, 1은 작은 쪽이 다 가려짐이다. */
+    public static double overlapRatio(Rectangle2D first, Rectangle2D second) {
+        double smallerArea = Math.min(area(first), area(second));
+        Rectangle2D overlap = first.createIntersection(second);
+        double overlapArea = overlap.isEmpty() ? 0 : area(overlap);
+        return overlapArea / smallerArea;
+    }
+
+    private static double area(Rectangle2D bounds) {
+        return bounds.getWidth() * bounds.getHeight();
+    }
 }

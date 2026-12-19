@@ -15,31 +15,56 @@ class DodgeEliminationTest {
     private static final int REMAINING_ID = 7;
     private static final int ELIMINATED_ID = 9;
     private static final long WAVE_INTERVAL_MILLIS = 3_000;
+    private static final long LAST_HIT_MILLIS = 7_700;
 
     @Test
-    @DisplayName("목숨이 0이면 탈락 시각을 기록하고 이미 누른 입력과 이후 입력으로도 움직이지 않는다")
-    void freezesParticipantAfterLastHit() {
+    @DisplayName("마지막 목숨을 잃은 시각을 탈락 시각으로 기록한다")
+    void recordsEliminationTimeWhenLivesReachZero() {
         // given
-        DodgeMatch match = match();
-        match.updateGame(WAVE_INTERVAL_MILLIS);
-        match.updateGame(WAVE_INTERVAL_MILLIS);
-        match.setPressedDirections(ELIMINATED_ID, Set.of(Direction.DOWN));
+        DodgeMatch match = matchBeforeLastHit();
 
         // when
-        match.updateGame(WAVE_INTERVAL_MILLIS);
+        match.updateGame(200);
+
+        // then
+        assertThat(stateOf(match, ELIMINATED_ID).lives()).isZero();
+        assertThat(match.eliminationTimes())
+                .containsOnlyKeys(ELIMINATED_ID)
+                .containsEntry(ELIMINATED_ID, LAST_HIT_MILLIS);
+    }
+
+    @Test
+    @DisplayName("탈락 전에 누른 이동 입력이 남아 있어도 탈락 위치를 유지한다")
+    void ignoresInputHeldAtElimination() {
+        // given
+        DodgeMatch match = matchBeforeLastHit();
+        match.setPressedDirections(ELIMINATED_ID, Set.of(Direction.RIGHT));
+        match.updateGame(200);
         GamePlayerState eliminated = stateOf(match, ELIMINATED_ID);
+
+        // when
         match.updateGame(100);
-        GamePlayerState afterHeldInput = stateOf(match, ELIMINATED_ID);
+
+        // then
+        assertThat(eliminated.lives()).isZero();
+        assertThat(stateOf(match, ELIMINATED_ID)).isEqualTo(eliminated);
+    }
+
+    @Test
+    @DisplayName("탈락 뒤 도착한 새 이동 입력을 무시한다")
+    void ignoresNewInputAfterElimination() {
+        // given
+        DodgeMatch match = matchBeforeLastHit();
+        match.updateGame(200);
+        GamePlayerState eliminated = stateOf(match, ELIMINATED_ID);
+
+        // when
         match.setPressedDirections(ELIMINATED_ID, Set.of(Direction.LEFT));
         match.updateGame(100);
 
         // then
         assertThat(eliminated.lives()).isZero();
-        assertThat(afterHeldInput).isEqualTo(eliminated);
         assertThat(stateOf(match, ELIMINATED_ID)).isEqualTo(eliminated);
-        assertThat(match.eliminationTimes())
-                .containsOnlyKeys(ELIMINATED_ID)
-                .containsEntry(ELIMINATED_ID, 3 * WAVE_INTERVAL_MILLIS);
     }
 
     @Test
@@ -63,6 +88,14 @@ class DodgeEliminationTest {
                 .filter(state -> state.id() == playerId)
                 .findFirst()
                 .orElseThrow();
+    }
+
+    private static DodgeMatch matchBeforeLastHit() {
+        DodgeMatch match = match();
+        match.updateGame(WAVE_INTERVAL_MILLIS);
+        match.updateGame(WAVE_INTERVAL_MILLIS);
+        match.updateGame(1_500);
+        return match;
     }
 
     private static DodgeMatch match() {
