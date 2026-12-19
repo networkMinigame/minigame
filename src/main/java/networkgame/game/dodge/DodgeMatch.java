@@ -1,9 +1,12 @@
 package networkgame.game.dodge;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SequencedMap;
 import java.util.Set;
 import java.util.random.RandomGenerator;
 import networkgame.game.MiniGame;
@@ -36,6 +39,7 @@ public final class DodgeMatch implements MiniGame {
 
     private final DogWaves dogWaves;
     private List<Participant> participants;
+    private final SequencedMap<Integer, Long> eliminationMillisByPlayerId = new LinkedHashMap<>();
     private final Map<Integer, Set<Direction>> pressedDirectionsByPlayerId = new HashMap<>();
 
     public DodgeMatch(List<PlayerInfo> lobbyPlayers) {
@@ -74,6 +78,9 @@ public final class DodgeMatch implements MiniGame {
             log.debug("경기 이동 입력 무시 playerId={} reason=NOT_PARTICIPANT", playerId);
             return;
         }
+        if (isEliminated(playerId)) {
+            return;
+        }
         pressedDirectionsByPlayerId.put(playerId, Set.copyOf(pressedDirections));
     }
 
@@ -95,12 +102,22 @@ public final class DodgeMatch implements MiniGame {
         if (elapsedMillis == 0) {
             return;
         }
+        long tickEndMillis = dogWaves.gameMillis() + elapsedMillis;
         List<Participant> moved = new ArrayList<>(participants.size());
         for (Participant participant : participants) {
             int id = participant.playerId();
+            if (isEliminated(id)) {
+                moved.add(participant);
+                continue;
+            }
             PlayerMotion motion =
                     PlayerMotion.from(participant.position(), pressedDirectionsByPlayerId.getOrDefault(id, Set.of()));
-            moved.add(updateParticipant(participant, motion, elapsedMillis));
+            Participant updated = updateParticipant(participant, motion, elapsedMillis);
+            if (updated.health().lives() == 0) {
+                recordElimination(id, tickEndMillis);
+                pressedDirectionsByPlayerId.remove(id);
+            }
+            moved.add(updated);
         }
         participants = List.copyOf(moved);
     }
@@ -116,12 +133,34 @@ public final class DodgeMatch implements MiniGame {
         return dogWaves.collidesWith(vulnerableSteps) ? health.afterHit(tickEnd) : health;
     }
 
-    /** 퇴장한 참가자를 경기 명단에서 제거하고 입력과 피격 상태를 함께 정리한다. */
+    /** 경기 중 퇴장을 탈락으로 기록하고 해당 참가자를 전송 목록에서 제거한다. */
+    public void eliminateDepartingParticipant(int playerId) {
+        if (hasParticipant(playerId)) {
+            recordElimination(playerId, dogWaves.gameMillis());
+            removeParticipant(playerId);
+        }
+    }
+
+    /** 먼저 목숨을 잃은 참가자가 나중에 퇴장해도 최초 탈락 시각을 보존한다. */
+    private void recordElimination(int playerId, long elapsedMillis) {
+        eliminationMillisByPlayerId.putIfAbsent(playerId, elapsedMillis);
+    }
+
+    /** 최초 탈락 시각을 기록 순서대로 반환한다. 공동 순위는 기록 순서와 무관하게 시각으로 판정한다. */
+    public SequencedMap<Integer, Long> eliminationTimes() {
+        return Collections.unmodifiableSequencedMap(new LinkedHashMap<>(eliminationMillisByPlayerId));
+    }
+
+    /** 참가자를 경기 명단에서 제거하고 입력을 정리한다. */
     public void removeParticipant(int playerId) {
         participants = participants.stream()
                 .filter(participant -> participant.playerId() != playerId)
                 .toList();
         pressedDirectionsByPlayerId.remove(playerId);
+    }
+
+    private boolean isEliminated(int playerId) {
+        return eliminationMillisByPlayerId.containsKey(playerId);
     }
 
     private boolean hasParticipant(int playerId) {
