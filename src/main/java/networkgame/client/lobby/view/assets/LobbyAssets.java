@@ -8,7 +8,6 @@ import networkgame.client.assets.ButtonImages;
  */
 public final class LobbyAssets {
     private final BufferedImage map;
-    private BufferedImage arena;
     private final ButtonImages readyButton;
     private final ButtonImages startButton;
     private final BufferedImage startButtonDisabled;
@@ -34,16 +33,6 @@ public final class LobbyAssets {
     /** 아직 시작할 수 없을 때의 게임 시작 버튼. */
     public BufferedImage startButtonDisabled() {
         return startButtonDisabled;
-    }
-
-    /** 로딩 단계에서 경기장 이미지를 설정한다. EDT에 전달하기 전에 호출한다. */
-    void setArena(BufferedImage arena) {
-        this.arena = arena;
-    }
-
-    /** 어깨빵 경기장 이미지. */
-    public BufferedImage arena() {
-        return arena;
     }
 
     /** 로비 지도. 이 그림의 픽셀 좌표가 플레이어 좌표({@code x}, {@code y})의 기준이다. */

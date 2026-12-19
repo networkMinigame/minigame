@@ -40,7 +40,6 @@ import networkgame.client.loading.controller.LoadingController;
 import networkgame.client.loading.view.LoadingView;
 import networkgame.client.lobby.controller.LobbyController;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
-import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.client.minigame.train.controller.TrainController;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.network.Client;
@@ -73,11 +72,10 @@ class DodgeScreenIntegrationTest {
     @BeforeAll
     static void loadAssets() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless(), "실제 TCP 연결과 Swing 창을 사용하는 테스트입니다.");
-        LobbyAssets lobby = LobbyAssetLoader.load();
         assets = new ClientAssets(
                 CatAssets.load(),
-                lobby,
-                DodgeAssetLoader.load(lobby.arena()),
+                LobbyAssetLoader.load(),
+                DodgeAssetLoader.load(),
                 TrainAssets.load(),
                 QuitDialogAssets.load(),
                 ResourceImages.read("map/loading-noticeboard.png"));

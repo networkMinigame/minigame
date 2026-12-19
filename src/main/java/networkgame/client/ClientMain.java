@@ -24,7 +24,6 @@ import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.loading.controller.LoadingController;
 import networkgame.client.lobby.controller.LobbyController;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
-import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.client.minigame.train.controller.TrainController;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.network.Client;
@@ -65,11 +64,10 @@ public class ClientMain {
         }
         ClientAssets assets;
         try {
-            LobbyAssets lobbyAssets = LobbyAssetLoader.load();
             assets = new ClientAssets(
                     CatAssets.load(),
-                    lobbyAssets,
-                    DodgeAssetLoader.load(lobbyAssets.arena()),
+                    LobbyAssetLoader.load(),
+                    DodgeAssetLoader.load(),
                     TrainAssets.load(),
                     QuitDialogAssets.load(),
                     ResourceImages.read(LOADING_BACKGROUND));

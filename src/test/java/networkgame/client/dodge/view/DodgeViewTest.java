@@ -54,8 +54,7 @@ class DodgeViewTest {
 
     @BeforeAll
     static void loadDogs() throws Exception {
-        dogs = DodgeAssetLoader.load(new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB))
-                .dogs();
+        dogs = DodgeAssetLoader.load().dogs();
     }
 
     private static DodgeAssets assets(BufferedImage background) {

@@ -8,7 +8,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import networkgame.client.assets.ResourceImages;
 import networkgame.protocol.Direction;
@@ -17,6 +16,7 @@ import org.slf4j.LoggerFactory;
 
 public final class DodgeAssetLoader {
     private static final Logger log = LoggerFactory.getLogger(DodgeAssetLoader.class);
+    private static final String ARENA = "map/shoulder-bash-arena-grass-v4.png";
     private static final String DOG_DIRECTORY = "enemies/helmet-dog";
     private static final Set<Direction> SUPPORTED_DIRECTIONS =
             EnumSet.of(Direction.DOWN, Direction.LEFT, Direction.RIGHT);
@@ -25,8 +25,8 @@ public final class DodgeAssetLoader {
 
     private DodgeAssetLoader() {}
 
-    public static DodgeAssets load(BufferedImage arena) throws IOException {
-        Objects.requireNonNull(arena, "경기장 이미지가 필요합니다.");
+    public static DodgeAssets load() throws IOException {
+        BufferedImage arena = read(ARENA);
         DogSprites dogs = loadDogs(DOG_DIRECTORY);
         List<BufferedImage> stunnedCats = loadStunnedCats();
         log.info("경기 에셋 준비 완료 arenaWidth={} arenaHeight={}", arena.getWidth(), arena.getHeight());

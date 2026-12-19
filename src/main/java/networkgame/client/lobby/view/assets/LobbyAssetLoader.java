@@ -20,12 +20,10 @@ public final class LobbyAssetLoader {
      * @throws IOException 그림 파일이 없거나 이미지로 읽을 수 없는 경우
      */
     public static LobbyAssets load() throws IOException {
-        LobbyAssets assets = new LobbyAssets(
+        return new LobbyAssets(
                 ResourceImages.read(MAP),
                 ButtonImages.load("lobby/ready-wood"),
                 ButtonImages.load("lobby/start-wood"),
                 ResourceImages.read("lobby/start-wood-disabled.png"));
-        assets.setArena(ResourceImages.read("map/shoulder-bash-arena-grass-v4.png"));
-        return assets;
     }
 }
