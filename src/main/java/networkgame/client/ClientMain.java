@@ -109,8 +109,27 @@ public class ClientMain {
     }
 
     private void startClient(Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
-        JFrame window = new JFrame();
-        installAudio(window);
+        JFrame previousWindow = activeWindow;
+        JFrame window = null;
+        try {
+            window = new JFrame();
+            installAudio(window);
+            startWindow(window, client, assets, walkArea, join);
+        } catch (RuntimeException error) {
+            activeWindow = previousWindow;
+            if (window != null) window.dispose();
+            client.close();
+            if (previousWindow != null) {
+                throw error;
+            }
+            sounds.close();
+            log.error("최초 접속 화면 초기화 실패", error);
+            JOptionPane.showMessageDialog(null, "화면을 시작하지 못했습니다.", "화면 오류", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void startWindow(
+            JFrame window, Client client, ClientAssets assets, LobbyWalkArea walkArea, ClientMsg.Join join) {
         ReconnectController reconnect =
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
         LobbyController lobby =

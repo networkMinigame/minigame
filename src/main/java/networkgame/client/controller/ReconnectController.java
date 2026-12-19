@@ -66,10 +66,18 @@ public final class ReconnectController {
 
     private void startReconnectedClient(Client reconnected) {
         if (!window.isDisplayable()) {
+            log.debug("재접속 중 창이 닫혀 새 연결 정리");
             reconnected.close();
             return;
         }
-        startClient.accept(reconnected);
+        try {
+            startClient.accept(reconnected);
+        } catch (RuntimeException error) {
+            reconnected.close();
+            log.error("재접속 화면 초기화 실패", error);
+            if (window.isDisplayable()) showReconnectOptions("화면을 시작하지 못했습니다.");
+            return;
+        }
         log.info("재접속한 클라이언트 시작 완료");
         window.dispose();
     }
