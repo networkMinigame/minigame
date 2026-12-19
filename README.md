@@ -2,6 +2,8 @@
 
 2~4인이 함께하는 실시간 미니게임 파티 게임
 
+https://github.com/user-attachments/assets/854492e1-e28d-4279-b4af-e55181fbe256
+
 한 서버에 모여 미니게임을 플레이하고 경기마다 순위를 확인합니다. 결과 화면이 끝나면 [서버의 진행 규칙](docs/thread-diagram/v2/server.md#이탈-후-진행)에 따라 다음 게임을 시작하거나 로비로 돌아갑니다.
 
 ## 기술 스택
