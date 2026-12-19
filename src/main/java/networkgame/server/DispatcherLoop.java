@@ -155,16 +155,19 @@ public final class DispatcherLoop implements Runnable {
     private void sendFinalDodgeStateAndResult(DodgeMatch match) {
         broadcastGameMoveState(match);
         ServerMsg.GameResult result = new ServerMsg.GameResult(MiniGameType.DODGE, match.standings());
+        for (long sessionId : resultRecipientSessionIds(result.standings())) {
+            sessionManager.send(sessionId, result);
+        }
+    }
+
+    private List<Long> resultRecipientSessionIds(List<GameStanding> standings) {
         Set<Integer> participantIds = new HashSet<>();
-        for (GameStanding standing : result.standings()) {
+        for (GameStanding standing : standings) {
             participantIds.add(standing.playerId());
         }
-        for (long sessionId : playerManager.sessionIds()) {
-            PlayerInfo player = playerManager.findBySessionId(sessionId);
-            if (participantIds.contains(player.id())) {
-                sessionManager.send(sessionId, result);
-            }
-        }
+        return playerManager.sessionIds().stream()
+                .filter(sessionId -> participantIds.contains(playerManager.findBySessionId(sessionId).id()))
+                .toList();
     }
 
     private List<GamePlayerState> joinedPlayerMoveStates(MiniGame game) {

@@ -16,28 +16,31 @@ final class DodgeStandings {
     static List<GameStanding> calculate(
             List<PlayerInfo> startingPlayers, Map<Integer, Long> eliminationTimes, OptionalInt winnerId) {
         List<GameStanding> standings = new ArrayList<>(startingPlayers.size());
-        List<PlayerInfo> eliminated = new ArrayList<>();
+        List<EliminatedPlayer> eliminated = new ArrayList<>();
         for (PlayerInfo player : startingPlayers) {
             if (winnerId.isPresent() && player.id() == winnerId.getAsInt()) {
                 standings.add(standingOf(player, 1));
             } else {
-                eliminated.add(player);
+                Long time = eliminationTimes.get(player.id());
+                if (time == null) {
+                    throw new IllegalStateException("탈락 기록이 없는 참가자 ID " + player.id());
+                }
+                eliminated.add(new EliminatedPlayer(player, time));
             }
         }
 
-        eliminated.sort(Comparator.comparingLong((PlayerInfo player) -> eliminationTimes.get(player.id()))
-                .reversed());
+        eliminated.sort(Comparator.comparingLong(EliminatedPlayer::time).reversed());
         // 승자가 없으면 1위를 비워 둔다. 동순위에서는 시작 명단 순서를 유지한다.
         long previousTime = -1;
         int rank = 2;
         for (int index = 0; index < eliminated.size(); index++) {
-            PlayerInfo player = eliminated.get(index);
-            long time = eliminationTimes.get(player.id());
+            EliminatedPlayer player = eliminated.get(index);
+            long time = player.time();
             if (time != previousTime) {
                 rank = index + 2;
                 previousTime = time;
             }
-            standings.add(standingOf(player, rank));
+            standings.add(standingOf(player.player(), rank));
         }
         return List.copyOf(standings);
     }
@@ -45,4 +48,6 @@ final class DodgeStandings {
     private static GameStanding standingOf(PlayerInfo player, int rank) {
         return new GameStanding(player.id(), player.name(), player.character(), rank);
     }
+
+    private record EliminatedPlayer(PlayerInfo player, long time) {}
 }
