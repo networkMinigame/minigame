@@ -228,7 +228,7 @@ class LobbyTest {
         lobby.changeReady(200, guestReady);
 
         // when
-        boolean allowed = lobby.canStart(requester);
+        boolean allowed = lobby.canRequestStart(requester);
 
         // then
         assertThat(allowed).isEqualTo(expected);

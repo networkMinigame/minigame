@@ -29,14 +29,18 @@ public final class LobbyHostAndReady {
         readyGuestIds.remove(playerId);
     }
 
-    public boolean tryChangeGuestReady(int playerId, boolean ready) {
-        if (!isGuest(playerId)) {
-            return false;
-        }
-        if (ready) {
-            return readyGuestIds.add(playerId);
-        }
-        return readyGuestIds.remove(playerId);
+    enum ReadyChange {
+        CHANGED,
+        UNCHANGED,
+        HOST,
+        NOT_JOINED
+    }
+
+    ReadyChange changeGuestReady(int playerId, boolean ready) {
+        if (!playerIdsInEntryOrder.contains(playerId)) return ReadyChange.NOT_JOINED;
+        if (isHost(playerId)) return ReadyChange.HOST;
+        boolean changed = ready ? readyGuestIds.add(playerId) : readyGuestIds.remove(playerId);
+        return changed ? ReadyChange.CHANGED : ReadyChange.UNCHANGED;
     }
 
     public void resetGuestsToNotReady() {
@@ -84,10 +88,6 @@ public final class LobbyHostAndReady {
     private boolean isHost(int playerId) {
         OptionalInt hostId = hostId();
         return hostId.isPresent() && hostId.getAsInt() == playerId;
-    }
-
-    private boolean isGuest(int playerId) {
-        return playerIdsInEntryOrder.contains(playerId) && !isHost(playerId);
     }
 
     private boolean hasEnoughPlayers() {
