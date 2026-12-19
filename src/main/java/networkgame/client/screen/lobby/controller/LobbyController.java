@@ -93,7 +93,9 @@ public final class LobbyController implements ScreenController {
                 inputEnabled = true;
                 // 서버가 방장을 뺀 참가자의 준비를 풀었으므로 마지막으로 보낸 값은 더 이상 맞지 않는다.
                 requestedReady = null;
-                log.info("로딩 취소 후 로비 입력 재개 loadingId={}", cancelled.loadingId());
+                // 로딩 직전에 보낸 MOVE는 서버에서 이미 무시했을 수 있다.
+                moveSender.reset();
+                log.info("로딩 취소 후 이동 전송 기록 초기화 loadingId={} localPlayerId={}", cancelled.loadingId(), localPlayerId());
             }
             case ServerMsg.LobbyReturned returned -> resumeLobby(returned.players());
             default -> {}

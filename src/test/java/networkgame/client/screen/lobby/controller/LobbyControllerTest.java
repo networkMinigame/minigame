@@ -384,6 +384,29 @@ class LobbyControllerTest {
         assertThat(sent).containsExactly(lobbyPosition);
     }
 
+    @Test
+    @DisplayName("로딩 취소 뒤 멈춰 있어도 마지막 위치를 한 번만 다시 보낸다")
+    void resendsPositionOnceAfterCancellation() throws Exception {
+        // given
+        PlayerInfo local = TWO_PLAYERS.getFirst();
+        receive(new ServerMsg.Welcome(local.id(), TWO_PLAYERS));
+        SwingUtilities.invokeAndWait(() -> {
+            controller.sendPendingInput(Set.of());
+            controller.deactivate();
+        });
+        sent.clear();
+
+        // when
+        receive(new ServerMsg.LoadingCancelled(1));
+        SwingUtilities.invokeAndWait(() -> {
+            controller.sendPendingInput(Set.of());
+            controller.sendPendingInput(Set.of());
+        });
+
+        // then
+        assertThat(sent).containsExactly(new ClientMsg.Move(local.x(), local.y(), local.direction()));
+    }
+
     private void receive(ServerMsg... messages) throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             for (ServerMsg message : messages) {

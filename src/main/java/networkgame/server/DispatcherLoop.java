@@ -114,6 +114,8 @@ public final class DispatcherLoop implements Runnable {
         if (!gameManager.acceptsClientMessage(message)) {
             if (message instanceof ClientMsg.Join) {
                 deliver(lobby.rejectDuringGame(sessionId));
+            } else if (message instanceof ClientMsg.Move) {
+                log.trace("MOVE 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", sessionId, gameManager.phase());
             } else if (message instanceof ClientMsg.StartRequest) {
                 log.debug("게임 시작 무시 sessionId={} reason=PHASE_NOT_LOBBY phase={}", sessionId, gameManager.phase());
             }
