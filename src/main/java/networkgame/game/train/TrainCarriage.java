@@ -54,10 +54,11 @@ public final class TrainCarriage {
             footY -> WALL_DEPTH_Y,
             ANY_FACING);
     public static final double AIR_DEPTH_Y = 560;
-    // 공중은 창가와 겹치지 않게 창 사이 벽 기둥 앞에만 뜬다.
+    // 공중은 창가와 겹치지 않게 창 사이 벽 기둥 앞에만 뜬다. 두 그림의 반너비 합이 약 108px이라
+    // 구간 끝은 가장 가까운 창가 구간 끝에서 110px 떨어뜨린다.
     public static final PlaceArea AIR_AREA = new PlaceArea(
             PassengerPlace.AIR,
-            List.of(new XSpan(570, 610), new XSpan(1000, 1040), new XSpan(1415, 1455)),
+            List.of(new XSpan(570, 610), new XSpan(1000, 1030), new XSpan(1415, 1450)),
             200,
             330,
             footY -> AIR_DEPTH_Y,
