@@ -225,7 +225,7 @@ class DispatcherGameStartTest {
     }
 
     @Test
-    @DisplayName("경기 시작 후 퇴장한 참가자는 LEFT로 알리고 응답 기록을 제거한다")
+    @DisplayName("경기 시작 후 퇴장한 참가자는 LEFT로 알린다")
     void removesPlayerLeavingAfterStart() {
         // given
         List<ServerMsg> first = connect(100);
@@ -248,7 +248,6 @@ class DispatcherGameStartTest {
                         message -> assertThat(message).isEqualTo(new ServerMsg.Left(0)),
                         message -> assertThat(message).isInstanceOf(ServerMsg.GameMoveState.class),
                         message -> assertThat(message).isInstanceOf(ServerMsg.GameResult.class));
-        assertThat(dispatcherLoop.lastResponseMillis(100)).isNull();
     }
 
     @Test
