@@ -413,7 +413,11 @@ class ScreenRouterTest {
                             "stop BLUE_HOUR_BAKERY",
                             "rewind ALLEY_CAT_SHUFFLE",
                             "loop ALLEY_CAT_SHUFFLE",
+                            "play START",
                             "stop ALLEY_CAT_SHUFFLE",
+                            "stop START",
+                            "play VICTORY",
+                            "stop VICTORY",
                             "rewind BLUE_HOUR_BAKERY",
                             "loop BLUE_HOUR_BAKERY");
         });
@@ -455,6 +459,46 @@ class ScreenRouterTest {
             assertThat(fixture.audio.events())
                     .containsExactly(
                             "rewind BLUE_HOUR_BAKERY", "stop BLUE_HOUR_BAKERY", "rewind DINING_CAR", "loop DINING_CAR");
+        });
+    }
+
+    @Test
+    @DisplayName("공동 1등인 내 결과가 다시 와도 승리음은 한 번만 울린다")
+    void playsVictoryOnceForSharedFirstPlace() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.router.routeServerMessage(new ServerMsg.Welcome(7, List.of()));
+            fixture.startGame();
+            var result = new ServerMsg.GameResult(
+                    MiniGameType.DODGE, List.of(new GameStanding(12, "모카", 1, 1), new GameStanding(7, "구름", 0, 1)));
+
+            // when
+            fixture.router.routeServerMessage(result);
+            fixture.router.routeServerMessage(result);
+
+            // then
+            assertThat(fixture.audio.events())
+                    .filteredOn(event -> event.startsWith("play "))
+                    .containsExactly("play START", "play VICTORY");
+        });
+    }
+
+    @Test
+    @DisplayName("다른 참가자만 1등이면 승리음이 나지 않는다")
+    void skipsVictoryForOtherPlayers() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.router.routeServerMessage(new ServerMsg.Welcome(12, List.of()));
+            fixture.startGame();
+
+            // when
+            fixture.router.routeServerMessage(new ServerMsg.GameResult(
+                    MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1), new GameStanding(12, "모카", 1, 2))));
+
+            // then
+            assertThat(fixture.audio.events()).doesNotContain("play VICTORY");
         });
     }
 

@@ -114,7 +114,8 @@ public class ClientMain {
         installAudio(window);
         ReconnectController reconnect =
                 new ReconnectController(window, client, connected -> startClient(connected, assets, walkArea, join));
-        LobbyController lobby = new LobbyController(assets.lobby(), assets.cats(), walkArea, client::send);
+        LobbyController lobby =
+                new LobbyController(assets.lobby(), assets.cats(), walkArea, client::send, sounds::play);
         Map<ScreenType, Supplier<ScreenController>> screenFactories = Map.of(
                 ScreenType.LOBBY, () -> lobby,
                 ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));

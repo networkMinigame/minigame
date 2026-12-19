@@ -14,6 +14,7 @@ import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.CatAssets;
+import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.screen.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.screen.lobby.view.assets.LobbyAssets;
 import networkgame.lobby.LobbyWalkArea;
@@ -36,6 +37,7 @@ class LobbyControllerTest {
     private LobbyController controller;
     private JButton readyButton;
     private JButton startButton;
+    private final List<Effect> played = new ArrayList<>();
     private final List<ClientMsg> sent = new ArrayList<>();
 
     @BeforeAll
@@ -54,13 +56,57 @@ class LobbyControllerTest {
     @BeforeEach
     void createLobby() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            controller = new LobbyController(assets, cats, LobbyWalkArea.standard(), sent::add);
+            controller = new LobbyController(assets, cats, LobbyWalkArea.standard(), sent::add, played::add);
             JPanel content = (JPanel) controller.view();
             JPanel lobby = (JPanel) ((BorderLayout) content.getLayout()).getLayoutComponent(BorderLayout.CENTER);
             JPanel south = (JPanel) ((BorderLayout) lobby.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
             readyButton = (JButton) south.getComponent(0);
             startButton = (JButton) south.getComponent(1);
         });
+    }
+
+    @Test
+    @DisplayName("준비 버튼을 누르면 클릭음만 나고 내 준비 상태가 바뀌어야 준비음이 난다")
+    void playsReadyOnlyOnServerConfirmation() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(1, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0)));
+
+        // when
+        SwingUtilities.invokeAndWait(() -> readyButton.doClick(0));
+        receive(
+                new ServerMsg.ReadyState(0, List.of(0)), new ServerMsg.ReadyState(0, List.of(0, 1)),
+                new ServerMsg.ReadyState(0, List.of(0, 1)), new ServerMsg.ReadyState(0, List.of(0)));
+
+        // then
+        assertThat(played).containsExactly(Effect.WOOD_CLICK, Effect.READY, Effect.CANCEL_READY);
+    }
+
+    @Test
+    @DisplayName("최초 준비 동기화와 다른 참가자의 준비 변경은 조용히 반영한다")
+    void skipsInitialAndOtherPlayersReadyChanges() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(0, TWO_PLAYERS));
+
+        // when
+        receive(new ServerMsg.ReadyState(0, List.of(0)), new ServerMsg.ReadyState(0, List.of(0, 1)));
+
+        // then
+        assertThat(played).isEmpty();
+    }
+
+    @Test
+    @DisplayName("비활성 시작 버튼은 소리를 내지 않고 활성화 후 누르면 한 번 울린다")
+    void clicksOnlyEnabledStartButton() throws Exception {
+        // given
+        receive(new ServerMsg.Welcome(0, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0)));
+
+        // when
+        SwingUtilities.invokeAndWait(() -> startButton.doClick(0));
+        receive(new ServerMsg.ReadyState(0, List.of(0, 1)));
+        SwingUtilities.invokeAndWait(() -> startButton.doClick(0));
+
+        // then
+        assertThat(played).containsExactly(Effect.WOOD_CLICK);
     }
 
     @Test
