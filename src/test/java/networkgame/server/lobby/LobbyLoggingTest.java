@@ -19,7 +19,7 @@ class LobbyLoggingTest {
     @DisplayName("입장하지 않은 연결의 시작 거절 사유를 기록한다")
     void logsStartFromUnjoinedSession() {
         // when
-        lobby.canStart(100);
+        lobby.canRequestStart(100);
 
         // then
         assertThat(logs.events()).anySatisfy(event -> {
@@ -35,7 +35,7 @@ class LobbyLoggingTest {
         lobby.join(100, new ClientMsg.Join("모카", 0));
 
         // when
-        lobby.canStart(100);
+        lobby.canRequestStart(100);
 
         // then
         assertThat(logs.events()).anySatisfy(event -> {
@@ -52,7 +52,7 @@ class LobbyLoggingTest {
         lobby.join(200, new ClientMsg.Join("구름", 1));
 
         // when
-        lobby.canStart(200);
+        lobby.canRequestStart(200);
 
         // then
         assertThat(logs.events()).anySatisfy(event -> {

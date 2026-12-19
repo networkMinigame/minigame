@@ -141,7 +141,7 @@ public final class DispatcherLoop implements Runnable {
     }
 
     private void tryStartGame(long sessionId, long nowMillis) {
-        List<Outbound> load = lobby.canStart(sessionId) ? match.tryStartGame(sessionId, nowMillis) : List.of();
+        List<Outbound> load = lobby.canRequestStart(sessionId) ? match.tryStartGame(sessionId, nowMillis) : List.of();
         if (!load.isEmpty()) {
             deliver(lobby.moved());
             deliver(load);

@@ -151,7 +151,7 @@ class LobbyStateTest {
         state.updateReady(List.of(0));
 
         // then
-        assertThat(state.canStart()).isFalse();
+        assertThat(state.canEnableStartButton()).isFalse();
     }
 
     @Test
@@ -166,7 +166,7 @@ class LobbyStateTest {
         state.updateReady(List.of(0));
 
         // then
-        assertThat(state.canStart()).isFalse();
+        assertThat(state.canEnableStartButton()).isFalse();
     }
 
     @Test
@@ -181,7 +181,7 @@ class LobbyStateTest {
         state.updateReady(List.of(0, 1));
 
         // then
-        assertThat(state.canStart()).isTrue();
+        assertThat(state.canEnableStartButton()).isTrue();
     }
 
     @Test
