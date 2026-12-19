@@ -338,7 +338,7 @@ class DodgeControllerTest {
 
             // when
             controller.handleServerMessage(
-                    new ServerMsg.GameMoveState(List.of(new GamePlayerState(1, 3, 3, Direction.LEFT))));
+                    new ServerMsg.GameMoveState(List.of(new GamePlayerState(1, 3, 3, Direction.LEFT, 3, false))));
             controller.updateFrame(Set.of(Direction.RIGHT));
             render(controller);
         });
