@@ -13,7 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class DispatcherGameStartTest {
-    private static final long LOADING_TIMEOUT_MILLIS = 10_000;
+    private static final long LOADING_TIMEOUT_MILLIS = LoadingTiming.LOADING_TIMEOUT_MILLIS;
 
     @AutoClose
     private final DispatcherFixture fixture = new DispatcherFixture();
@@ -59,7 +59,7 @@ class DispatcherGameStartTest {
     }
 
     @Test
-    @DisplayName("10초가 된 tick에 들어온 마지막 로딩 완료로는 경기를 시작하지 않는다")
+    @DisplayName("로딩 시간 제한 tick에 들어온 마지막 로딩 완료로는 경기를 시작하지 않는다")
     void ignoresLoadCompleteAtTimeout() {
         // given
         List<ServerMsg> first = fixture.join(100, "모카", 0);

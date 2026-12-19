@@ -49,13 +49,13 @@ ScreenRouter가 EDT에서 WELCOME을 처리하면 로비 곡을 재생한다. �
 
 ClientMain은 이름 입력 뒤 CatAssets, LobbyAssetLoader, DodgeAssetLoader, TrainAssets, QuitDialogAssets와 로딩 배경으로 ClientAssets를 준비한다. 고양이 그림은 CatAssets 한 벌을 로비와 모든 경기 화면이 함께 쓴다. 재접속할 때도 같은 에셋 묶음을 사용한다.
 
-로비·로딩 화면은 Map<ScreenType, Supplier<ScreenController>>로, 경기 화면은 EnumMap<MiniGameType, Supplier<ScreenController>>로 등록한다. LOBBY·LOADING과 모든 MiniGameType의 경기 화면이 있어야 하며, 빠지면 Router 생성 때 실패한다. Router는 로비를 한 번 생성해 보관하고 로딩 취소 시 복귀한다. 로딩 화면과 경기 화면은 새 로딩마다 생성하여 이전 경기 상태를 재사용하지 않는다.
+ClientMain은 로비 화면, 로딩 화면 생성 함수(`Supplier<LoadingScreen>`), 게임별 화면 생성 함수(`EnumMap<MiniGameType, Supplier<ScreenController>>`)를 Router에 전달한다. Router는 로비 화면을 보관해 취소 시 복귀한다. 로딩 화면과 게임 화면은 회차마다 새로 생성한다. Router는 `LoadingScreen`의 튜토리얼 완료 알림을 받아 현재 회차의 LOAD_COMPLETE를 한 번 전송한다.
 
 미니게임 종류는 서버가 골라 LOAD_GAME의 `gameType`에 싣는다. Router는 그 값으로 경기 화면 생성 함수를 찾을 뿐이고 DodgeController 생성 코드나 DODGE 분기가 없다.
 
 ## 로딩·시작·취소
 
-- LOAD_GAME은 이전 화면을 비활성화하고 로딩 화면으로 바꾼 뒤 `gameType`의 경기 화면을 만들어 두기만 한다. 둘 다 성공하면 같은 loadingId의 LOAD_COMPLETE를 전송하고 걸린 시간을 INFO로 남긴다.
+- LOAD_GAME을 받으면 로딩 화면을 띄우고 `gameType`에 맞는 경기 화면을 준비한다. 2초 로딩 표시와 화면 준비가 끝나면 해당 경기의 튜토리얼 이미지를 5초 동안 보여 준다. 카운트다운이 끝나면 같은 `loadingId`의 LOAD_COMPLETE를 보내며, 전원이 완료하면 서버가 START를 보낸다.
 - START는 준비된 경기 화면에 한 번만 전달한 뒤 로딩 화면과 교체한다. DodgeController가 서버의 닉네임·색상·시작 좌표를 반영한 상태로 처음 그려진다.
 - LOADING에서는 빈 키 입력으로 프레임을 갱신하고 입력 메시지 전송을 막는다. 로딩 중 LEFT는 로딩 화면에 전달하고 취소에 대비해 보관한다. 서버가 로딩 중 퇴장을 취소로 처리하고 경기 참가자는 START 명단으로 정하므로 준비한 경기 화면에는 전달하지 않는다.
 - 현재 loadingId의 LOADING_CANCELLED는 로비로 복귀하고 보관한 LEFT를 로비에 반영한 뒤 로비 입력을 재개한다.
