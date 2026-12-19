@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
+import networkgame.client.assets.CatAssets;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.lobby.model.LobbyMovement;
 import networkgame.client.lobby.model.LobbyState;
@@ -36,11 +37,11 @@ public final class LobbyController implements ScreenController {
     // READY_STATE는 다른 참가자의 변경이나 앞선 요청의 응답일 수 있어서 이 값을 지우지 않는다. 보낸 적이 없거나 로딩이 취소된 뒤면 null이다.
     private Boolean requestedReady;
 
-    public LobbyController(LobbyAssets assets, LobbyWalkArea walkArea, Consumer<ClientMsg> send) {
+    public LobbyController(LobbyAssets assets, CatAssets cats, LobbyWalkArea walkArea, Consumer<ClientMsg> send) {
         this.send = send;
         movement = new LobbyMovement(walkArea);
         moveSender = new MoveSender(send);
-        lobby = new LobbyView(state::findAll, assets);
+        lobby = new LobbyView(state::findAll, assets, cats);
         content.add(lobby, BorderLayout.CENTER);
         buttons = new LobbyButtons(assets, this::requestReadyToggle, this::requestStart);
         // 버튼을 지도 위 오른쪽 아래에 올린다. 지도 아래에 따로 띠를 두지 않는다.

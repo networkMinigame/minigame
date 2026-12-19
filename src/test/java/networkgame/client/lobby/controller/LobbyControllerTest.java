@@ -12,6 +12,7 @@ import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import networkgame.client.assets.CatAssets;
 import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.lobby.LobbyWalkArea;
@@ -29,6 +30,7 @@ class LobbyControllerTest {
             new PlayerInfo(0, "모카", 0, 836, 470, Direction.DOWN), new PlayerInfo(1, "구름", 1, 956, 470, Direction.DOWN));
 
     private static LobbyAssets assets;
+    private static CatAssets cats;
     private LobbyController controller;
     private JButton readyButton;
     private JButton startButton;
@@ -37,12 +39,13 @@ class LobbyControllerTest {
     @BeforeAll
     static void loadAssets() throws IOException {
         assets = LobbyAssetLoader.load();
+        cats = CatAssets.load();
     }
 
     @BeforeEach
     void createLobby() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            controller = new LobbyController(assets, LobbyWalkArea.standard(), sent::add);
+            controller = new LobbyController(assets, cats, LobbyWalkArea.standard(), sent::add);
             JPanel content = (JPanel) controller.view();
             JPanel lobby = (JPanel) ((BorderLayout) content.getLayout()).getLayoutComponent(BorderLayout.CENTER);
             JPanel south = (JPanel) ((BorderLayout) lobby.getLayout()).getLayoutComponent(BorderLayout.SOUTH);

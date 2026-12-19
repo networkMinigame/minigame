@@ -1,15 +1,13 @@
 package networkgame.client.minigame.train.controller;
 
-import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.IntFunction;
 import javax.swing.JComponent;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.minigame.train.model.TrainState;
+import networkgame.client.minigame.train.view.CatSpriteLookup;
 import networkgame.client.minigame.train.view.TrainView;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
-import networkgame.game.train.Passenger;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.ServerMsg;
@@ -24,11 +22,10 @@ public final class TrainController implements ScreenController {
     private Set<Direction> lastSentDirections = Set.of();
     private boolean moveInputActive;
 
-    public TrainController(TrainAssets trainAssets, int localPlayerId, Consumer<ClientMsg> send) {
+    public TrainController(
+            TrainAssets trainAssets, CatSpriteLookup catSprites, int localPlayerId, Consumer<ClientMsg> send) {
         this.send = send;
-        // 승객은 아직 서버에서 받지 않는다.
-        IntFunction<List<Passenger>> noPassengers = playerId -> List.of();
-        view = new TrainView(trainAssets, localPlayerId, state::findAll, noPassengers);
+        view = new TrainView(trainAssets, catSprites, localPlayerId, state::findAll, state::passengersOf);
         log.info("열차 경기 화면 준비 완료 localPlayerId={}", localPlayerId);
     }
 
@@ -46,23 +43,33 @@ public final class TrainController implements ScreenController {
     public void handleServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
             case ServerMsg.GameMoveState movement -> state.moveAll(movement.players());
-            case ServerMsg.Left left -> {
-                state.removeByPlayerId(left.id());
-                log.info(
-                        "열차 경기 참가자 퇴장 playerId={} remaining={}",
-                        left.id(),
-                        state.findAll().size());
-            }
-            case ServerMsg.Start start -> {
-                if (state.start(start.players())) {
-                    moveInputActive = true;
-                    log.info("열차 경기 시작 상태 반영 participants={}", state.findAll());
-                } else {
-                    log.debug("중복 START 무시");
-                }
-            }
+            case ServerMsg.Left left -> removeLeftPlayer(left);
+            case ServerMsg.Start start -> startMatch(start);
+            case ServerMsg.TrainPassengers trainPassengers -> placePassengers(trainPassengers);
             default -> {}
         }
+    }
+
+    private void removeLeftPlayer(ServerMsg.Left left) {
+        state.removeByPlayerId(left.id());
+        log.info(
+                "열차 경기 참가자 퇴장 playerId={} remaining={}",
+                left.id(),
+                state.findAll().size());
+    }
+
+    private void startMatch(ServerMsg.Start start) {
+        if (!state.start(start.players())) {
+            log.debug("중복 START 무시");
+            return;
+        }
+        moveInputActive = true;
+        log.info("열차 경기 시작 상태 반영 participants={}", state.findAll());
+    }
+
+    private void placePassengers(ServerMsg.TrainPassengers trainPassengers) {
+        state.placePassengers(trainPassengers.players());
+        log.info("열차 승객 배치 반영 players={}", trainPassengers.players().size());
     }
 
     @Override

@@ -1,4 +1,4 @@
-package networkgame.client.lobby.view.assets;
+package networkgame.client.assets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

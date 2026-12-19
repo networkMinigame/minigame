@@ -6,6 +6,8 @@ import java.util.List;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.PassengerState;
+import networkgame.protocol.PlayerPassengers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +17,7 @@ class TrainStateTest {
     private static final GamePlayerState SECOND_STANDING = new GamePlayerState(1, 640, 676, Direction.RIGHT);
 
     @Test
-    @DisplayName("시작할 때 모든 플레이어는 받은 순서대로 START 순서를 받고 오른쪽을 보고 멈춰 있다")
+    @DisplayName("시작할 때 모든 플레이어는 받은 순서대로 START 순서와 고른 고양이를 받고 오른쪽을 보고 멈춰 있다")
     void allPlayersStartIdle() {
         // given
         TrainState state = new TrainState();
@@ -26,8 +28,8 @@ class TrainStateTest {
         // then
         assertThat(state.findAll())
                 .containsExactly(
-                        new TrainPlayer(0, 0, 640, 676, Direction.RIGHT, false),
-                        new TrainPlayer(1, 1, 640, 676, Direction.RIGHT, false));
+                        new TrainPlayer(0, 0, 0, 640, 676, Direction.RIGHT, false),
+                        new TrainPlayer(1, 1, 1, 640, 676, Direction.RIGHT, false));
     }
 
     @Test
@@ -57,7 +59,7 @@ class TrainStateTest {
         state.moveAll(List.of(new GamePlayerState(0, 630, 676, Direction.LEFT)));
 
         // then
-        assertThat(state.findByPlayerId(0)).isEqualTo(new TrainPlayer(0, 0, 630, 676, Direction.LEFT, true));
+        assertThat(state.findByPlayerId(0)).isEqualTo(new TrainPlayer(0, 0, 0, 630, 676, Direction.LEFT, true));
     }
 
     @Test
@@ -130,5 +132,50 @@ class TrainStateTest {
 
         // then
         assertThat(state.findAll()).extracting(TrainPlayer::startOrder).containsExactly(1);
+    }
+
+    @Test
+    @DisplayName("받은 승객 배치를 참가자별로 담는다")
+    void placesPassengersForEachPlayer() {
+        // given
+        TrainState state = new TrainState();
+        PassengerState firstPassenger = new PassengerState(0, 1, 665, 495, 585, Direction.RIGHT);
+        PassengerState secondPassenger = new PassengerState(0, 2, 900, 610, 610, Direction.LEFT);
+        List<PlayerPassengers> received = List.of(
+                new PlayerPassengers(0, List.of(firstPassenger)), new PlayerPassengers(1, List.of(secondPassenger)));
+
+        // when
+        state.placePassengers(received);
+
+        // then
+        assertThat(state.passengersOf(1)).containsExactly(secondPassenger);
+    }
+
+    @Test
+    @DisplayName("승객 배치를 받지 못한 참가자의 승객은 빈 목록이다")
+    void hasNoPassengersBeforePlacement() {
+        // given
+        TrainState state = new TrainState();
+
+        // when
+        List<PassengerState> passengers = state.passengersOf(0);
+
+        // then
+        assertThat(passengers).isEmpty();
+    }
+
+    @Test
+    @DisplayName("퇴장한 참가자의 승객 배치는 지운다")
+    void removesDepartedPlayersPassengers() {
+        // given
+        TrainState state = new TrainState();
+        PassengerState passenger = new PassengerState(0, 1, 665, 495, 585, Direction.RIGHT);
+        state.placePassengers(List.of(new PlayerPassengers(0, List.of(passenger))));
+
+        // when
+        state.removeByPlayerId(0);
+
+        // then
+        assertThat(state.passengersOf(0)).isEmpty();
     }
 }

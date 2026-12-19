@@ -10,7 +10,9 @@ import networkgame.game.MiniGame;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.PassengerState;
 import networkgame.protocol.PlayerInfo;
+import networkgame.protocol.PlayerPassengers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -166,5 +168,29 @@ public final class TrainMatch implements MiniGame {
             throw new IllegalArgumentException("경기 참가자가 아닌 플레이어입니다. playerId=" + playerId);
         }
         return passengers;
+    }
+
+    /** 참가자 순서대로 각자의 승객을 메시지에 실을 값으로 돌려준다. */
+    public List<PlayerPassengers> playerPassengers() {
+        return participants.stream().map(this::playerPassengersOf).toList();
+    }
+
+    private PlayerPassengers playerPassengersOf(Participant participant) {
+        int playerId = participant.playerId();
+        return new PlayerPassengers(playerId, passengerStatesOf(playerId));
+    }
+
+    public List<PassengerState> passengerStatesOf(int playerId) {
+        return passengersOf(playerId).stream().map(TrainMatch::passengerStateOf).toList();
+    }
+
+    private static PassengerState passengerStateOf(Passenger passenger) {
+        return new PassengerState(
+                passenger.id(),
+                passenger.appearance(),
+                passenger.foot().x(),
+                passenger.foot().y(),
+                passenger.depthY(),
+                passenger.facingDirection());
     }
 }

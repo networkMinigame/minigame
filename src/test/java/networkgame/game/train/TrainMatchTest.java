@@ -10,7 +10,9 @@ import java.util.SplittableRandom;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
+import networkgame.protocol.PassengerState;
 import networkgame.protocol.PlayerInfo;
+import networkgame.protocol.PlayerPassengers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -126,6 +128,40 @@ class TrainMatchTest {
 
         // then
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("메시지에 실을 승객 배치는 참가자 순서대로 담는다")
+    void reportsPlayerPassengersInParticipantOrder() {
+        // given
+        TrainMatch match = new TrainMatch(List.of(CLOUD, MOCHA, RIVER), new SplittableRandom(1));
+
+        // when
+        List<PlayerPassengers> playerPassengers = match.playerPassengers();
+
+        // then
+        assertThat(playerPassengers).extracting(PlayerPassengers::playerId).containsExactly(8, 3, 11);
+    }
+
+    @Test
+    @DisplayName("메시지에 실을 승객은 경기 승객의 번호·생김새·발 위치·깊이·방향을 그대로 담는다")
+    void convertsPassengersToMessageValues() {
+        // given
+        TrainMatch match = new TrainMatch(List.of(MOCHA, CLOUD), new SplittableRandom(1));
+        Passenger passenger = match.passengersOf(3).getFirst();
+
+        // when
+        PassengerState passengerState = match.passengerStatesOf(3).getFirst();
+
+        // then
+        assertThat(passengerState)
+                .isEqualTo(new PassengerState(
+                        passenger.id(),
+                        passenger.appearance(),
+                        passenger.foot().x(),
+                        passenger.foot().y(),
+                        passenger.depthY(),
+                        passenger.facingDirection()));
     }
 
     @Test

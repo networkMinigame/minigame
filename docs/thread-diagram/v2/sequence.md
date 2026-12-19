@@ -57,6 +57,10 @@ sequenceDiagram
     S->>R: START players
     R-->>E: invokeLater(handleServerMessageIfOpen(START))
     Note over E: 경기 화면에 START 반영 후 창에 표시
+    opt 열차 승객 세기
+        S->>R: TRAIN_PASSENGERS players
+        R-->>E: invokeLater(handleServerMessageIfOpen(TRAIN_PASSENGERS))
+    end
     loop PLAYING 진입 후 33ms마다
         S->>R: GAME_MOVE_STATE players
         opt 돌진 피하기

@@ -87,6 +87,14 @@ public sealed interface ServerMsg {
     @JsonTypeName("LOADING_CANCELLED")
     record LoadingCancelled(long loadingId) implements ServerMsg {}
 
+    /** 열차 경기 START 바로 다음에 한 번 보낸다. 참가자마다 승객 배치가 달라서 참가자별 목록을 START 순서로 담는다. */
+    @JsonTypeName("TRAIN_PASSENGERS")
+    record TrainPassengers(List<PlayerPassengers> players) implements ServerMsg {
+        public TrainPassengers {
+            players = List.copyOf(players);
+        }
+    }
+
     /** 전원 준비가 끝나 게임을 시작한다. */
     @JsonTypeName("START")
     record Start(List<GamePlayerInfo> players) implements ServerMsg {
