@@ -7,7 +7,7 @@ import networkgame.protocol.Direction;
 
 /** 승객이 설 수 있는 연속된 영역. 발 x는 구간 중 하나에서, 발 y는 범위에서 뽑는다. */
 public record PlaceArea(
-        PassengerPlace place,
+        PassengerPlace passengerPlace,
         List<TrainCarriage.XSpan> xSpans,
         double minFootY,
         double maxFootY,
@@ -20,7 +20,7 @@ public record PlaceArea(
         double footY = between(randomGenerator, minFootY, maxFootY);
         double depthY = depthYOfFootY.applyAsDouble(footY);
         Direction facing = facings.get(randomGenerator.nextInt(facings.size()));
-        return new PassengerSpot(place, new TrainCarriage.FootPosition(footX, footY), depthY, facing);
+        return new PassengerSpot(passengerPlace, new TrainCarriage.FootPosition(footX, footY), depthY, facing);
     }
 
     public boolean contains(TrainCarriage.FootPosition foot) {

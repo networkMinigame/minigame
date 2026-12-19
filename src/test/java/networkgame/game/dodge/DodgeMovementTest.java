@@ -19,11 +19,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class DodgeMovementTest {
-    private DodgeMatch match;
+    private DodgeMatch dodgeMatch;
 
     @BeforeEach
     void createMatch() {
-        match = new DodgeMatch(List.of(
+        dodgeMatch = new DodgeMatch(List.of(
                 new PlayerInfo(7, "첫째", 2, 0, 0, Direction.DOWN), new PlayerInfo(3, "둘째", 1, 0, 0, Direction.DOWN)));
     }
 
@@ -32,7 +32,7 @@ class DodgeMovementTest {
     @DisplayName("공통 게임 인터페이스로 입력과 갱신을 호출하면 누른 방향으로 이동한다")
     void movesThroughMiniGameInterface(Direction direction, double x, double y) {
         // given
-        MiniGame game = match;
+        MiniGame game = dodgeMatch;
         game.setPressedDirections(7, Set.of(direction));
 
         // when
@@ -48,10 +48,10 @@ class DodgeMovementTest {
     void normalizesDiagonalSpeed(Direction vertical, Direction horizontal) {
         // given
         DodgeArena.Position start = positionOf(7);
-        match.setPressedDirections(7, Set.of(vertical, horizontal));
+        dodgeMatch.setPressedDirections(7, Set.of(vertical, horizontal));
 
         // when
-        match.updateGame(500);
+        dodgeMatch.updateGame(500);
 
         // then
         DodgeArena.Position end = positionOf(7);
@@ -65,10 +65,10 @@ class DodgeMovementTest {
     @DisplayName("긴 갱신 간격에도 고양이 반지름을 고려한 모든 경계를 넘지 않는다")
     void clampsAllArenaBoundaries(Direction direction, double x, double y) {
         // given
-        match.setPressedDirections(7, Set.of(direction));
+        dodgeMatch.setPressedDirections(7, Set.of(direction));
 
         // when
-        match.updateGame(10_000);
+        dodgeMatch.updateGame(10_000);
 
         // then
         assertThat(positionOf(7)).isEqualTo(new DodgeArena.Position(x, y));
@@ -107,13 +107,13 @@ class DodgeMovementTest {
     @DisplayName("키를 모두 놓으면 이전 입력이 남지 않고 멈춘다")
     void stopsWhenKeysReleased() {
         // given
-        match.setPressedDirections(7, Set.of(Direction.RIGHT));
-        match.updateGame(100);
+        dodgeMatch.setPressedDirections(7, Set.of(Direction.RIGHT));
+        dodgeMatch.updateGame(100);
         DodgeArena.Position before = positionOf(7);
 
         // when
-        match.setPressedDirections(7, Set.of());
-        match.updateGame(500);
+        dodgeMatch.setPressedDirections(7, Set.of());
+        dodgeMatch.updateGame(500);
 
         // then
         assertThat(positionOf(7)).isEqualTo(before);
@@ -123,13 +123,13 @@ class DodgeMovementTest {
     @DisplayName("입력을 받지 않은 참가자는 움직이지 않는다")
     void staysStillWithoutInput() {
         // given
-        List<DodgeMatch.Participant> before = match.participants();
+        List<DodgeMatch.Participant> before = dodgeMatch.participants();
 
         // when
-        match.updateGame(500);
+        dodgeMatch.updateGame(500);
 
         // then
-        assertThat(match.participants()).isEqualTo(before);
+        assertThat(dodgeMatch.participants()).isEqualTo(before);
     }
 
     @Test
@@ -137,10 +137,10 @@ class DodgeMovementTest {
     void cancelsOppositeDirections() {
         // given
         DodgeArena.Position before = positionOf(7);
-        match.setPressedDirections(7, EnumSet.allOf(Direction.class));
+        dodgeMatch.setPressedDirections(7, EnumSet.allOf(Direction.class));
 
         // when
-        match.updateGame(500);
+        dodgeMatch.updateGame(500);
 
         // then
         assertThat(positionOf(7)).isEqualTo(before);
@@ -152,11 +152,11 @@ class DodgeMovementTest {
         // given
         DodgeMatch split = new DodgeMatch(List.of(
                 new PlayerInfo(7, "첫째", 2, 0, 0, Direction.DOWN), new PlayerInfo(3, "둘째", 1, 0, 0, Direction.DOWN)));
-        match.setPressedDirections(7, Set.of(Direction.RIGHT));
+        dodgeMatch.setPressedDirections(7, Set.of(Direction.RIGHT));
         split.setPressedDirections(7, Set.of(Direction.RIGHT));
 
         // when
-        match.updateGame(500);
+        dodgeMatch.updateGame(500);
         for (int tick = 0; tick < 5; tick++) split.updateGame(100);
 
         // then
@@ -169,11 +169,11 @@ class DodgeMovementTest {
     void snapshotsDirections() {
         // given
         Set<Direction> directions = EnumSet.of(Direction.RIGHT);
-        match.setPressedDirections(7, directions);
+        dodgeMatch.setPressedDirections(7, directions);
         directions.clear();
 
         // when
-        match.updateGame(500);
+        dodgeMatch.updateGame(500);
 
         // then
         assertThat(positionOf(7)).isEqualTo(new DodgeArena.Position(2.5, 1.5));
@@ -183,27 +183,27 @@ class DodgeMovementTest {
     @DisplayName("참가하지 않은 playerId의 입력은 무시한다")
     void ignoresUnknownPlayerInput() {
         // given
-        List<DodgeMatch.Participant> before = match.participants();
+        List<DodgeMatch.Participant> before = dodgeMatch.participants();
 
         // when
-        match.setPressedDirections(99, Set.of(Direction.RIGHT));
-        match.updateGame(500);
+        dodgeMatch.setPressedDirections(99, Set.of(Direction.RIGHT));
+        dodgeMatch.updateGame(500);
 
         // then
-        assertThat(match.participants()).isEqualTo(before);
+        assertThat(dodgeMatch.participants()).isEqualTo(before);
     }
 
     @Test
     @DisplayName("이동 후에도 닉네임 색상 ID 매핑을 유지한다")
     void preservesPlayerIdentity() {
         // given
-        match.setPressedDirections(7, Set.of(Direction.RIGHT));
+        dodgeMatch.setPressedDirections(7, Set.of(Direction.RIGHT));
 
         // when
-        match.updateGame(500);
+        dodgeMatch.updateGame(500);
 
         // then
-        DodgeMatch.Participant player = match.participants().getFirst();
+        DodgeMatch.Participant player = dodgeMatch.participants().getFirst();
         assertThat(player.playerId()).isEqualTo(7);
         assertThat(player.name()).isEqualTo("첫째");
         assertThat(player.character()).isEqualTo(2);
@@ -213,7 +213,7 @@ class DodgeMovementTest {
     @DisplayName("음수 경과 시간은 예외로 거부한다")
     void rejectsNegativeElapsedTime() {
         // when
-        Throwable failure = catchThrowable(() -> match.updateGame(-1));
+        Throwable failure = catchThrowable(() -> dodgeMatch.updateGame(-1));
 
         // then
         assertThat(failure).isInstanceOf(IllegalArgumentException.class);
@@ -223,18 +223,18 @@ class DodgeMovementTest {
     @DisplayName("경과 시간이 0이면 위치를 바꾸지 않는다")
     void doesNotMoveWithoutElapsedTime() {
         // given
-        List<DodgeMatch.Participant> before = match.participants();
-        match.setPressedDirections(7, Set.of(Direction.RIGHT));
+        List<DodgeMatch.Participant> before = dodgeMatch.participants();
+        dodgeMatch.setPressedDirections(7, Set.of(Direction.RIGHT));
 
         // when
-        match.updateGame(0);
+        dodgeMatch.updateGame(0);
 
         // then
-        assertThat(match.participants()).isEqualTo(before);
+        assertThat(dodgeMatch.participants()).isEqualTo(before);
     }
 
     private DodgeArena.Position positionOf(int playerId) {
-        return match.participants().stream()
+        return dodgeMatch.participants().stream()
                 .filter(player -> player.playerId() == playerId)
                 .findFirst()
                 .orElseThrow()

@@ -38,7 +38,7 @@ class DodgeFinishTest {
         match.updateGame(WAVE_INTERVAL_MILLIS);
 
         // then
-        assertThat(outcome.reason()).isEqualTo(DodgeMatch.FinishReason.NO_SURVIVORS);
+        assertThat(outcome.finishReason()).isEqualTo(DodgeMatch.FinishReason.NO_SURVIVORS);
         assertThat(outcome.winnerId()).isEmpty();
         assertThat(finalStates).extracting(GamePlayerState::lives).containsExactly(0, 0);
         assertThat(finalEliminations).containsEntry(7, 9_000L).containsEntry(9, 9_000L);

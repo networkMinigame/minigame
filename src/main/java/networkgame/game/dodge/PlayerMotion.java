@@ -7,7 +7,7 @@ import networkgame.game.dodge.DodgeArena.Position;
 import networkgame.protocol.Direction;
 
 /** 한 tick 동안의 출발점과 초당 이동량. 벽에 닿은 축만 멈추고 다른 축은 계속 이동한다. */
-record PlayerMotion(Position start, double vx, double vy) {
+record PlayerMotion(Position startPosition, double vx, double vy) {
     private static final double MILLIS_PER_SECOND = 1_000.0;
     private static final double SPEED_CELLS_PER_SECOND = 2.0;
     private static final double MIN = DodgeArena.PLAYER_RADIUS;
@@ -27,8 +27,8 @@ record PlayerMotion(Position start, double vx, double vy) {
 
     Position positionAfterMillis(double elapsedMillis) {
         double seconds = elapsedMillis / MILLIS_PER_SECOND;
-        double x = Math.clamp(start.x() + vx * seconds, MIN, MAX);
-        double y = Math.clamp(start.y() + vy * seconds, MIN, MAX);
+        double x = Math.clamp(startPosition.x() + vx * seconds, MIN, MAX);
+        double y = Math.clamp(startPosition.y() + vy * seconds, MIN, MAX);
         return new Position(x, y);
     }
 
@@ -59,8 +59,8 @@ record PlayerMotion(Position start, double vx, double vy) {
     }
 
     private double[] orderedWallContactTimesMillis(long tickStartMillis) {
-        double xWallMillis = wallContactTimeMillis(tickStartMillis, start.x(), vx);
-        double yWallMillis = wallContactTimeMillis(tickStartMillis, start.y(), vy);
+        double xWallMillis = wallContactTimeMillis(tickStartMillis, startPosition.x(), vx);
+        double yWallMillis = wallContactTimeMillis(tickStartMillis, startPosition.y(), vy);
         double firstWallMillis = Math.min(xWallMillis, yWallMillis);
         double secondWallMillis = Math.max(xWallMillis, yWallMillis);
         return new double[] {firstWallMillis, secondWallMillis};

@@ -16,7 +16,7 @@ final class SpotPicker {
     private static final int OFF_FLOOR_KIND_COUNT = OFF_FLOOR_AREAS.size() + 1;
 
     private final RandomGenerator randomGenerator;
-    private final List<PassengerSpot> freeSeats = new ArrayList<>(TrainCarriage.SEATS);
+    private final List<PassengerSpot> availablePassengerSpots = new ArrayList<>(TrainCarriage.SEATS);
 
     SpotPicker(RandomGenerator randomGenerator) {
         this.randomGenerator = randomGenerator;
@@ -27,15 +27,15 @@ final class SpotPicker {
             return TrainCarriage.FLOOR_AREA.randomSpot(randomGenerator);
         }
         if (picksSeat()) {
-            return freeSeats.get(randomGenerator.nextInt(freeSeats.size()));
+            return availablePassengerSpots.get(randomGenerator.nextInt(availablePassengerSpots.size()));
         }
         PlaceArea offFloorArea = OFF_FLOOR_AREAS.get(randomGenerator.nextInt(OFF_FLOOR_AREAS.size()));
         return offFloorArea.randomSpot(randomGenerator);
     }
 
     void take(PassengerSpot spot) {
-        if (spot.place() == PassengerPlace.SEAT) {
-            freeSeats.remove(spot);
+        if (spot.passengerPlace() == PassengerPlace.SEAT) {
+            availablePassengerSpots.remove(spot);
         }
     }
 
@@ -44,6 +44,6 @@ final class SpotPicker {
     }
 
     private boolean picksSeat() {
-        return !freeSeats.isEmpty() && randomGenerator.nextInt(OFF_FLOOR_KIND_COUNT) == 0;
+        return !availablePassengerSpots.isEmpty() && randomGenerator.nextInt(OFF_FLOOR_KIND_COUNT) == 0;
     }
 }

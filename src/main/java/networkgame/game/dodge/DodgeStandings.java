@@ -26,7 +26,7 @@ final class DodgeStandings {
         List<EliminatedPlayer> eliminated = sortEliminatedPlayers(startingPlayers, eliminationTimes, winnerId);
 
         for (EliminatedPlayer player : eliminated) {
-            standings.add(standingOf(player.player(), rankOf(player, eliminated)));
+            standings.add(standingOf(player.playerInfo(), rankOf(player, eliminated)));
         }
         return List.copyOf(standings);
     }
@@ -64,5 +64,5 @@ final class DodgeStandings {
         return new GameStanding(player.id(), player.name(), player.character(), rank);
     }
 
-    private record EliminatedPlayer(PlayerInfo player, long time) {}
+    private record EliminatedPlayer(PlayerInfo playerInfo, long time) {}
 }

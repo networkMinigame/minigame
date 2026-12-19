@@ -39,15 +39,16 @@ public final class PassengerGenerator {
     }
 
     private static boolean staysMostlyVisible(PassengerSpot candidate, List<Passenger> placedPassengers) {
-        Rectangle2D candidateBounds = TrainPerspective.passengerBounds(candidate.foot(), candidate.depthY());
+        Rectangle2D candidateBounds = TrainPerspective.passengerBounds(candidate.footPosition(), candidate.depthY());
         return placedPassengers.stream()
-                .map(placed -> TrainPerspective.passengerBounds(placed.foot(), placed.depthY()))
+                .map(placed -> TrainPerspective.passengerBounds(placed.footPosition(), placed.depthY()))
                 .allMatch(placedBounds -> TrainPerspective.overlapRatio(candidateBounds, placedBounds)
                         <= TrainCarriage.PASSENGER_MAX_OVERLAP_RATIO);
     }
 
     private static Passenger passengerAt(PassengerSpot spot, int id, int appearance) {
-        return new Passenger(id, appearance, spot.place(), spot.foot(), spot.depthY(), spot.facing());
+        return new Passenger(
+                id, appearance, spot.passengerPlace(), spot.footPosition(), spot.depthY(), spot.facingDirection());
     }
 
     private static int randomAppearance(RandomGenerator randomGenerator) {

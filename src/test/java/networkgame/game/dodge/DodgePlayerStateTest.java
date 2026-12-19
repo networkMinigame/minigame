@@ -19,11 +19,11 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class DodgePlayerStateTest {
-    private DodgeMatch match;
+    private DodgeMatch dodgeMatch;
 
     @BeforeEach
     void createMatch() {
-        match = new DodgeMatch(List.of(
+        dodgeMatch = new DodgeMatch(List.of(
                 new PlayerInfo(7, "첫째", 2, 900, 470, Direction.UP),
                 new PlayerInfo(3, "둘째", 1, 800, 470, Direction.LEFT)));
     }
@@ -32,7 +32,7 @@ class DodgePlayerStateTest {
     @DisplayName("공통 게임 인터페이스로 경기 시작 좌표와 DOWN 방향을 조회한다")
     void exportsInitialStateThroughMiniGame() {
         // given
-        MiniGame game = match;
+        MiniGame game = dodgeMatch;
 
         // when
         List<GamePlayerState> states = game.playerMoveStates();
@@ -49,10 +49,10 @@ class DodgePlayerStateTest {
     @DisplayName("경기 갱신 시 입력한 방향을 바라보는 방향으로 저장한다")
     void savesFacingDirectionOnUpdate(Direction direction) {
         // given
-        match.setPressedDirections(7, Set.of(direction));
+        dodgeMatch.setPressedDirections(7, Set.of(direction));
 
         // when
-        match.updateGame(100);
+        dodgeMatch.updateGame(100);
 
         // then
         assertThat(stateOf(7).direction()).isEqualTo(direction);
@@ -62,7 +62,7 @@ class DodgePlayerStateTest {
     @DisplayName("방향 입력을 저장하기만 하면 갱신 전 바라보는 방향은 바뀌지 않는다")
     void waitsForGameUpdateBeforeChangingFacing() {
         // when
-        match.setPressedDirections(7, Set.of(Direction.RIGHT));
+        dodgeMatch.setPressedDirections(7, Set.of(Direction.RIGHT));
 
         // then
         assertThat(stateOf(7).direction()).isEqualTo(Direction.DOWN);
@@ -73,10 +73,10 @@ class DodgePlayerStateTest {
     @DisplayName("대각선 입력은 좌우 방향을 바라본다")
     void facesHorizontalDirectionForDiagonalInput(Direction vertical, Direction horizontal) {
         // given
-        match.setPressedDirections(7, Set.of(vertical, horizontal));
+        dodgeMatch.setPressedDirections(7, Set.of(vertical, horizontal));
 
         // when
-        match.updateGame(100);
+        dodgeMatch.updateGame(100);
 
         // then
         assertThat(stateOf(7).direction()).isEqualTo(horizontal);
@@ -86,12 +86,12 @@ class DodgePlayerStateTest {
     @DisplayName("키를 놓으면 마지막으로 바라본 방향을 유지한다")
     void preservesFacingWhenKeysReleased() {
         // given
-        match.setPressedDirections(7, Set.of(Direction.RIGHT));
-        match.updateGame(100);
+        dodgeMatch.setPressedDirections(7, Set.of(Direction.RIGHT));
+        dodgeMatch.updateGame(100);
 
         // when
-        match.setPressedDirections(7, Set.of());
-        match.updateGame(100);
+        dodgeMatch.setPressedDirections(7, Set.of());
+        dodgeMatch.updateGame(100);
 
         // then
         assertThat(stateOf(7).direction()).isEqualTo(Direction.RIGHT);
@@ -101,12 +101,12 @@ class DodgePlayerStateTest {
     @DisplayName("반대 방향 입력이 모두 상쇄되면 마지막 방향을 유지한다")
     void preservesFacingForCancelledInput() {
         // given
-        match.setPressedDirections(7, Set.of(Direction.RIGHT));
-        match.updateGame(100);
+        dodgeMatch.setPressedDirections(7, Set.of(Direction.RIGHT));
+        dodgeMatch.updateGame(100);
 
         // when
-        match.setPressedDirections(7, EnumSet.allOf(Direction.class));
-        match.updateGame(100);
+        dodgeMatch.setPressedDirections(7, EnumSet.allOf(Direction.class));
+        dodgeMatch.updateGame(100);
 
         // then
         assertThat(stateOf(7).direction()).isEqualTo(Direction.RIGHT);
@@ -116,13 +116,13 @@ class DodgePlayerStateTest {
     @DisplayName("경계에서 좌표가 같아도 새 입력 방향으로 돌아본다")
     void changesFacingAtBlockedBoundary() {
         // given
-        match.setPressedDirections(7, Set.of(Direction.LEFT, Direction.UP));
-        match.updateGame(10_000);
+        dodgeMatch.setPressedDirections(7, Set.of(Direction.LEFT, Direction.UP));
+        dodgeMatch.updateGame(10_000);
         GamePlayerState before = stateOf(7);
 
         // when
-        match.setPressedDirections(7, Set.of(Direction.UP));
-        match.updateGame(100);
+        dodgeMatch.setPressedDirections(7, Set.of(Direction.UP));
+        dodgeMatch.updateGame(100);
 
         // then
         GamePlayerState after = stateOf(7);
@@ -171,7 +171,7 @@ class DodgePlayerStateTest {
     @DisplayName("조회한 상태 목록은 이후 경기 갱신으로 변하지 않는다")
     void preservesEarlierStateSnapshot() {
         // given
-        MiniGame game = match;
+        MiniGame game = dodgeMatch;
         List<GamePlayerState> before = game.playerMoveStates();
         game.setPressedDirections(7, Set.of(Direction.RIGHT));
 
@@ -186,7 +186,7 @@ class DodgePlayerStateTest {
     }
 
     private GamePlayerState stateOf(int playerId) {
-        return match.playerMoveStates().stream()
+        return dodgeMatch.playerMoveStates().stream()
                 .filter(player -> player.id() == playerId)
                 .findFirst()
                 .orElseThrow();
