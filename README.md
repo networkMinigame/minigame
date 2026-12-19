@@ -16,6 +16,12 @@
 
 JDK를 따로 맞출 필요는 없습니다. JDK 25가 없으면 첫 빌드 때 Gradle이 자동으로 받습니다.
 
+1. IDE에서 `networkgame.server.ServerMain`을 한 번 실행합니다.
+2. 서버를 켜 둔 채 `networkgame.client.ClientMain`을 두 번 이상 실행하고 서로 다른 이름으로 입장합니다.
+3. 같은 로비에 두 명이 보이면 참가자는 준비 버튼을 누르고 방장은 게임을 시작합니다.
+
+Gradle의 `run`도 클라이언트만 실행합니다. 서버를 먼저 실행하고 클라이언트마다 별도 터미널을 사용합니다.
+
 ```bash
 ./gradlew run           # 실행 (Windows: gradlew run)
 ./gradlew test          # 테스트
