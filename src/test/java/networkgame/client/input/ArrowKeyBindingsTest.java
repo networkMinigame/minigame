@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import javax.swing.JPanel;
 import networkgame.protocol.Direction;
@@ -168,5 +169,62 @@ class ArrowKeyBindingsTest {
         // then
         assertThat(handled).isTrue();
         assertThat(pressed).containsExactly(Direction.UP);
+    }
+
+    @Test
+    @DisplayName("한 프레임 안에 눌렀다 뗀 방향키도 누른 순서대로 한 번씩만 꺼낸다")
+    void takesQuickTapsOnceInOrder() {
+        // given
+        ArrowKeyBindings bindings = new ArrowKeyBindings(EnumSet.noneOf(Direction.class));
+        JPanel source = new JPanel();
+
+        // when
+        for (int key : new int[] {KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_UP}) {
+            bindings.dispatchKeyEvent(new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, key, KeyEvent.CHAR_UNDEFINED));
+            bindings.dispatchKeyEvent(new KeyEvent(source, KeyEvent.KEY_RELEASED, 1, 0, key, KeyEvent.CHAR_UNDEFINED));
+        }
+        List<Direction> presses = bindings.takePresses();
+        List<Direction> nextFrame = bindings.takePresses();
+
+        // then
+        assertThat(presses).containsExactly(Direction.UP, Direction.DOWN, Direction.UP);
+        assertThat(nextFrame).isEmpty();
+    }
+
+    @Test
+    @DisplayName("키를 떼지 않으면 다음 프레임에도 반복 KEY_PRESSED를 무시한다")
+    void ignoresAutoRepeatAcrossFrames() {
+        // given
+        ArrowKeyBindings bindings = new ArrowKeyBindings(EnumSet.noneOf(Direction.class));
+        KeyEvent press =
+                new KeyEvent(new JPanel(), KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED);
+        bindings.dispatchKeyEvent(press);
+
+        // when
+        bindings.dispatchKeyEvent(press);
+        List<Direction> firstFrame = bindings.takePresses();
+        bindings.dispatchKeyEvent(press);
+        List<Direction> nextFrame = bindings.takePresses();
+
+        // then
+        assertThat(firstFrame).containsExactly(Direction.UP);
+        assertThat(nextFrame).isEmpty();
+    }
+
+    @Test
+    @DisplayName("포커스를 잃으면 누르고 있는 방향과 아직 꺼내지 않은 누름 기록을 모두 비운다")
+    void clearsHeldAndPendingKeys() {
+        // given
+        Set<Direction> pressed = EnumSet.noneOf(Direction.class);
+        ArrowKeyBindings bindings = new ArrowKeyBindings(pressed);
+        bindings.dispatchKeyEvent(
+                new KeyEvent(new JPanel(), KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_DOWN, KeyEvent.CHAR_UNDEFINED));
+
+        // when
+        bindings.clear();
+
+        // then
+        assertThat(pressed).isEmpty();
+        assertThat(bindings.takePresses()).isEmpty();
     }
 }
