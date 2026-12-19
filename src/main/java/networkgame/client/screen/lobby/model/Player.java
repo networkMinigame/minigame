@@ -6,8 +6,8 @@ import networkgame.protocol.PlayerInfo;
 /**
  * 로비에 그릴 플레이어 한 명.
  *
- * @param playerId  서버가 정한 번호. 같은 고양이를 고른 사람끼리도 이 값으로 구분한다
- * @param character 고른 고양이 번호
+ * @param playerId  서버가 정한 참가자 번호
+ * @param character 배정받은 고양이 번호
  * @param x         로비 지도 좌표. 고양이 발밑 가운데 지점이다
  * @param y         로비 지도 좌표. 고양이 발밑 가운데 지점이다
  * @param direction 바라보는 방향. 멈춘 뒤에도 마지막 방향을 유지한다
@@ -48,11 +48,7 @@ public record Player(
         return new Player(playerId, name, character, x, y, direction, walking, ready);
     }
 
-    /**
-     * 서버가 보낸 PlayerInfo를 멈춰 있는 Player로 바꾸는 메서드
-     * @param playerInfo 플레이어 정보 walking 정보만 빼고 Player와 동일합니다.
-     * @return Player(walking = false, ready = false)
-     */
+    /** 입장 직후에는 걷기와 준비 상태를 모두 false로 초기화한다. */
     public static Player from(PlayerInfo playerInfo) {
         return new Player(
                 playerInfo.id(),

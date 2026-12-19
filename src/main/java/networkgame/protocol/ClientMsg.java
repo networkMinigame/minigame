@@ -14,7 +14,7 @@ public sealed interface ClientMsg {
     // 하위 record는 Jackson이 sealed 선언에서 찾아서 @JsonSubTypes가 필요 없다.
     // 대신 @JsonTypeName을 빠뜨리면 type이 클래스 이름(ClientMsg$Join)으로 나가므로 record마다 붙인다.
 
-    /** 접속 직후 한 번 보낸다. {@code character}는 고른 고양이 번호. */
+    /** 접속마다 한 번 보낸다. JSON 형식 유지를 위해 character에 0을 보내며 서버가 빈 번호를 배정한다. */
     @JsonTypeName("JOIN")
     record Join(String name, int character) implements ClientMsg {}
 
