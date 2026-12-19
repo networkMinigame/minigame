@@ -6,6 +6,7 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import javax.swing.*;
 import networkgame.client.minigame.train.model.TrainPlayer;
@@ -14,7 +15,7 @@ import networkgame.game.train.Passenger;
 import networkgame.game.train.TrainPerspective;
 import networkgame.protocol.Direction;
 
-/** 열차 승객 세기 화면. 2×2로 나눠 왼쪽 위 칸에 내 시점을 그리고, 나머지는 배경색으로 둔다. */
+/** 열차 승객 세기 화면. 2×2 칸마다 참가자 한 명의 객차를 그 참가자를 따라가며 그린다. 빈 칸은 배경색으로 둔다. */
 public final class TrainView extends JPanel {
 
     // 출처: resources/train/layout.json의 camera. 한 칸에 보이는 객차 영역이다.
@@ -39,16 +40,19 @@ public final class TrainView extends JPanel {
     private static final long RUN_FRAME_NANOS = 48_000_000;
 
     private final TrainAssets trainAssets;
-    private final Supplier<TrainPlayer> localPlayer;
-    private final Supplier<List<Passenger>> localPlayerPassengers;
+    private final int localPlayerId;
+    private final Supplier<List<TrainPlayer>> participants;
+    private final IntFunction<List<Passenger>> passengersOfPlayer;
 
     public TrainView(
             TrainAssets trainAssets,
-            Supplier<TrainPlayer> localPlayer,
-            Supplier<List<Passenger>> localPlayerPassengers) {
+            int localPlayerId,
+            Supplier<List<TrainPlayer>> participants,
+            IntFunction<List<Passenger>> passengersOfPlayer) {
         this.trainAssets = trainAssets;
-        this.localPlayer = localPlayer;
-        this.localPlayerPassengers = localPlayerPassengers;
+        this.localPlayerId = localPlayerId;
+        this.participants = participants;
+        this.passengersOfPlayer = passengersOfPlayer;
         // PR #86 로딩 화면과 같은 색이라 넘어올 때 남는 영역 색이 바뀌지 않는다.
         setBackground(Color.BLACK);
     }
@@ -57,15 +61,13 @@ public final class TrainView extends JPanel {
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
 
-        // START 전에는 그릴 플레이어가 없다.
-        TrainPlayer player = localPlayer.get();
-        if (player == null) {
-            return;
-        }
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
             fitGridToPanel(canvas);
-            drawLocalPlayerCell(canvas, player, localPlayerPassengers.get());
+            // START 전에는 참가자가 없어 모든 칸이 배경색으로 남는다.
+            for (TrainPlayer player : participants.get()) {
+                drawPlayerCell(canvas, player);
+            }
         } finally {
             canvas.dispose();
         }
@@ -88,20 +90,37 @@ public final class TrainView extends JPanel {
         canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     }
 
-    // 객차가 칸 밖으로 넘치지 않게 자른다.
-    private void drawLocalPlayerCell(Graphics2D canvas, TrainPlayer player, List<Passenger> passengers) {
-        Graphics2D cell = (Graphics2D) canvas.create();
+    private void drawPlayerCell(Graphics2D canvas, TrainPlayer player) {
+        Graphics2D cell = openCell(canvas, player.startOrder());
         try {
-            cell.clipRect(0, 0, CELL_WIDTH, CELL_HEIGHT);
-            // 카메라가 오른쪽으로 가면 객차는 왼쪽으로 밀려 보이므로 반대 방향으로 옮긴다.
-            // 이후에는 layout.json의 좌표(객차 픽셀)를 그대로 넣어 그린다.
-            cell.translate(-TrainCamera.leftXFollowing(player.x()), 0);
-            cell.drawImage(trainAssets.carriage(), 0, 0, null);
-            drawPassengers(cell, passengers);
-            drawPlayer(cell, player);
+            followWithCamera(cell, player);
+            drawCarriageScene(cell, player);
         } finally {
             cell.dispose();
         }
+    }
+
+    // 칸은 START 순서대로 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래다. 나간 참가자의 칸은 비워 두어 다른 칸이 밀리지 않는다.
+    // 객차가 칸 밖으로 넘치지 않게 칸 크기로 자른다.
+    private static Graphics2D openCell(Graphics2D canvas, int startOrder) {
+        int cellColumn = startOrder % GRID_COLUMNS;
+        int cellRow = startOrder / GRID_COLUMNS;
+        Graphics2D cell = (Graphics2D) canvas.create();
+        cell.translate(cellColumn * CELL_WIDTH, cellRow * CELL_HEIGHT);
+        cell.clipRect(0, 0, CELL_WIDTH, CELL_HEIGHT);
+        return cell;
+    }
+
+    // 카메라가 오른쪽으로 가면 객차는 왼쪽으로 밀려 보이므로 반대 방향으로 옮긴다.
+    // 이후에는 layout.json의 좌표(객차 픽셀)를 그대로 넣어 그린다.
+    private static void followWithCamera(Graphics2D cell, TrainPlayer player) {
+        cell.translate(-TrainCamera.leftXFollowing(player.x()), 0);
+    }
+
+    private void drawCarriageScene(Graphics2D cell, TrainPlayer player) {
+        cell.drawImage(trainAssets.carriage(), 0, 0, null);
+        drawPassengers(cell, passengersOfPlayer.apply(player.playerId()));
+        drawPlayer(cell, player);
     }
 
     private void drawPassengers(Graphics2D cell, List<Passenger> passengers) {
@@ -117,9 +136,16 @@ public final class TrainView extends JPanel {
         double spriteLeft = player.x() - SPRITE_SIZE / 2.0;
         double spriteTop = player.y() - SPRITE_SIZE;
         boolean facingLeft = player.direction() == Direction.LEFT;
-        drawFootCircle(cell, player, facingLeft);
+        if (isLocalPlayer(player)) {
+            drawFootCircle(cell, player, facingLeft);
+        }
         BufferedImage sprite = player.walking() ? runFrame(facingLeft) : idleFrame(facingLeft);
         drawAt(cell, sprite, spriteLeft, spriteTop, SPRITE_SIZE);
+    }
+
+    // 발밑 원은 내 캐릭터 표시라 내 칸에만 그린다.
+    private boolean isLocalPlayer(TrainPlayer player) {
+        return player.playerId() == localPlayerId;
     }
 
     private static void drawFootCircle(Graphics2D cell, TrainPlayer player, boolean facingLeft) {
