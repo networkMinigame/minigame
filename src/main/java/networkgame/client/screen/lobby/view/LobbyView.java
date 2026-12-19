@@ -14,6 +14,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.JPanel;
+import javax.swing.plaf.basic.BasicGraphicsUtils;
 import networkgame.client.assets.CatAssets;
 import networkgame.client.screen.lobby.model.Player;
 import networkgame.client.screen.lobby.view.assets.LobbyAssets;
@@ -144,13 +145,18 @@ public final class LobbyView extends JPanel {
     private void drawNameLabel(Graphics2D canvas, Player player) {
         int x = (int) Math.round(player.x());
         int y = (int) Math.round(player.y());
-        int width = canvas.getFontMetrics().stringWidth(player.name()) + LABEL_PADDING_X * 2;
-        int left = x - width / 2;
+        int markWidth = player.ready() ? ReadyCheckMark.GAP_FROM_LABEL + ReadyCheckMark.CIRCLE_DIAMETER : 0;
+        int availableWidth = assets.map().getWidth() - markWidth;
+        var metrics = canvas.getFontMetrics();
+        String label =
+                BasicGraphicsUtils.getClippedString(this, metrics, player.name(), availableWidth - LABEL_PADDING_X * 2);
+        int width = metrics.stringWidth(label) + LABEL_PADDING_X * 2;
+        int left = Math.clamp(x - width / 2, 0, Math.max(0, availableWidth - width));
         int top = y - Player.CAT_SIZE - LABEL_RISE;
         canvas.setColor(LABEL_BACKGROUND);
         canvas.fillRoundRect(left, top, width, LABEL_HEIGHT, LABEL_CORNER, LABEL_CORNER);
         canvas.setColor(LobbyStyle.PAPER);
-        canvas.drawString(player.name(), left + LABEL_PADDING_X, top + LABEL_BASELINE);
+        canvas.drawString(label, left + LABEL_PADDING_X, top + LABEL_BASELINE);
         if (!player.ready()) {
             return;
         }
