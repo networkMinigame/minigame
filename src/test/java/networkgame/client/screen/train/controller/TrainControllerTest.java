@@ -141,8 +141,8 @@ class TrainControllerTest {
             TrainController controller = startedController(sent);
 
             // when
-            controller.updateFrame(Set.of(Direction.UP));
-            controller.updateFrame(Set.of(Direction.DOWN));
+            controller.onKeyPresses(List.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.DOWN));
         });
 
         // then
@@ -156,7 +156,7 @@ class TrainControllerTest {
         List<ClientMsg> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
             TrainController controller = startedController(sent);
-            controller.updateFrame(Set.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.UP));
 
             // when
             controller.updateFrame(Set.of(Direction.UP));
@@ -175,7 +175,7 @@ class TrainControllerTest {
             TrainController controller = startedController(sent);
 
             // when
-            controller.updateFrame(Set.of(Direction.DOWN));
+            controller.onKeyPresses(List.of(Direction.DOWN));
         });
 
         // then
@@ -192,7 +192,7 @@ class TrainControllerTest {
             controller.deactivate();
 
             // when
-            controller.updateFrame(Set.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.UP));
         });
 
         // then
@@ -215,7 +215,7 @@ class TrainControllerTest {
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
 
             // when
-            controller.updateFrame(Set.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.UP));
             controller.updateFrame(Set.of(Direction.UP));
             controller.updateFrame(Set.of(Direction.UP));
             count[0] = controller.localCount();
@@ -226,6 +226,38 @@ class TrainControllerTest {
     }
 
     @Test
+    @DisplayName("한 프레임에 여러 번 누르면 0 아래로 내려가지 않도록 순서대로 세고 최종 값만 보낸다")
+    void sendsOneCountForOrderedTapsInOneFrame() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+
+            // when
+            controller.onKeyPresses(List.of(Direction.DOWN, Direction.UP, Direction.UP, Direction.UP, Direction.DOWN));
+        });
+
+        // then
+        assertThat(sent).containsExactly(new ClientMsg.TrainCount(2));
+    }
+
+    @Test
+    @DisplayName("같은 프레임에 위 키와 아래 키를 눌러 센 수가 그대로면 보내지 않는다")
+    void skipsUnchangedCountAfterOppositeTaps() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+
+            // when
+            controller.onKeyPresses(List.of(Direction.UP, Direction.DOWN));
+        });
+
+        // then
+        assertThat(sent).isEmpty();
+    }
+
+    @Test
     @DisplayName("위 키를 뗐다가 다시 누르면 또 센다")
     void countsUpKeyAgainAfterRelease() throws Exception {
         // given
@@ -233,11 +265,11 @@ class TrainControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-            controller.updateFrame(Set.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.UP));
             controller.updateFrame(Set.of());
 
             // when
-            controller.updateFrame(Set.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.UP));
             count[0] = controller.localCount();
         });
 
@@ -253,11 +285,11 @@ class TrainControllerTest {
         SwingUtilities.invokeAndWait(() -> {
             TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
             controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
-            controller.updateFrame(Set.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.UP));
             controller.updateFrame(Set.of());
 
             // when
-            controller.updateFrame(Set.of(Direction.DOWN));
+            controller.onKeyPresses(List.of(Direction.DOWN));
             count[0] = controller.localCount();
         });
 
@@ -274,7 +306,7 @@ class TrainControllerTest {
             TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, serverMsg -> {});
 
             // when
-            controller.updateFrame(Set.of(Direction.UP));
+            controller.onKeyPresses(List.of(Direction.UP));
             count[0] = controller.localCount();
         });
 
