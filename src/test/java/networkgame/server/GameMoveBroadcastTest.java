@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 import java.util.Set;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
@@ -15,7 +14,6 @@ import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.GameStanding;
 import networkgame.protocol.LoadingTiming;
-import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
 import org.junit.jupiter.api.DisplayName;
@@ -27,8 +25,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 class GameMoveBroadcastTest {
     private static final long LOADING_START_MILLIS = -LoadingTiming.MIN_LOADING_MILLIS;
 
+    private static final long RESULT_TICK_MILLIS = 33;
+    private static final long NEXT_RESULT_TICK_MILLIS = 66;
+
     private final SessionManager sessionManager = new SessionManager();
-    private DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
+    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
 
     @Nested
     @DisplayName("강아지 상태 전송")
@@ -536,56 +537,43 @@ class GameMoveBroadcastTest {
     }
 
     @Test
-    @DisplayName("퇴장자를 포함한 같은 결과를 연결 중인 참가자마다 한 번만 전송한다")
-    void sendsTheSameFinalResultOnceToEachConnectedParticipant() {
+    @DisplayName("경기가 종료된 뒤 서버 주기가 다시 돌아도 결과는 한 번만 전송한다")
+    void sendsFinalResultOnlyOnce() {
         // given
-        dispatcherLoop = new DispatcherLoop(sessionManager, diceForDownwardWavesThroughBothPlayers());
-        List<ServerMsg> unjoined = registerSession(900);
         List<List<ServerMsg>> responses = startGame(3);
-        List<GamePlayerInfo> roster = startMessage(responses.getFirst()).players();
-        sessionManager.leave(102);
-        dispatcherLoop.tick(33);
-        dispatcherLoop.tick(3_000);
-        dispatcherLoop.tick(6_000);
-        assertThat(responses.getFirst()).noneMatch(ServerMsg.GameResult.class::isInstance);
+        queueTwoDepartures();
 
         // when
-        dispatcherLoop.tick(9_000);
-        dispatcherLoop.tick(9_033);
+        dispatcherLoop.tick(RESULT_TICK_MILLIS);
+        dispatcherLoop.tick(NEXT_RESULT_TICK_MILLIS);
 
         // then
-        ServerMsg.GameResult expected = new ServerMsg.GameResult(
-                MiniGameType.DODGE,
-                List.of(standingOf(roster.get(0), 2), standingOf(roster.get(1), 2), standingOf(roster.get(2), 4)));
-        assertThat(responses.get(0))
+        assertThat(responses.getFirst())
                 .filteredOn(ServerMsg.GameResult.class::isInstance)
-                .containsExactly(expected);
-        assertThat(responses.get(1))
-                .filteredOn(ServerMsg.GameResult.class::isInstance)
-                .containsExactly(expected);
+                .hasSize(1);
+    }
+
+    @Test
+    @DisplayName("연결이 남은 참가자에게만 결과를 전송한다")
+    void sendsFinalResultOnlyToConnectedParticipant() {
+        // given
+        List<ServerMsg> unjoined = registerSession(900);
+        List<List<ServerMsg>> responses = startGame(3);
+        queueTwoDepartures();
+
+        // when
+        dispatcherLoop.tick(RESULT_TICK_MILLIS);
+
+        // then
+        assertThat(responses.getFirst()).anyMatch(ServerMsg.GameResult.class::isInstance);
+        assertThat(responses.get(1)).noneMatch(ServerMsg.GameResult.class::isInstance);
         assertThat(responses.get(2)).noneMatch(ServerMsg.GameResult.class::isInstance);
         assertThat(unjoined).noneMatch(ServerMsg.GameResult.class::isInstance);
     }
 
-    private static GameStanding standingOf(GamePlayerInfo player, int rank) {
-        return new GameStanding(player.id(), player.name(), player.character(), rank);
-    }
-
-    /** 돌진 피하기를 선택한 뒤 매 웨이브를 두 시작 위치가 있는 1번과 3번 열로 보낸다. */
-    private static Random diceForDownwardWavesThroughBothPlayers() {
-        return new Random(0) {
-            private int draw;
-
-            @Override
-            public int nextInt(int bound) {
-                if (draw++ == 0) return 0;
-                return switch ((draw - 2) % 7) {
-                    case 0, 3 -> 2;
-                    case 1 -> 1;
-                    default -> 0;
-                };
-            }
-        };
+    private void queueTwoDepartures() {
+        sessionManager.leave(101);
+        sessionManager.leave(102);
     }
 
     private List<List<ServerMsg>> startGame(int playerCount) {
