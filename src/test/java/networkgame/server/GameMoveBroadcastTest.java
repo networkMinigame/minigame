@@ -2,6 +2,9 @@ package networkgame.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,9 +18,11 @@ import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.GameStanding;
 import networkgame.protocol.LoadingTiming;
+import networkgame.protocol.MessageCodec;
 import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
+import networkgame.util.Utf8LineReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -580,6 +585,55 @@ class GameMoveBroadcastTest {
     }
 
     @Test
+    @DisplayName("동시에 탈락한 두 클라이언트가 각자 TCP로 같은 공동 순위를 한 번만 받는다")
+    void sendsSameFinalResultOnceToBothClients() throws IOException {
+        // given
+        dispatcherLoop = new DispatcherLoop(sessionManager, diceForDownwardWavesThroughBothPlayers());
+        startGame(2);
+        InetAddress loopback = InetAddress.getLoopbackAddress();
+        try (ServerSocket listener = new ServerSocket(0, 2, loopback);
+                Socket first = new Socket(loopback, listener.getLocalPort());
+                Socket second = new Socket(loopback, listener.getLocalPort())) {
+            first.setSoTimeout(3_000);
+            second.setSoTimeout(3_000);
+            try {
+                // 경기 준비는 테스트 세션으로 끝내고 결과 전송은 실제 Writer와 TCP 연결로 검증한다.
+                new Session(listener.accept(), 100, sessionManager).start();
+                new Session(listener.accept(), 101, sessionManager).start();
+
+                // when
+                advanceWavesUntilBothPlayersFall();
+                dispatcherLoop.tick(RESULT_DISPLAY_END_AFTER_COLLISION);
+
+                // then
+                ServerMsg.GameResult expected = new ServerMsg.GameResult(
+                        MiniGameType.DODGE,
+                        List.of(new GameStanding(0, "참가자0", 0, 2), new GameStanding(1, "참가자1", 1, 2)));
+                assertThat(readResultsBeforeNextGame(first)).containsExactly(expected);
+                assertThat(readResultsBeforeNextGame(second)).containsExactly(expected);
+            } finally {
+                sessionManager.closeAll();
+            }
+        }
+    }
+
+    private static List<ServerMsg.GameResult> readResultsBeforeNextGame(Socket client) throws IOException {
+        Utf8LineReader input = new Utf8LineReader(client.getInputStream());
+        List<ServerMsg.GameResult> results = new ArrayList<>();
+        // 같은 전송 큐에 뒤이어 들어온 LOAD_GAME까지 읽어 결과 메시지의 중복을 확인한다.
+        for (String line = input.readLine(); line != null; line = input.readLine()) {
+            switch (MessageCodec.decodeServer(line)) {
+                case ServerMsg.GameResult result -> results.add(result);
+                case ServerMsg.LoadGame next -> {
+                    return results;
+                }
+                default -> {}
+            }
+        }
+        throw new IOException("다음 경기 로딩을 받기 전에 연결이 종료됐다.");
+    }
+
+    @Test
     @DisplayName("결과 표시 5초가 지나기 전에는 다음 경기를 로딩하지 않는다")
     void waitsBeforeLoadingNextGame() {
         // given
@@ -691,13 +745,17 @@ class GameMoveBroadcastTest {
     private List<List<ServerMsg>> finishDodgeWithBothPlayersConnected() {
         dispatcherLoop = new DispatcherLoop(sessionManager, diceForDownwardWavesThroughBothPlayers());
         List<List<ServerMsg>> responses = startGame(2);
+        advanceWavesUntilBothPlayersFall();
+        responses.forEach(List::clear);
+        return responses;
+    }
+
+    private void advanceWavesUntilBothPlayersFall() {
         for (int wave = 1; wave <= WAVES_UNTIL_BOTH_PLAYERS_FALL; wave++) {
             sessionManager.receive(100, new ClientMsg.Pong(0));
             sessionManager.receive(101, new ClientMsg.Pong(0));
             dispatcherLoop.tick(wave * DODGE_WAVE_INTERVAL_MILLIS);
         }
-        responses.forEach(List::clear);
-        return responses;
     }
 
     private List<ServerMsg> finishDodgeAfterGuestLeaves() {
