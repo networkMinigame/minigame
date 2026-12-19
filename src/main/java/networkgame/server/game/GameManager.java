@@ -151,7 +151,10 @@ public final class GameManager {
 
     private Round createDodgeRound(List<PlayerInfo> players) {
         DodgeMatch match = new DodgeMatch(players, random);
-        return new Round(match, () -> finishDodgeIfReady(match), (playerId, count) -> {});
+        return new Round(
+                match,
+                () -> finishDodgeIfReady(match),
+                (playerId, count) -> log.debug("열차 답안 무시 playerId={} reason=WRONG_GAME gameType=DODGE", playerId));
     }
 
     private Round createTrainRound(List<PlayerInfo> players) {
