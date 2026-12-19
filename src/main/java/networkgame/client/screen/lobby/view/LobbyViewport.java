@@ -8,12 +8,16 @@ record LobbyViewport(double left, double top, double scale, int mapWidth, int ma
     static LobbyViewport fitToWindow(int panelWidth, int panelHeight, BufferedImage map) {
         int mapWidth = map.getWidth();
         int mapHeight = map.getHeight();
-        double widthScale = (double) panelWidth / mapWidth;
-        double heightScale = (double) panelHeight / mapHeight;
-        double scale = Math.min(widthScale, heightScale);
+        double scale = scaleToFitPanel(panelWidth, panelHeight, mapWidth, mapHeight);
         double left = (panelWidth - mapWidth * scale) / 2;
         double top = (panelHeight - mapHeight * scale) / 2;
         return new LobbyViewport(left, top, scale, mapWidth, mapHeight);
+    }
+
+    private static double scaleToFitPanel(int panelWidth, int panelHeight, int mapWidth, int mapHeight) {
+        double widthScale = (double) panelWidth / mapWidth;
+        double heightScale = (double) panelHeight / mapHeight;
+        return Math.min(widthScale, heightScale);
     }
 
     void applyTo(Graphics2D canvas) {
