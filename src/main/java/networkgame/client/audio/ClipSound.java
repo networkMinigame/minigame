@@ -68,6 +68,11 @@ final class ClipSound implements Sound {
     }
 
     @Override
+    public int durationMillis() {
+        return Math.toIntExact(Math.ceilDiv(clip.getMicrosecondLength(), 1000L));
+    }
+
+    @Override
     public void loop() {
         clip.loop(Clip.LOOP_CONTINUOUSLY);
     }

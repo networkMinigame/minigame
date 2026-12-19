@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 import javax.sound.sampled.AudioSystem;
+import javax.swing.Timer;
 import networkgame.protocol.MiniGameType;
 
 /**
@@ -67,6 +69,7 @@ public final class SoundPlayer implements AutoCloseable {
     private final Map<Effect, Sound> effects;
     private final Map<Music, Sound> musics;
     private final EnumSet<Effect> playedEffects = EnumSet.noneOf(Effect.class);
+    private Timer nextEffect;
     private Music currentMusic;
     private boolean muted;
 
@@ -110,6 +113,33 @@ public final class SoundPlayer implements AutoCloseable {
         }
     }
 
+    /** 첫 효과음의 길이만큼 기다린 뒤 EDT에서 다음 소리를 재생한다. */
+    public void playThen(Effect first, Effect next) {
+        if (muted) return;
+        cancelNextEffect();
+        play(first);
+        int delay = effects.get(first).durationMillis();
+        if (delay == 0) {
+            play(next);
+            return;
+        }
+        nextEffect = new Timer(delay, event -> {
+            if (!event.getSource().equals(nextEffect)) return;
+            nextEffect = null;
+            effects.get(first).stop();
+            playedEffects.remove(first);
+            play(next);
+        });
+        nextEffect.setRepeats(false);
+        nextEffect.start();
+    }
+
+    private void cancelNextEffect() {
+        if (nextEffect == null) return;
+        nextEffect.stop();
+        nextEffect = null;
+    }
+
     /** 배경음악을 처음부터 반복한다. 이미 같은 곡이 나오고 있으면 그대로 둔다. */
     public void playMusic(Music music) {
         if (music == currentMusic) {
@@ -134,18 +164,27 @@ public final class SoundPlayer implements AutoCloseable {
     /** 화면을 떠날 때 이전 화면의 짧은 효과음까지 정리한다. */
     public void stopAll() {
         stopMusic();
-        stopEffects();
+        stopEffectsExcept(Set.of());
     }
 
-    private void stopEffects() {
-        playedEffects.forEach(effect -> effects.get(effect).stop());
-        playedEffects.clear();
+    /** 화면 전환 직전에 시작한 효과음 하나만 끝까지 재생한다. */
+    public void stopAllExcept(Effect keepPlaying) {
+        stopMusic();
+        stopEffectsExcept(Set.of(keepPlaying));
+    }
+
+    private void stopEffectsExcept(Set<Effect> keepPlaying) {
+        cancelNextEffect();
+        for (Effect effect : playedEffects) {
+            if (!keepPlaying.contains(effect)) effects.get(effect).stop();
+        }
+        playedEffects.retainAll(keepPlaying);
     }
 
     /** 음소거를 켜고 끈다. 켜면 배경음악을 멈추고, 끄면 멈춘 자리부터 이어서 반복한다. */
     public void toggleMute() {
         muted = !muted;
-        if (muted) stopEffects();
+        if (muted) stopEffectsExcept(Set.of());
         if (currentMusic == null) {
             return;
         }
@@ -163,6 +202,7 @@ public final class SoundPlayer implements AutoCloseable {
 
     @Override
     public void close() {
+        cancelNextEffect();
         effects.values().forEach(Sound::close);
         musics.values().forEach(Sound::close);
     }

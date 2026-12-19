@@ -45,6 +45,10 @@ public final class DodgeState {
         dodgePlayers.remove(playerId);
     }
 
+    public DodgePlayer findPlayer(int playerId) {
+        return dodgePlayers.get(playerId);
+    }
+
     public List<DodgePlayer> players() {
         return List.copyOf(dodgePlayers.values());
     }

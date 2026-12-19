@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import javax.swing.SwingUtilities;
+import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.screen.train.view.CatSpriteLookup;
 import networkgame.client.screen.train.view.assets.TrainAssets;
 import networkgame.protocol.ClientMsg;
@@ -47,6 +48,7 @@ class TrainControllerTest {
     private static final CatSpriteLookup ANY_CAT = (character, direction, walking, tick) -> solidCat();
 
     private static TrainAssets trainAssets;
+    private final List<Effect> played = new ArrayList<>();
 
     @BeforeAll
     static void loadAssets() throws Exception {
@@ -57,6 +59,22 @@ class TrainControllerTest {
     @AfterAll
     static void releaseAssets() {
         trainAssets = null;
+    }
+
+    @Test
+    @DisplayName("열차 시작을 중복 수신해도 문 효과음은 한 번만 난다")
+    void playsDoorOnlyOnFirstStart() throws Exception {
+        // given
+        List<ClientMsg> sent = new ArrayList<>();
+
+        // when
+        SwingUtilities.invokeAndWait(() -> {
+            TrainController controller = startedController(sent);
+            controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
+        });
+
+        // then
+        assertThat(played).containsExactly(Effect.TRAIN_DOOR);
     }
 
     @Test
@@ -147,6 +165,7 @@ class TrainControllerTest {
 
         // then
         assertThat(sent).containsExactly(new ClientMsg.TrainCount(1), new ClientMsg.TrainCount(0));
+        assertThat(played).containsExactly(Effect.TRAIN_DOOR, Effect.TRAIN_COUNT_UP, Effect.TRAIN_COUNT_DOWN);
     }
 
     @Test
@@ -164,6 +183,7 @@ class TrainControllerTest {
 
         // then
         assertThat(sent).containsExactly(new ClientMsg.TrainCount(1));
+        assertThat(played).containsExactly(Effect.TRAIN_DOOR, Effect.TRAIN_COUNT_UP);
     }
 
     @Test
@@ -180,6 +200,7 @@ class TrainControllerTest {
 
         // then
         assertThat(sent).isEmpty();
+        assertThat(played).containsExactly(Effect.TRAIN_DOOR);
     }
 
     @Test
@@ -197,10 +218,11 @@ class TrainControllerTest {
 
         // then
         assertThat(sent).isEmpty();
+        assertThat(played).containsExactly(Effect.TRAIN_DOOR);
     }
 
-    private static TrainController startedController(List<ClientMsg> sent) {
-        TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add);
+    private TrainController startedController(List<ClientMsg> sent) {
+        TrainController controller = new TrainController(trainAssets, ANY_CAT, LOCAL_PLAYER_ID, sent::add, played::add);
         controller.handleServerMessage(START_WITH_LOCAL_PLAYER);
         return controller;
     }

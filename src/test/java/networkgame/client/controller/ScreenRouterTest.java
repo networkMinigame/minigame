@@ -14,6 +14,7 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import networkgame.client.audio.RecordingAudio;
+import networkgame.client.audio.SoundPlayer;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GameStanding;
@@ -502,6 +503,32 @@ class ScreenRouterTest {
 
             // then
             assertThat(fixture.audio.events()).doesNotContain("play VICTORY");
+        });
+    }
+
+    @Test
+    @DisplayName("돌진 결과에서는 탈락음만 유지하고 로비로 돌아가면 탈락음도 멈춘다")
+    void keepsOnlyEliminationSoundUntilLobby() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.router.routeServerMessage(new ServerMsg.Welcome(12, List.of()));
+            fixture.startGame();
+            var audio = fixture.audio.player();
+            audio.play(SoundPlayer.Effect.CHARGE);
+            audio.play(SoundPlayer.Effect.OUT);
+
+            // when
+            fixture.router.routeServerMessage(new ServerMsg.GameResult(
+                    MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1), new GameStanding(12, "모카", 1, 2))));
+            var atResult = fixture.audio.events();
+            fixture.router.routeServerMessage(new ServerMsg.LobbyReturned(List.of()));
+
+            // then
+            assertThat(atResult)
+                    .contains("stop CHARGE", "stop ALLEY_CAT_SHUFFLE")
+                    .doesNotContain("stop OUT");
+            assertThat(fixture.audio.events()).containsSubsequence("stop OUT", "loop BLUE_HOUR_BAKERY");
         });
     }
 

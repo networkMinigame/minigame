@@ -43,6 +43,11 @@ public final class RecordingAudio {
         }
 
         @Override
+        public int durationMillis() {
+            return 0;
+        }
+
+        @Override
         public void loop() {
             events.add("loop " + name);
         }

@@ -8,6 +8,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import javax.swing.SwingUtilities;
 import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.audio.SoundPlayer.Music;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,7 +23,11 @@ class SoundPlayerTest {
     private record Call(String path, String action) {}
 
     /** 호출된 재생 동작을 순서대로 기록하는 가짜 소리. */
-    private record RecordingSound(String path, List<Call> calls) implements Sound {
+    private record RecordingSound(String path, List<Call> calls, int durationMillis, Runnable onPlay) implements Sound {
+        RecordingSound(String path, List<Call> calls) {
+            this(path, calls, 0, () -> {});
+        }
+
         List<String> actions() {
             return calls.stream()
                     .filter(call -> call.path().equals(path))
@@ -30,6 +38,7 @@ class SoundPlayerTest {
         @Override
         public void playFromStart() {
             calls.add(new Call(path, "playFromStart"));
+            onPlay.run();
         }
 
         @Override
@@ -269,6 +278,69 @@ class SoundPlayerTest {
         // then
         assertThat(effectCalls(Effect.TRAIN_DOOR)).containsExactly("playFromStart", "stop");
         assertThat(musicCalls(Music.DINING_CAR)).containsExactly("rewind", "loop", "stop");
+    }
+
+    @Test
+    @DisplayName("종료음이 끝나면 승리음을 이어서 한 번만 재생한다")
+    void playsVictoryAfterTimeUp() throws Exception {
+        // given
+        CountDownLatch victoryStarted = new CountDownLatch(1);
+        SoundPlayer audio = SoundPlayer.loadWith(path -> new RecordingSound(path, calls, 15, () -> {
+            if (path.equals(Effect.VICTORY.path)) victoryStarted.countDown();
+        }));
+
+        // when
+        SwingUtilities.invokeAndWait(() -> audio.playThen(Effect.TIME_UP, Effect.VICTORY));
+        boolean started = victoryStarted.await(3, TimeUnit.SECONDS);
+
+        // then
+        assertThat(started).isTrue();
+        assertThat(calls)
+                .containsExactly(
+                        new Call(Effect.TIME_UP.path, "playFromStart"),
+                        new Call(Effect.TIME_UP.path, "stop"),
+                        new Call(Effect.VICTORY.path, "playFromStart"));
+    }
+
+    @Test
+    @DisplayName("종료음 도중에 음소거하면 해제해도 예약한 승리음이 재생되지 않는다")
+    void cancelsPendingVictoryOnMute() throws Exception {
+        assertVictoryCancelled(audio -> {
+            audio.toggleMute();
+            audio.toggleMute();
+        });
+    }
+
+    @Test
+    @DisplayName("종료음 도중에 화면을 떠나면 예약한 승리음이 재생되지 않는다")
+    void cancelsPendingVictoryOnScreenChange() throws Exception {
+        assertVictoryCancelled(SoundPlayer::stopAll);
+    }
+
+    @Test
+    @DisplayName("종료음 도중에 재생기를 닫으면 예약한 승리음이 재생되지 않는다")
+    void cancelsPendingVictoryOnClose() throws Exception {
+        assertVictoryCancelled(SoundPlayer::close);
+    }
+
+    private void assertVictoryCancelled(Consumer<SoundPlayer> interruptPlayback) throws Exception {
+        // given
+        CountDownLatch elapsed = new CountDownLatch(1);
+        SoundPlayer audio = SoundPlayer.loadWith(path -> new RecordingSound(path, calls, 15, () -> {}));
+
+        // when
+        SwingUtilities.invokeAndWait(() -> {
+            audio.playThen(Effect.TIME_UP, Effect.VICTORY);
+            interruptPlayback.accept(audio);
+            javax.swing.Timer afterDelay = new javax.swing.Timer(50, event -> elapsed.countDown());
+            afterDelay.setRepeats(false);
+            afterDelay.start();
+        });
+        boolean finished = elapsed.await(3, TimeUnit.SECONDS);
+
+        // then
+        assertThat(finished).isTrue();
+        assertThat(calls).doesNotContain(new Call(Effect.VICTORY.path, "playFromStart"));
     }
 
     @Test
