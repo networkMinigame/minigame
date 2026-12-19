@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.protocol.ClientMsg;
@@ -14,6 +15,7 @@ import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.GameStanding;
 import networkgame.protocol.LoadingTiming;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.session.Session;
 import org.junit.jupiter.api.DisplayName;
@@ -35,7 +37,7 @@ class GameMoveBroadcastTest {
     private static final long NEXT_RESULT_TICK_MILLIS = 66;
 
     private final SessionManager sessionManager = new SessionManager();
-    private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
+    private DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
 
     @Nested
     @DisplayName("강아지 상태 전송")
