@@ -8,6 +8,8 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
@@ -42,6 +44,8 @@ public final class LobbyView extends JPanel {
     private final Supplier<List<Player>> players;
     private final LobbyAssets assets;
     private final CatAssets cats;
+    private BufferedImage background;
+    private BackgroundSize backgroundSize;
     private long animationTick;
 
     public LobbyView(Supplier<List<Player>> players, LobbyAssets assets, CatAssets cats) {
@@ -60,17 +64,45 @@ public final class LobbyView extends JPanel {
 
     @Override
     protected void paintComponent(Graphics graphics) {
-        super.paintComponent(graphics);
         Graphics2D canvas = (Graphics2D) graphics.create();
         try {
+            drawBackground(canvas);
             fitMapToPanel(canvas);
-            canvas.drawImage(
-                    assets.map(), 0, 0, assets.map().getWidth(), assets.map().getHeight(), null);
             drawPlayers(canvas);
         } finally {
             canvas.dispose();
         }
     }
+
+    // Windows 화면 배율까지 적용한 실제 픽셀 크기로 지도를 한 번만 확대한다.
+    private void drawBackground(Graphics2D canvas) {
+        AffineTransform transform = canvas.getTransform();
+        BackgroundSize size = new BackgroundSize(getWidth(), getHeight(), transform.getScaleX(), transform.getScaleY());
+        if (!size.equals(backgroundSize)) {
+            background = renderBackground(size);
+            backgroundSize = size;
+        }
+        canvas.drawImage(background, AffineTransform.getScaleInstance(1 / size.scaleX(), 1 / size.scaleY()), null);
+    }
+
+    private BufferedImage renderBackground(BackgroundSize size) {
+        int width = (int) Math.ceil(size.width() * size.scaleX());
+        int height = (int) Math.ceil(size.height() * size.scaleY());
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D canvas = image.createGraphics();
+        try {
+            canvas.setColor(getBackground());
+            canvas.fillRect(0, 0, width, height);
+            canvas.scale(size.scaleX(), size.scaleY());
+            fitMapToPanel(canvas);
+            canvas.drawImage(assets.map(), 0, 0, null);
+        } finally {
+            canvas.dispose();
+        }
+        return image;
+    }
+
+    private record BackgroundSize(int width, int height, double scaleX, double scaleY) {}
 
     // 이후에 그리는 좌표를 지도 픽셀 좌표 그대로 쓸 수 있게, 지도가 비율을 유지한 채 패널 가운데에 꽉 차도록 옮기고 늘린다.
     private void fitMapToPanel(Graphics2D canvas) {
