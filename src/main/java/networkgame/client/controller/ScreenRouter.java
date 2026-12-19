@@ -174,7 +174,8 @@ public final class ScreenRouter {
 
         enterLoadingPhase(request);
         try {
-            showLoadingAndPrepareGameScreen();
+            showLoadingScreen();
+            prepareGameScreen();
         } catch (RuntimeException error) {
             log.error(
                     "경기 화면 준비 실패 loadingId={} gameType={} elapsedMs={}",
@@ -198,8 +199,11 @@ public final class ScreenRouter {
         sounds.stopAll();
     }
 
-    private void showLoadingAndPrepareGameScreen() {
+    private void showLoadingScreen() {
         replaceCurrentScreen(createScreen(ScreenType.LOADING));
+    }
+
+    private void prepareGameScreen() {
         pendingLoad.setPreparedGameScreen(createGameScreen(pendingLoad.gameType()));
     }
 
