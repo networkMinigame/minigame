@@ -8,10 +8,7 @@ import java.util.SequencedMap;
 import java.util.Set;
 import networkgame.game.MiniGame;
 import networkgame.game.dodge.DodgeMatch;
-import networkgame.game.dodge.DogCharge;
-import networkgame.game.train.TrainMatch;
 import networkgame.protocol.ClientMsg;
-import networkgame.protocol.DogState;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.GameStanding;
 import networkgame.protocol.MiniGameType;
@@ -111,31 +108,10 @@ public final class MatchRunner {
         }
         lastGameStateSentMillis = nowMillis;
         List<Outbound> outbounds = new ArrayList<>(gameMoveState(game));
-        if (game instanceof DodgeMatch dodgeMatch) {
-            outbounds.add(dogWaveState(dodgeMatch));
+        for (ServerMsg message : game.periodicMessages()) {
+            outbounds.add(toJoinedPlayers(message));
         }
         return outbounds;
-    }
-
-    private Outbound dogWaveState(DodgeMatch match) {
-        List<DogState> dogs =
-                match.dogCharges().stream().map(MatchRunner::dogStateOf).toList();
-        log.trace("강아지 웨이브 상태 전송 dogCount={}", dogs.size());
-        return toJoinedPlayers(new ServerMsg.DogWaveState(dogs));
-    }
-
-    private static DogState dogStateOf(DogCharge dog) {
-        DogState.Phase phase = switch (dog.phase()) {
-            case WARNING -> DogState.Phase.WARNING;
-            case CHARGING -> DogState.Phase.CHARGING;
-        };
-        return new DogState(
-                dog.id(),
-                dog.direction(),
-                dog.lane(),
-                phase,
-                dog.position().x(),
-                dog.position().y());
     }
 
     private boolean hasGameStateIntervalElapsed(long nowMillis) {
@@ -218,14 +194,10 @@ public final class MatchRunner {
 
     private void handleGameDeparture(int playerId) {
         MiniGame currentGame = gameManager.currentGame();
-        if (gameManager.playingGame() instanceof DodgeMatch playingDodge) {
-            playingDodge.eliminateDepartingParticipant(playerId);
-        } else if (currentGame instanceof DodgeMatch dodgeMatch) {
-            if (gameManager.phase() == GamePhase.LOADING) {
-                dodgeMatch.removeParticipant(playerId);
-            }
-        } else if (currentGame != null) {
-            currentGame.setPressedDirections(playerId, Set.of());
+        switch (gameManager.phase()) {
+            case LOADING -> currentGame.participantLeftWhileLoading(playerId);
+            case PLAYING -> currentGame.participantLeftWhilePlaying(playerId);
+            case LOBBY, RESULT -> {}
         }
     }
 
@@ -234,18 +206,9 @@ public final class MatchRunner {
         List<Outbound> outbounds = new ArrayList<>();
         outbounds.add(toJoinedPlayers(start));
         // 로딩 중에는 로딩 화면이 메시지를 받으므로 경기 화면에 줄 승객 배치는 START 뒤에 보낸다.
-        if (gameManager.playingGame() instanceof TrainMatch trainMatch) {
-            outbounds.add(trainPassengers(trainMatch));
+        for (ServerMsg message : gameManager.playingGame().messagesAfterStart()) {
+            outbounds.add(toJoinedPlayers(message));
         }
         return outbounds;
-    }
-
-    private Outbound trainPassengers(TrainMatch match) {
-        ServerMsg.TrainPassengers trainPassengers = new ServerMsg.TrainPassengers(match.playerPassengers());
-        log.info(
-                "열차 승객 배치 전송 participants={} passengerCount={}",
-                trainPassengers.players().size(),
-                match.passengerCount());
-        return toJoinedPlayers(trainPassengers);
     }
 }
