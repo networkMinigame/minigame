@@ -1,4 +1,4 @@
-package networkgame.server.round;
+package networkgame.server.game;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;

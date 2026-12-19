@@ -1,4 +1,4 @@
-package networkgame.server.round;
+package networkgame.server.game;
 
 import networkgame.protocol.ClientMsg;
 

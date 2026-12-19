@@ -10,7 +10,7 @@ import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.PlayerPassengers;
 import networkgame.protocol.ServerMsg;
-import networkgame.server.round.FixedIndexRandom;
+import networkgame.server.game.FixedIndexRandom;
 import networkgame.server.session.Session;
 import networkgame.server.session.SessionManager;
 import org.junit.jupiter.api.DisplayName;

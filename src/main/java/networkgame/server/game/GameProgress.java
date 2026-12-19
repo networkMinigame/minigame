@@ -1,4 +1,4 @@
-package networkgame.server.round;
+package networkgame.server.game;
 
 import java.util.Collection;
 import java.util.List;
