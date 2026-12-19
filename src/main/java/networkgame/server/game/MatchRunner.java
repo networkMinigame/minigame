@@ -181,13 +181,16 @@ public final class MatchRunner {
         currentGame.updateGame(elapsedMillis);
     }
 
-    public void forwardTrainCount(long sessionId, int count) {
+    public void forwardTrainAnswer(long sessionId, ClientMsg.TrainCount answer) {
         PlayerInfo player = joinedPlayers.get(sessionId);
         if (player == null) {
             log.debug("열차 답안 무시 sessionId={} reason=NOT_JOINED", sessionId);
             return;
         }
-        gameManager.submitTrainCount(player.id(), count);
+        MiniGame game = gameManager.playingGame();
+        if (game != null && !game.handleGameSpecificInput(player.id(), answer)) {
+            log.debug("열차 답안 무시 playerId={} reason=WRONG_GAME", player.id());
+        }
     }
 
     public void forwardMoveInputToGame(long sessionId, ClientMsg.GameMoveInput gameMoveInput) {

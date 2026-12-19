@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ch.qos.logback.classic.Level;
 import networkgame.protocol.ClientMsg;
 import networkgame.server.game.GameManager;
+import networkgame.server.game.MatchRunner;
 import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,5 +43,23 @@ class DispatcherLoopLoggingTest {
                 .filteredOn(event -> event.getLevel() == Level.INFO
                         && event.getFormattedMessage().startsWith("경기 로딩 승인 sessionId="))
                 .hasSize(1);
+    }
+
+    @Test
+    @DisplayName("돌진 피하기 경기에서 받은 열차 답안을 무시한다")
+    void ignoresTrainAnswerDuringDodge() {
+        // given
+        dispatcherFixture.startGameAtZero(100, 200);
+        try (var matchRunnerLog = new LogCapture(MatchRunner.class, Level.DEBUG)) {
+            // when
+            dispatcherFixture.sessionManager.receive(100, new ClientMsg.TrainCount(2));
+            dispatcherFixture.dispatcherLoop.tick(0);
+
+            // then
+            assertThat(matchRunnerLog.events())
+                    .singleElement()
+                    .satisfies(event -> assertThat(event.getFormattedMessage())
+                            .contains("열차 답안 무시", "playerId=0", "reason=WRONG_GAME"));
+        }
     }
 }

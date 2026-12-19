@@ -1,5 +1,6 @@
 package networkgame.server.game;
 
+import static networkgame.game.train.rules.TrainRules.TIME_LIMIT_MILLIS;
 import static networkgame.server.game.MatchRunnerFixture.SEND_INTERVAL;
 import static networkgame.server.game.MatchRunnerFixture.message;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -202,6 +203,32 @@ class MatchRunnerResultTest {
 
         // then
         assertThat(message(messages.getFirst())).isInstanceOf(ServerMsg.Start.class);
+    }
+
+    @Test
+    @DisplayName("두 경기를 다 끝내면 두 참가자가 남아도 로비로 돌아간다")
+    void returnsToLobbyAfterBothGames() {
+        // given
+        long trainLoadedAt = loadNextGame();
+        long trainStartedAt = trainLoadedAt + LoadingTiming.MIN_LOADING_MILLIS;
+        long trainEndedAt = trainStartedAt + TIME_LIMIT_MILLIS;
+        MatchRunner runner = matchRunnerFixture.matchRunner;
+        matchRunnerFixture.sessions().forEach(id -> matchRunnerFixture.gameManager.completeLoading(id, 2));
+        runner.startLoadedGame(trainStartedAt);
+        runner.updateCurrentGame(trainEndedAt);
+        ServerMsg.GameResult result = (ServerMsg.GameResult)
+                message(runner.finishIfReady(trainEndedAt).getLast());
+        assertThat(result.gameType()).isEqualTo(MiniGameType.TRAIN);
+        Outbound expected = new Outbound.Send(
+                matchRunnerFixture.sessions(),
+                new ServerMsg.LobbyReturned(List.copyOf(matchRunnerFixture.joinedPlayers.values())));
+
+        // when
+        List<Outbound> returned = runner.advanceAfterResultIfDue(trainEndedAt + RESULT_DISPLAY_MILLIS);
+
+        // then
+        assertThat(returned).containsExactly(expected);
+        assertThat(matchRunnerFixture.gameManager.phase()).isEqualTo(GamePhase.LOBBY);
     }
 
     private void leaveOneSurvivor() {
