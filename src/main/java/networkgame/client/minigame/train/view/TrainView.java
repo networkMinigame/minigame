@@ -12,8 +12,8 @@ import java.util.function.Supplier;
 import javax.swing.*;
 import networkgame.client.minigame.train.model.TrainPlayer;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
-import networkgame.game.train.TrainCarriage;
-import networkgame.game.train.TrainPerspective;
+import networkgame.game.train.carriage.TrainCarriage;
+import networkgame.game.train.carriage.TrainPerspective;
 import networkgame.protocol.Direction;
 import networkgame.protocol.PassengerState;
 

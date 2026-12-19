@@ -1,6 +1,6 @@
 package networkgame.client.minigame.train.model;
 
-import networkgame.game.train.TrainCarriage;
+import networkgame.game.train.carriage.TrainCarriage;
 import networkgame.protocol.Direction;
 import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
