@@ -18,11 +18,12 @@ https://github.com/user-attachments/assets/854492e1-e28d-4279-b4af-e55181fbe256
 
 JDK를 따로 맞출 필요는 없습니다. JDK 25가 없으면 첫 빌드 때 Gradle이 자동으로 받습니다.
 
-1. IDE에서 `networkgame.server.ServerMain`을 한 번 실행합니다.
-2. 서버를 켜 둔 채 `networkgame.client.ClientMain`을 두 번 이상 실행하고 서로 다른 이름으로 입장합니다.
-3. 같은 로비에 두 명이 보이면 참가자는 준비 버튼을 누르고 방장은 게임을 시작합니다.
+기본 접속 대상은 [Oracle Cloud 배포 서버](#배포-서버)입니다. [로컬에서 테스트](#로컬에서-테스트)할 때만 서버를 직접 실행합니다.
 
-Gradle의 `run`도 클라이언트만 실행합니다. 서버를 먼저 실행하고 클라이언트마다 별도 터미널을 사용합니다.
+1. IDE에서 `networkgame.client.ClientMain`을 실행하고 이름을 입력합니다.
+2. 같은 로비에 두 명 이상 모이면 참가자는 준비 버튼을 누르고 방장은 게임을 시작합니다.
+
+Gradle의 `run`은 클라이언트만 실행합니다. 여러 클라이언트를 실행하려면 각각 별도 터미널을 사용합니다.
 
 ```bash
 ./gradlew run           # 실행 (Windows: gradlew run)
@@ -37,9 +38,13 @@ Gradle의 `run`도 클라이언트만 실행합니다. 서버를 먼저 실행�
 
 ## 배포 서버
 
-클라우드에 띄운 서버의 공인 IP는 `129.203.160.45`입니다. 포트는 `ServerMain`의 `PORT`를 따릅니다.
+[ClientMain](src/main/java/networkgame/client/ClientMain.java)의 `ORACLE_CLOUD_HOST`는 `129.203.160.45`입니다. 최초 접속과 재접속 모두 선택한 `HOST`와 포트 `12345`를 사용합니다.
 
-클라이언트는 기본으로 `localhost`에 접속합니다. 배포 서버에 붙으려면 `ClientMain`의 `HOST`를 위 IP로 바꿔 실행하세요.
+### 로컬에서 테스트
+
+1. `ClientMain`에서 `HOST = ORACLE_CLOUD_HOST` 선언 앞에 `//`를 붙이고 `HOST = LOCAL_HOST` 선언 앞의 `//`를 지웁니다.
+2. IDE에서 `networkgame.server.ServerMain`을 먼저 실행한 뒤 클라이언트를 다시 실행하면 `localhost`에 접속합니다.
+3. 배포 서버로 돌아가려면 두 줄의 주석을 원래대로 바꾸고 클라이언트를 다시 실행합니다.
 
 ## 문서
 
