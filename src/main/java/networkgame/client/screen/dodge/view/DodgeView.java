@@ -129,13 +129,17 @@ public final class DodgeView extends JPanel {
         int size = Math.max(1, (int) Math.round(viewport.cellSize() * 0.6));
         int x = (int) Math.round(viewport.toScreenX(player.x()));
         int y = (int) Math.round(viewport.toScreenY(player.y()));
-        BufferedImage sprite = player.invulnerable()
-                ? assets.stunnedCats().get(player.character())
-                : catSprite.apply(player.character(), player.direction());
         Rectangle spriteBounds = new Rectangle(x - size / 2, y - size / 2, size, size);
-        canvas.drawImage(sprite, spriteBounds.x, spriteBounds.y, size, size, null);
+        canvas.drawImage(spriteFor(player), spriteBounds.x, spriteBounds.y, size, size, null);
+        if (player.isEliminated()) return;
         canvas.setFont(getFont().deriveFont(Font.BOLD, (float) (viewport.cellSize() * 0.2)));
         drawPlayerLabel(canvas, player.name(), spriteBounds, panels);
+    }
+
+    private BufferedImage spriteFor(DodgePlayer player) {
+        if (player.isEliminated()) return assets.eliminatedCat();
+        if (player.invulnerable()) return assets.stunnedCats().get(player.character());
+        return catSprite.apply(player.character(), player.direction());
     }
 
     private void drawPlayerLabel(Graphics2D canvas, String name, Rectangle sprite, List<DodgeLivesPanel> panels) {

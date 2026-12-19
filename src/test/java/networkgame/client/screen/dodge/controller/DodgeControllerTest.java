@@ -39,7 +39,7 @@ class DodgeControllerTest {
     }
 
     private static DodgeAssets assets(BufferedImage background) {
-        return new DodgeAssets(background, dogs, List.of());
+        return new DodgeAssets(background, dogs, List.of(), background);
     }
 
     private static DodgeController audibleGame(List<Effect> played) {

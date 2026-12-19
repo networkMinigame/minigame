@@ -11,6 +11,10 @@ public record DodgePlayer(
         this(id, name, character, x, y, direction, DodgeArena.INITIAL_LIVES, false);
     }
 
+    public boolean isEliminated() {
+        return lives == 0;
+    }
+
     static DodgePlayer atStart(GamePlayerInfo player) {
         return new DodgePlayer(player.id(), player.name(), player.character(), player.x(), player.y(), Direction.DOWN);
     }

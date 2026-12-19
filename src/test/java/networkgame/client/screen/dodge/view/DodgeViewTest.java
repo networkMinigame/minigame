@@ -36,7 +36,10 @@ class DodgeViewTest {
         // given
         BufferedImage output = image(1000, 600, Color.BLACK);
         DodgeAssets sprites = new DodgeAssets(
-                image(1000, 600, Color.BLACK), dogs, List.of(image(10, 10, Color.BLUE), image(10, 10, Color.RED)));
+                image(1000, 600, Color.BLACK),
+                dogs,
+                List.of(image(10, 10, Color.BLUE), image(10, 10, Color.RED)),
+                image(10, 10, Color.GRAY));
         SwingUtilities.invokeAndWait(() -> {
             DodgeState state = new DodgeState();
             state.start(List.of(new GamePlayerInfo(3, "cat", 1, 1.5, 1.5)));
@@ -53,6 +56,40 @@ class DodgeViewTest {
         });
     }
 
+    @Test
+    @DisplayName("탈락한 고양이는 마지막 위치에 이름표 없이 반투명하게 남는다")
+    void rendersEliminatedCatAtItsLastPosition() throws Exception {
+        // given
+        BufferedImage output = image(1000, 600, Color.BLACK);
+        BufferedImage withoutPlayer = image(1000, 600, Color.BLACK);
+        DodgeAssets sprites = new DodgeAssets(
+                image(1000, 600, Color.BLACK),
+                dogs,
+                List.of(image(10, 10, Color.RED)),
+                image(10, 10, new Color(255, 255, 255, 127)));
+        DodgeState state = new DodgeState();
+        state.start(List.of(new GamePlayerInfo(3, "구름", 0, 1.5, 1.5)));
+        state.applyPlayerStates(List.of(new GamePlayerState(3, 2.5, 2.5, Direction.DOWN, 0, true)));
+
+        // when
+        SwingUtilities.invokeAndWait(() -> {
+            paint(new DodgeView(List::of, List::of, sprites, (character, direction) -> null), withoutPlayer);
+            paint(
+                    new DodgeView(
+                            state::players, List::of, sprites, (character, direction) -> image(10, 10, Color.GREEN)),
+                    output);
+        });
+
+        // then
+        assertThat(output.getRGB(500, 300)).isEqualTo(new Color(127, 127, 127).getRGB());
+        assertThat(output.getRGB(404, 204)).isEqualTo(Color.BLACK.getRGB());
+        Rectangle labelArea = new Rectangle(450, 227, 100, 44);
+        assertThat(pixels(output.getSubimage(labelArea.x, labelArea.y, labelArea.width, labelArea.height)))
+                .containsExactly(
+                        pixels(withoutPlayer.getSubimage(labelArea.x, labelArea.y, labelArea.width, labelArea.height)));
+        assertLives(output, state.players().getFirst(), 0);
+    }
+
     @BeforeAll
     static void loadDogs() throws Exception {
         dogs = DodgeAssetLoader.load().dogs();
@@ -65,7 +102,7 @@ class DodgeViewTest {
     }
 
     private static DodgeAssets assets(BufferedImage background) {
-        return new DodgeAssets(background, dogs, List.of());
+        return new DodgeAssets(background, dogs, List.of(), image(1, 1, new Color(0, 0, 0, 0)));
     }
 
     @ParameterizedTest
