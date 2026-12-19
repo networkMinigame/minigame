@@ -6,12 +6,14 @@ import java.util.function.Consumer;
 import javax.swing.JComponent;
 import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.controller.ScreenController;
+import networkgame.client.input.GameMoveSender;
 import networkgame.client.screen.train.model.TrainState;
 import networkgame.client.screen.train.view.CatSpriteLookup;
 import networkgame.client.screen.train.view.TrainView;
 import networkgame.client.screen.train.view.assets.TrainAssets;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
+import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,8 +24,7 @@ public final class TrainController implements ScreenController {
     private final TrainView view;
     private final Consumer<Effect> play;
     private final Consumer<ClientMsg> send;
-    private Set<Direction> lastSentDirections = Set.of();
-    private boolean inputActive;
+    private final GameMoveSender gameMoveSender;
 
     public TrainController(
             TrainAssets trainAssets, CatSpriteLookup catSprites, int localPlayerId, Consumer<ClientMsg> send) {
@@ -38,6 +39,7 @@ public final class TrainController implements ScreenController {
             Consumer<Effect> play) {
         this.play = play;
         this.send = send;
+        gameMoveSender = new GameMoveSender(MiniGameType.TRAIN, send);
         view = new TrainView(
                 trainAssets,
                 catSprites,
@@ -85,7 +87,7 @@ public final class TrainController implements ScreenController {
         }
         state.startTimer(System.nanoTime());
         play.accept(Effect.TRAIN_DOOR);
-        inputActive = true;
+        gameMoveSender.activate();
         log.info("열차 경기 시작 상태 반영 participants={}", state.findAll());
     }
 
@@ -96,7 +98,7 @@ public final class TrainController implements ScreenController {
 
     @Override
     public void onKeyPresses(List<Direction> presses) {
-        if (!inputActive) return;
+        if (!gameMoveSender.isActive()) return;
 
         int previousCount = state.localCount();
         // 0에서 ↓ 다음 ↑를 누르면 1이 되므로 같은 프레임 안에서도 순서를 지킨다.
@@ -125,21 +127,11 @@ public final class TrainController implements ScreenController {
 
     @Override
     public void sendPendingInput(Set<Direction> pressed) {
-        if (!shouldSendMoveInput(pressed)) return;
-
-        ClientMsg.GameMoveInput input = new ClientMsg.GameMoveInput(pressed);
-        send.accept(input);
-        lastSentDirections = input.pressedDirections();
-        log.trace("열차 경기 방향 입력 전송 directions={}", lastSentDirections);
-    }
-
-    private boolean shouldSendMoveInput(Set<Direction> pressed) {
-        return inputActive && !lastSentDirections.equals(pressed);
+        gameMoveSender.sendIfChanged(pressed);
     }
 
     @Override
     public void deactivate() {
-        sendPendingInput(Set.of());
-        inputActive = false;
+        gameMoveSender.deactivate();
     }
 }
