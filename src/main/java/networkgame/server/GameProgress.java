@@ -26,10 +26,22 @@ final class GameProgress {
         if (!isInLobby()) {
             return null;
         }
+        return beginLoading(participantSessionIds, nowMillis);
+    }
+
+    LoadingRound startLoadingFromResult(List<Long> participantSessionIds, long nowMillis) {
+        if (phase != GamePhase.RESULT) {
+            throw new IllegalStateException("결과 단계에서만 다음 경기를 준비할 수 있습니다.");
+        }
+        return beginLoading(participantSessionIds, nowMillis);
+    }
+
+    private LoadingRound beginLoading(List<Long> participantSessionIds, long nowMillis) {
+        GamePhase previousPhase = phase;
         loadingRound = new LoadingRound(lastLoadingId + 1, participantSessionIds, nowMillis);
         lastLoadingId = loadingRound.getLoadingId();
         phase = GamePhase.LOADING;
-        log.info("단계 전환 LOBBY -> LOADING loadingId={}", lastLoadingId);
+        log.info("단계 전환 {} -> LOADING loadingId={}", previousPhase, lastLoadingId);
         return loadingRound;
     }
 

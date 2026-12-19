@@ -89,13 +89,30 @@ public final class DispatcherLoop implements Runnable {
         startLoadedGame(nowMillis);
         disconnectTimedOut(nowMillis);
         gameManager
-                .finishDodgeRoundIfReady(playerManager.sessionIds().isEmpty())
+                .finishDodgeRoundIfReady(playerManager.sessionIds().isEmpty(), nowMillis)
                 .ifPresent(match -> {
                     broadcastGameMoveState(match);
                     broadcastDodgeResult(match);
                 });
+        advanceAfterResultIfDue(nowMillis);
         sendGameStatesIfDue(nowMillis);
         sendPingIfDue(nowMillis);
+    }
+
+    private void advanceAfterResultIfDue(long nowMillis) {
+        if (!gameManager.hasResultDisplayEnded(nowMillis)) {
+            return;
+        }
+        switch (gameManager.advanceAfterResult(playerManager.players(), playerManager.sessionIds(), nowMillis)) {
+            case GameManager.LoadNextGame next -> sendToJoinedPlayers(next.message());
+            case GameManager.ReturnToLobby returned -> returnJoinedPlayersToLobby(returned.message());
+        }
+    }
+
+    private void returnJoinedPlayersToLobby(ServerMsg.LobbyReturned returned) {
+        sendToJoinedPlayers(returned);
+        hostAndReady.resetGuestsToNotReady();
+        sendReadyState();
     }
 
     /** 경기 시작 후 첫 주기를 기준으로 33ms마다 상태를 전송한다. 밀린 전송을 몰아서 보내지 않는다. */

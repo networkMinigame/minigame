@@ -7,6 +7,7 @@ import java.awt.Image;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -283,6 +284,45 @@ class LobbyControllerTest {
 
         // then
         assertThat(localPlayerId).hasValue(1);
+    }
+
+    @Test
+    @DisplayName("결과 뒤 돌아오면 서버가 보낸 명단으로 갱신한다")
+    void resetsPlayersAfterReturningFromResult() throws Exception {
+        // given
+        PlayerInfo localPlayer = TWO_PLAYERS.getFirst();
+        PlayerInfo replacement = new PlayerInfo(2, "나비", 2, 956, 470, Direction.DOWN);
+        receive(new ServerMsg.Welcome(localPlayer.id(), TWO_PLAYERS));
+        SwingUtilities.invokeAndWait(controller::deactivate);
+
+        // when
+        receive(
+                new ServerMsg.LobbyReturned(List.of(localPlayer, replacement)),
+                new ServerMsg.ReadyState(localPlayer.id(), List.of(localPlayer.id(), replacement.id())));
+
+        // then
+        SwingUtilities.invokeAndWait(() -> assertThat(startButton.isEnabled()).isTrue());
+    }
+
+    @Test
+    @DisplayName("결과 뒤 돌아오면 마지막으로 전송한 위치에서도 이동 전송을 재개한다")
+    void resumesMovementAfterReturningFromResult() throws Exception {
+        // given
+        PlayerInfo localPlayer = TWO_PLAYERS.getFirst();
+        ClientMsg.Move lobbyPosition = new ClientMsg.Move(localPlayer.x(), localPlayer.y(), localPlayer.direction());
+        receive(new ServerMsg.Welcome(localPlayer.id(), TWO_PLAYERS));
+        SwingUtilities.invokeAndWait(() -> {
+            controller.sendPendingInput(Set.of());
+            controller.deactivate();
+        });
+        sent.clear();
+
+        // when
+        receive(new ServerMsg.LobbyReturned(TWO_PLAYERS));
+        SwingUtilities.invokeAndWait(() -> controller.sendPendingInput(Set.of()));
+
+        // then
+        assertThat(sent).containsExactly(lobbyPosition);
     }
 
     private void receive(ServerMsg... messages) throws Exception {

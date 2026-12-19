@@ -79,8 +79,16 @@ public final class LobbyController implements ScreenController {
                 requestedReady = null;
                 log.info("로딩 취소 후 로비 입력 재개 loadingId={}", cancelled.loadingId());
             }
+            case ServerMsg.LobbyReturned returned -> resumeLobby(returned.players());
             default -> {}
         }
+    }
+
+    private void resumeLobby(List<PlayerInfo> players) {
+        state.resetPlayers(players);
+        moveSender.reset();
+        requestedReady = null;
+        inputEnabled = true;
     }
 
     @Override

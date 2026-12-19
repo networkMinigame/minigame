@@ -66,6 +66,14 @@ public sealed interface ServerMsg {
         }
     }
 
+    /** 결과 표시가 끝나면 현재 로비 참가자 명단과 함께 로비 복귀를 알린다. */
+    @JsonTypeName("LOBBY_RETURNED")
+    record LobbyReturned(List<PlayerInfo> players) implements ServerMsg {
+        public LobbyReturned {
+            players = List.copyOf(players);
+        }
+    }
+
     /**
      * 로비의 방장과 준비 상태. 입장·퇴장·준비 변경 때 로비 전원에게 보낸다.
      * {@code readyIds}는 입장 순서이고, 늘 준비한 것으로 보는 방장도 들어 있다.
