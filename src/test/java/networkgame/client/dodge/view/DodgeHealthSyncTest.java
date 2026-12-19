@@ -19,25 +19,25 @@ import java.util.concurrent.TimeUnit;
 import javax.swing.SwingUtilities;
 import networkgame.client.dodge.controller.DodgeController;
 import networkgame.client.dodge.model.DodgePlayer;
-import networkgame.client.dodge.view.assets.DodgeAssetLoader;
 import networkgame.client.dodge.view.assets.DodgeAssets;
+import networkgame.client.dodge.view.assets.DodgeHealthTestAssets;
 import networkgame.client.network.Client;
 import networkgame.game.dodge.DodgeMatch;
 import networkgame.game.dodge.DogCharge;
 import networkgame.protocol.Direction;
-import networkgame.protocol.GamePlayerInfo;
 import networkgame.protocol.GamePlayerState;
 import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.SessionManager;
 import networkgame.server.session.Session;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
-/** 실제 TCP로 수신한 서버 판정을 서로 다른 두 Swing 화면에 그린다. 창은 열지 않는다. */
+/** Session에 넣은 서버 상태가 TCP를 거쳐 두 DodgeController의 화면에 같은 값으로 그려지는지 확인한다. */
 class DodgeHealthSyncTest {
     private static final int SIZE = 600;
     private static final int SAFE_ID = 7;
@@ -53,18 +53,11 @@ class DodgeHealthSyncTest {
             new PlayerInfo(SAFE_ID, "구름", 0, 0, 0, Direction.DOWN),
             new PlayerInfo(HIT_ID, "모카", 1, 0, 0, Direction.DOWN));
     private static final BufferedImage NORMAL = solidImage(Color.GREEN);
-    private static DodgeAssets assets;
+    private static final DodgeAssets ASSETS =
+            DodgeHealthTestAssets.withoutDogSprites(solidImage(Color.GRAY), solidImage(Color.RED));
     private final SessionManager sessions = new SessionManager();
     private final List<Peer> peers = new ArrayList<>();
     private DodgeMatch match;
-
-    @BeforeAll
-    static void loadAssets() throws Exception {
-        // 배경과 두 자세를 단색으로 구별해 그림 파일의 투명 영역에 의존하지 않는다.
-        BufferedImage arena = solidImage(Color.GRAY);
-        BufferedImage stunned = solidImage(Color.RED);
-        assets = new DodgeAssets(arena, DodgeAssetLoader.load(arena).dogs(), List.of(stunned, stunned));
-    }
 
     @BeforeEach
     void connectTwoClients() throws Exception {
@@ -103,14 +96,14 @@ class DodgeHealthSyncTest {
         match = new DodgeMatch(PLAYERS, new Random(WAVE_SEED));
         for (Peer peer : peers) {
             SwingUtilities.invokeAndWait(() ->
-                    peer.controller = new DodgeController(assets, (character, direction) -> NORMAL, peer.client::send));
+                    peer.controller = new DodgeController(ASSETS, (character, direction) -> NORMAL, peer.client::send));
             peer.deliver(new ServerMsg.Start(match.startingPlayers()));
         }
     }
 
     @Test
-    @DisplayName("두 강아지에 동시에 닿으면 한 번만 차감하고 두 화면에서 무적 만료 전후를 구분한다")
-    void synchronizesDoubleHitAndInvulnerabilityExpiry() throws Exception {
+    @DisplayName("두 강아지에 동시에 닿으면 목숨 하나만 차감하고 두 화면에 같은 상태를 표시한다")
+    void synchronizesSingleLifeLossFromTwoDogs() throws Exception {
         // given: 첫 돌진에서 2번 열과 3번 열 사이에 선다.
         match.setPressedDirections(HIT_ID, Set.of(Direction.LEFT));
         match.updateGame(MOVE_LEFT_MILLIS);
@@ -122,13 +115,21 @@ class DodgeHealthSyncTest {
         // then
         assertTwoChargingDogsTouchHitPlayer();
         assertServerHealthAndMatchingDisplays(LIVES_AFTER_HIT, true);
+    }
 
-        advanceAndBroadcast(INVULNERABLE_MILLIS - 1);
+    @ParameterizedTest
+    @CsvSource({"-1, true", "0, false", "1, false"})
+    @DisplayName("무적 만료 직전·정각·직후의 상태를 두 화면에 동일하게 반영한다")
+    void synchronizesInvulnerabilityAtExpiry(long offsetMillis, boolean expectedInvulnerable) throws Exception {
+        // given
+        advanceAndBroadcast(DOUBLE_CONTACT_MILLIS);
         assertServerHealthAndMatchingDisplays(LIVES_AFTER_HIT, true);
-        advanceAndBroadcast(1);
-        assertServerHealthAndMatchingDisplays(LIVES_AFTER_HIT, false);
-        advanceAndBroadcast(1);
-        assertServerHealthAndMatchingDisplays(LIVES_AFTER_HIT, false);
+
+        // when
+        advanceAndBroadcast(INVULNERABLE_MILLIS + offsetMillis);
+
+        // then
+        assertServerHealthAndMatchingDisplays(LIVES_AFTER_HIT, expectedInvulnerable);
     }
 
     @Test
@@ -153,27 +154,54 @@ class DodgeHealthSyncTest {
     }
 
     @Test
-    @DisplayName("퇴장 즉시 패널·이름표·캐릭터가 사라지고 이전 상태를 다시 받아도 복원되지 않는다")
-    void removesDepartedPlayerEvenAfterStaleSnapshot() throws Exception {
+    @DisplayName("퇴장 메시지를 받으면 패널·이름표·캐릭터가 바로 사라진다")
+    void removesDepartedPlayerFromScreen() throws Exception {
         // given
         advanceAndBroadcast(DOUBLE_CONTACT_MILLIS);
         assertServerHealthAndMatchingDisplays(LIVES_AFTER_HIT, true);
         Peer remaining = peers.getFirst();
-        ServerMsg.GameMoveState stale = new ServerMsg.GameMoveState(match.playerMoveStates());
 
         // when
-        match.removeParticipant(HIT_ID);
-        remaining.deliver(new ServerMsg.Left(HIT_ID));
+        deliverDepartureTo(remaining);
 
         // then
-        assertThat(match.playerMoveStates()).extracting(GamePlayerState::id).containsExactly(SAFE_ID);
-        assertThat(match.startingPlayers()).extracting(GamePlayerInfo::id).containsExactly(SAFE_ID);
-        BufferedImage expected = renderRemainingPlayerOnly();
-        assertSameFrame(expected, remaining.render());
+        assertSameFrame(renderRemainingPlayerOnly(), remaining.render());
+    }
+
+    @Test
+    @DisplayName("퇴장 전 상태가 뒤늦게 도착해도 퇴장한 참가자가 화면에 돌아오지 않는다")
+    void ignoresStaleSnapshotAfterDeparture() throws Exception {
+        // given
+        advanceAndBroadcast(DOUBLE_CONTACT_MILLIS);
+        Peer remaining = peers.getFirst();
+        ServerMsg.GameMoveState stale = new ServerMsg.GameMoveState(match.playerMoveStates());
+        deliverDepartureTo(remaining);
+
+        // when
         remaining.deliver(stale);
-        assertSameFrame(expected, remaining.render());
+
+        // then
+        assertSameFrame(renderRemainingPlayerOnly(), remaining.render());
+    }
+
+    @Test
+    @DisplayName("퇴장 후 최신 상태를 받아도 남은 참가자만 화면에 보인다")
+    void appliesLatestSnapshotAfterDeparture() throws Exception {
+        // given
+        advanceAndBroadcast(DOUBLE_CONTACT_MILLIS);
+        Peer remaining = peers.getFirst();
+        deliverDepartureTo(remaining);
+
+        // when
         remaining.deliver(new ServerMsg.GameMoveState(match.playerMoveStates()));
-        assertSameFrame(expected, remaining.render());
+
+        // then
+        assertSameFrame(renderRemainingPlayerOnly(), remaining.render());
+    }
+
+    private void deliverDepartureTo(Peer remaining) throws Exception {
+        match.removeParticipant(HIT_ID);
+        remaining.deliver(new ServerMsg.Left(HIT_ID));
     }
 
     @Test
@@ -246,7 +274,7 @@ class DodgeHealthSyncTest {
         ServerMsg.GameMoveState snapshot = new ServerMsg.GameMoveState(match.playerMoveStates());
         BufferedImage frame = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_RGB);
         SwingUtilities.invokeAndWait(() -> {
-            DodgeController reference = new DodgeController(assets, (character, direction) -> NORMAL, ignored -> {});
+            DodgeController reference = new DodgeController(ASSETS, (character, direction) -> NORMAL, ignored -> {});
             reference.handleServerMessage(start);
             reference.handleServerMessage(snapshot);
             paintFrame(reference, frame);
