@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import networkgame.client.audio.SoundPlayer;
+import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.audio.SoundPlayer.Music;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
@@ -34,6 +35,7 @@ public final class ScreenRouter {
     private final SoundPlayer sounds;
     private ScreenController preparedGameScreen;
     private MiniGameType preparedGameType;
+    private Integer localPlayerId;
     private Long loadingId;
     private long latestLoadingId;
     private long loadingStartedNanos;
@@ -79,7 +81,10 @@ public final class ScreenRouter {
         switch (serverMsg) {
             case ServerMsg.Welcome welcome -> {
                 currentScreen.handleServerMessage(welcome);
-                if (routePhase == RoutePhase.LOBBY) sounds.playMusic(Music.BLUE_HOUR_BAKERY);
+                if (routePhase == RoutePhase.LOBBY) {
+                    localPlayerId = welcome.id();
+                    sounds.playMusic(Music.BLUE_HOUR_BAKERY);
+                }
             }
             case ServerMsg.LoadGame load -> startLoading(load);
             case ServerMsg.Start start -> handleStart(start);
@@ -123,11 +128,17 @@ public final class ScreenRouter {
         routePhase = RoutePhase.RESULT;
         replaceCurrentScreen(resultScreen);
         sounds.stopAll();
+        if (localPlayerId != null
+                && result.standings().stream()
+                        .anyMatch(standing -> standing.playerId() == localPlayerId && standing.rank() == 1)) {
+            sounds.play(Effect.VICTORY);
+        }
     }
 
     private void showLobbyAfterResult(ServerMsg.LobbyReturned returned) {
         if (routePhase != RoutePhase.RESULT) return;
 
+        sounds.stopAll();
         lobbyScreen.handleServerMessage(returned);
         routePhase = RoutePhase.LOBBY;
         replaceCurrentScreen(lobbyScreen);
@@ -208,6 +219,7 @@ public final class ScreenRouter {
         }
         showPreparedGameScreen(start);
         sounds.playMusic(Music.forGame(preparedGameType));
+        sounds.play(Effect.START);
         log.info("경기 화면 시작 loadingId={}", loadingId);
         finishLoading();
     }

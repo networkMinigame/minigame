@@ -102,10 +102,11 @@ class DodgeScreenIntegrationTest {
         Socket socket = listener.accept();
         socket.setSoTimeout(3000);
         JFrame[] window = new JFrame[1];
+        RecordingAudio audio = new RecordingAudio();
         SwingUtilities.invokeAndWait(() -> {
             window[0] = new JFrame();
-            LobbyController lobby =
-                    new LobbyController(assets.lobby(), assets.cats(), LobbyWalkArea.standard(), client::send);
+            LobbyController lobby = new LobbyController(
+                    assets.lobby(), assets.cats(), LobbyWalkArea.standard(), client::send, audio.player()::play);
             Map<ScreenType, Supplier<ScreenController>> factories = Map.of(
                     ScreenType.LOBBY, () -> lobby,
                     ScreenType.LOADING, () -> new LoadingController(assets.loadingBackground(), System.nanoTime()));
@@ -125,7 +126,7 @@ class DodgeScreenIntegrationTest {
                     gameFactories,
                     client::send,
                     result -> new ResultController(result, assets.cats()::frontFacingSprite),
-                    new RecordingAudio().player());
+                    audio.player());
             new ClientFrontController(
                             window[0], client, new ClientMsg.Join(name, 0), router, assets.quitDialog(), () -> {})
                     .start();
