@@ -66,11 +66,6 @@ public final class ScreenRouter {
             case ServerMsg.LoadGame load -> startLoading(load);
             case ServerMsg.Start start -> handleStart(start);
             case ServerMsg.GameResult result -> showResultScreen(result);
-            case ServerMsg.ContinueRequest request -> {
-                if (routePhase == RoutePhase.RESULT && request.loadingId() == latestLoadingId) {
-                    currentScreen.handleServerMessage(request);
-                }
-            }
             case ServerMsg.LobbyReturned returned -> showLobbyAfterResult(returned);
             case ServerMsg.LoadingCancelled cancelled -> handleLoadingCancelled(cancelled);
             case ServerMsg.Left left -> {

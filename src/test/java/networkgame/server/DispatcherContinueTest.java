@@ -5,7 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ch.qos.logback.classic.Level;
 import java.util.List;
 import networkgame.protocol.ClientMsg;
+import networkgame.protocol.GamePlayerInfo;
+import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.MiniGameType;
+import networkgame.protocol.PlayerInfo;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.game.FixedIndexRandom;
 import networkgame.server.game.MatchRunner;
@@ -18,7 +21,7 @@ class DispatcherContinueTest {
     private static final long GUEST = 200;
     private static final long DEPARTED = 300;
     private static final long TRAIN_END = 10_000;
-    private static final long POLL_START = TRAIN_END + 5_000;
+    private static final long RESULT_END = TRAIN_END + 5_000;
 
     @AutoClose
     private final DispatcherFixture fixture = new DispatcherFixture(FixedIndexRandom.pickingTrain());
@@ -47,53 +50,48 @@ class DispatcherContinueTest {
     }
 
     @Test
-    @DisplayName("로비 준비 요청은 표로 세지 않고 남은 두 세션의 동의를 받은 뒤에만 다음 경기를 로딩한다")
-    void requiresVotesFromBothSessions() {
+    @DisplayName("한 명이 나간 뒤 두 명이 남으면 결과 표시가 끝나자마자 두 명으로 다음 경기를 시작한다")
+    void automaticallyContinuesWithTwoPlayers() {
         // given
-        openPoll();
-        fixture.sessions.receive(HOST, new ClientMsg.ContinueVote(1, true));
-        fixture.sessions.receive(GUEST, new ClientMsg.Ready(true));
-        fixture.loop.tick(POLL_START + 1);
-        assertThat(fixture.messages(HOST)).noneMatch(ServerMsg.LoadGame.class::isInstance);
+        finishTrainAfterDeparture();
 
         // when
-        fixture.sessions.receive(GUEST, new ClientMsg.ContinueVote(1, true));
-        fixture.loop.tick(POLL_START + 2);
+        fixture.loop.tick(RESULT_END);
 
         // then
         for (long id : List.of(HOST, GUEST)) {
-            assertThat(fixture.messages(id)).containsExactly(new ServerMsg.LoadGame(2, MiniGameType.DODGE));
+            assertThat(fixture.messages(id)).containsOnlyOnce(new ServerMsg.LoadGame(2, MiniGameType.DODGE));
         }
+        fixture.completeLoading(2, RESULT_END + LoadingTiming.MIN_LOADING_MILLIS, HOST, GUEST);
+        assertThat(fixture.firstMessage(HOST, ServerMsg.Start.class).players())
+                .extracting(GamePlayerInfo::id)
+                .containsExactly(0, 1);
     }
 
     @Test
-    @DisplayName("거절하면 로비 명단 뒤에 방장만 준비된 상태를 보내고 개인별 응답은 전송하지 않는다")
-    void restoresReadyStateOnDecline() {
+    @DisplayName("결과 표시 마지막 주기에 한 명만 남으면 다음 경기를 시작하지 않고 로비로 돌아간다")
+    void returnsToLobbyWithOnePlayer() {
         // given
-        openPoll();
+        finishTrainAfterDeparture();
+        fixture.sessions.leave(GUEST);
 
         // when
-        fixture.sessions.receive(GUEST, new ClientMsg.ContinueVote(1, false));
-        fixture.loop.tick(POLL_START + 1);
+        fixture.loop.tick(RESULT_END);
 
         // then
-        for (long id : List.of(HOST, GUEST)) {
-            assertThat(fixture.messages(id))
-                    .hasExactlyElementsOfTypes(ServerMsg.LobbyReturned.class, ServerMsg.ReadyState.class);
-            assertThat(fixture.messages(id).getLast()).isEqualTo(new ServerMsg.ReadyState(0, List.of(0)));
-        }
+        assertThat(fixture.messages(HOST)).noneMatch(ServerMsg.LoadGame.class::isInstance);
+        assertThat(fixture.firstMessage(HOST, ServerMsg.LobbyReturned.class).players())
+                .extracting(PlayerInfo::id)
+                .containsExactly(0);
     }
 
-    private void openPoll() {
+    private void finishTrainAfterDeparture() {
         fixture.startGameAtZero(HOST, GUEST, DEPARTED);
         fixture.sessions.leave(DEPARTED);
         fixture.sessions.receive(HOST, new ClientMsg.Pong(0));
         fixture.sessions.receive(GUEST, new ClientMsg.Pong(0));
         fixture.loop.tick(TRAIN_END);
-        fixture.loop.tick(POLL_START);
-        for (long id : List.of(HOST, GUEST)) {
-            assertThat(fixture.messages(id)).containsOnlyOnce(new ServerMsg.ContinueRequest(1, 15));
-            fixture.messages(id).clear();
-        }
+        fixture.messages(HOST).clear();
+        fixture.messages(GUEST).clear();
     }
 }

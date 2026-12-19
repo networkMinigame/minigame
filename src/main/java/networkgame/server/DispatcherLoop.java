@@ -130,7 +130,6 @@ public final class DispatcherLoop implements Runnable {
             case ClientMsg.Move move -> lobby.move(sessionId, move);
             case ClientMsg.GameMoveInput input -> match.forwardMoveInputToGame(sessionId, input);
             case ClientMsg.TrainCount(int count) -> match.forwardTrainCount(sessionId, count);
-            case ClientMsg.ContinueVote vote -> gameManager.voteToContinue(sessionId, vote);
             case ClientMsg.StartRequest ignored -> tryStartGame(sessionId, nowMillis);
             case ClientMsg.Ready ready -> deliver(lobby.changeReady(sessionId, ready.ready()));
             case ClientMsg.Chat ignored -> {}

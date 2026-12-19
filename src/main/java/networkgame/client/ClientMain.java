@@ -117,7 +117,7 @@ public class ClientMain {
                 screenFactories,
                 gameScreenFactories,
                 client::send,
-                result -> new ResultController(result, assets.cats()::frontFacingSprite, client::send));
+                result -> new ResultController(result, assets.cats()::frontFacingSprite));
         new ClientFrontController(
                         window,
                         client,
