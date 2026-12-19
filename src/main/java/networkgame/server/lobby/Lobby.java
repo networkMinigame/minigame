@@ -145,13 +145,11 @@ public final class Lobby {
         return new Outbound.Send(playerManager.sessionIds(), message);
     }
 
-    /** 이번 주기에 움직인 입장자의 위치를 본인을 뺀 입장자에게 보낸다. */
-    public List<Outbound> moved() {
+    public List<Outbound> takeMovementNotifications() {
         List<Outbound> outbounds = new ArrayList<>();
         playerManager
-                .movedPlayerInfos()
+                .takeMovementUpdates()
                 .forEach((sessionId, player) -> outbounds.add(moveToOtherPlayers(sessionId, player)));
-        playerManager.clearMoved();
         return outbounds;
     }
 
