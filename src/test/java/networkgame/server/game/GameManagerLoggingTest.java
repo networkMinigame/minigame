@@ -16,7 +16,7 @@ class GameManagerLoggingTest {
     private final LogCapture logs = new LogCapture(GameManager.class, Level.INFO);
 
     @Test
-    @DisplayName("경기 시작 로그에 요청자와 고른 종류, 참가자별 배정 결과를 기록한다")
+    @DisplayName("경기 로딩 승인 로그에 요청자와 고른 종류, 참가자별 배정 결과를 기록한다")
     void logsStartingPositions() {
         // given
         GameManager manager = new GameManager(FixedIndexRandom.pickingDodge());
@@ -32,7 +32,9 @@ class GameManagerLoggingTest {
             assertThat(event.getLevel()).isEqualTo(Level.INFO);
             assertThat(event.getFormattedMessage())
                     .contains(
-                            "게임 시작 sessionId=100",
+                            "경기 로딩 승인 sessionId=100",
+                            "source=HOST",
+                            "loadingId=1",
                             "gameType=DODGE",
                             "id=0, name=모카, character=0, x=1.5, y=1.5",
                             "id=1, name=구름, character=1, x=3.5, y=3.5");
