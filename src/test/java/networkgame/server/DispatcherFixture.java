@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.random.RandomGenerator;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.LoadingTiming;
 import networkgame.protocol.ServerMsg;
@@ -24,7 +25,7 @@ final class DispatcherFixture implements AutoCloseable {
         this(FixedIndexRandom.pickingDodge());
     }
 
-    DispatcherFixture(FixedIndexRandom random) {
+    DispatcherFixture(RandomGenerator random) {
         loop = new DispatcherLoop(sessions, random);
     }
 
