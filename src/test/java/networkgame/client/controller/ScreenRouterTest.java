@@ -382,6 +382,24 @@ class ScreenRouterTest {
         });
     }
 
+    @Test
+    @DisplayName("결과 화면은 이번 경기의 진행 동의 요청만 받는다")
+    void forwardsOnlyCurrentContinueRequest() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            ResultFixture fixture = new ResultFixture();
+            fixture.showResult();
+            ServerMsg.ContinueRequest current = new ServerMsg.ContinueRequest(1, 15);
+
+            // when
+            fixture.router.routeServerMessage(new ServerMsg.ContinueRequest(0, 15));
+            fixture.router.routeServerMessage(current);
+
+            // then
+            assertThat(fixture.resultScreen.messages).containsExactly(current);
+        });
+    }
+
     private static final class ResultFixture {
         private final TestScreen lobby = new TestScreen();
         private final TestScreen loading = new TestScreen();
