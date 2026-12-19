@@ -52,7 +52,7 @@ public class Client {
         start(serverMsgConsumer, () -> {});
     }
 
-    /** 종료 콜백은 네트워크 스레드에서 호출하므로 화면 변경은 EDT로 전달해야 한다. */
+    /** 종료 콜백은 처음 연결을 닫는 스레드에서 실행된다. 화면 변경은 EDT로 전달한다. */
     public void start(Consumer<ServerMsg> serverMsgConsumer, Runnable onDisconnected) {
         this.onDisconnected = onDisconnected;
         Thread readHandler = new Thread(new ReadHandler(this, socket, serverMsgConsumer));
@@ -65,13 +65,25 @@ public class Client {
         return new Client(host, port);
     }
 
-    /** sendQueue가 private 이라 보낼 메시지를 큐에 넣고 바로 돌아옵니다. 실제로 보내는건 WriteHandler 이다 */
+    /** Writer의 전송 큐에 넣고 바로 반환한다. */
     public void send(ClientMsg clientMsg) {
-        sendQueue.add(clientMsg); // 큐가 가득 찼을 때 IllegalStateException
+        sendQueue.add(clientMsg);
     }
 
-    // Reader와 Writer가 동시에 부를 수 있어서 CAS로 한 번만 통과시킨다.
     public void close() {
+        close(CloseReason.LOCAL, null);
+    }
+
+    enum CloseReason {
+        LOCAL,
+        EOF,
+        READ_ERROR,
+        WRITE_ERROR,
+        INTERRUPTED,
+        MESSAGE_HANDLER_ERROR
+    }
+
+    void close(CloseReason reason, IOException failure) {
         if (!closed.compareAndSet(false, true)) {
             return;
         }
@@ -85,7 +97,11 @@ public class Client {
         // sendQueue.take()에서 기다리는 Writer는 소켓을 닫아도 안 깨어나서 interrupt로 깨운다.
         writeHandler.interrupt();
 
-        log.info("서버 연결 종료");
+        if (failure == null) {
+            log.info("서버 연결 종료 reason={}", reason);
+        } else {
+            log.warn("서버 연결 종료 reason={}", reason, failure);
+        }
         onDisconnected.run();
     }
 }

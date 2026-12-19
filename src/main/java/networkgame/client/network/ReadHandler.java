@@ -27,17 +27,18 @@ class ReadHandler implements Runnable {
         this.onMessage = onMessage;
     }
 
-    // 읽다가 끊기든 서버가 닫든 끝나면 연결을 닫는다.
     @Override
     public void run() {
+        Client.CloseReason reason = Client.CloseReason.MESSAGE_HANDLER_ERROR;
+        IOException failure = null;
         try {
             readServerMessages();
-        } catch (IOException e) {
-            if (!socket.isClosed()) {
-                log.warn("연결 끊김", e);
-            }
+            reason = Client.CloseReason.EOF;
+        } catch (IOException error) {
+            reason = Client.CloseReason.READ_ERROR;
+            failure = error;
         } finally {
-            client.close();
+            client.close(reason, failure);
         }
     }
 
@@ -46,24 +47,23 @@ class ReadHandler implements Runnable {
         Utf8LineReader in = new Utf8LineReader(socket.getInputStream());
 
         String inputMessage;
-        while ((inputMessage = in.readLine()) != null) { // IOException
-            if (inputMessage.isBlank()) {
+        while ((inputMessage = in.readLine()) != null) {
+            if (inputMessage.isBlank()) continue;
+
+            ServerMsg serverMsg;
+            try {
+                serverMsg = decodeServer(inputMessage);
+            } catch (JacksonException error) {
+                log.warn("서버 메시지 1건 건너뜀 cause={}", error.getClass().getSimpleName());
+                log.debug("서버 메시지 해석 실패", error);
                 continue;
             }
-
-            try {
-                ServerMsg serverMsg = decodeServer(inputMessage);
-                log.atLevel(MessageLog.logLevelFor(serverMsg)).log("수신 {}", inputMessage);
-                if (serverMsg instanceof ServerMsg.Ping(long t)) {
-                    client.send(new ClientMsg.Pong(t));
-                } else {
-                    onMessage.accept(serverMsg);
-                }
-            } catch (JacksonException e) { // RuntimeException
-                log.warn("잘못된 서버 메시지", e); // 이 줄만 버리고 계속 읽음
+            log.atLevel(MessageLog.logLevelFor(serverMsg)).log("수신 {}", inputMessage);
+            if (serverMsg instanceof ServerMsg.Ping(long t)) {
+                client.send(new ClientMsg.Pong(t));
+            } else {
+                onMessage.accept(serverMsg);
             }
         }
-
-        log.debug("서버가 연결을 닫음");
     }
 }

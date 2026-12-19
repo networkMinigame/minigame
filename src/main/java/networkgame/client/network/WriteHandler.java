@@ -25,19 +25,19 @@ class WriteHandler implements Runnable {
         this.sendQueue = sendQueue;
     }
 
-    // 쓰다가 끊기거나 close()가 interrupt로 깨우면 끝나고, 끝나면 연결을 닫는다.
     @Override
     public void run() {
+        Client.CloseReason reason = Client.CloseReason.WRITE_ERROR;
+        IOException failure = null;
         try {
             writeClientMessages();
-        } catch (IOException e) {
-            if (!socket.isClosed()) {
-                log.warn("연결 끊김", e);
-            }
-        } catch (InterruptedException e) {
+        } catch (IOException error) {
+            failure = error;
+        } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
+            reason = Client.CloseReason.INTERRUPTED;
         } finally {
-            client.close();
+            client.close(reason, failure);
         }
     }
 
