@@ -16,6 +16,7 @@ import java.util.function.Supplier;
 import javax.swing.JPanel;
 import networkgame.client.screen.dodge.model.DodgePlayer;
 import networkgame.client.screen.dodge.view.assets.DodgeAssets;
+import networkgame.client.view.StaticBackground;
 import networkgame.game.dodge.DodgeArena;
 import networkgame.protocol.Direction;
 import networkgame.protocol.DogState;
@@ -23,6 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class DodgeView extends JPanel {
+    private final StaticBackground background = new StaticBackground();
     private static final Color GRID_OUTLINE = new Color(36, 59, 32, 160);
     private static final Color GRID_COLOR = new Color(255, 255, 240, 225);
     private static final float GRID_LINE_WIDTH_CELLS = 0.05f;
@@ -65,14 +67,7 @@ public final class DodgeView extends JPanel {
         try {
             canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            canvas.drawImage(
-                    assets.arena(),
-                    (int) Math.round(viewport.backgroundX()),
-                    (int) Math.round(viewport.backgroundY()),
-                    (int) Math.round(viewport.backgroundWidth()),
-                    (int) Math.round(viewport.backgroundHeight()),
-                    null);
-            drawGrid(canvas, viewport);
+            background.paint(canvas, getWidth(), getHeight(), base -> drawArena(base, viewport));
             DogWaveRenderer.draw(canvas, viewport, assets.dogs(), dogs.get());
             List<DodgePlayer> currentPlayers = players.get();
             List<DodgePlayer> sortedPlayers = currentPlayers.stream()
@@ -86,6 +81,17 @@ public final class DodgeView extends JPanel {
         } finally {
             canvas.dispose();
         }
+    }
+
+    private void drawArena(Graphics2D canvas, DodgeViewport viewport) {
+        canvas.drawImage(
+                assets.arena(),
+                (int) Math.round(viewport.backgroundX()),
+                (int) Math.round(viewport.backgroundY()),
+                (int) Math.round(viewport.backgroundWidth()),
+                (int) Math.round(viewport.backgroundHeight()),
+                null);
+        drawGrid(canvas, viewport);
     }
 
     private static Path2D createGridPath(DodgeViewport viewport) {
