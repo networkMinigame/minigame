@@ -28,7 +28,7 @@ public final class DodgeController implements ScreenController {
     private final DodgeView view;
     private final int localPlayerId;
     private final Consumer<Effect> play;
-    private final GameMoveSender moves;
+    private final GameMoveSender gameMoveSender;
     private boolean warnedAboutUp;
 
     public DodgeController(
@@ -44,7 +44,7 @@ public final class DodgeController implements ScreenController {
             Consumer<Effect> play) {
         this.localPlayerId = localPlayerId;
         this.play = play;
-        moves = new GameMoveSender(MiniGameType.DODGE, send);
+        gameMoveSender = new GameMoveSender(MiniGameType.DODGE, send);
         view = new DodgeView(state::players, state::dogs, assets, catSprite);
         log.info("경기 화면 준비 완료");
     }
@@ -79,7 +79,7 @@ public final class DodgeController implements ScreenController {
             }
             case ServerMsg.Start start -> {
                 if (state.start(start.players())) {
-                    moves.activate();
+                    gameMoveSender.activate();
                     log.info("경기 시작 상태 반영 participants={}", state.players());
                 } else {
                     log.debug("중복 START 무시");
@@ -92,7 +92,7 @@ public final class DodgeController implements ScreenController {
     private void updateDogs(List<DogState> dogs) {
         List<DogState> previous = state.dogs();
         state.replaceDogs(dogs);
-        if (!moves.isActive()) return;
+        if (!gameMoveSender.isActive()) return;
         if (enteredPhase(previous, dogs, DogState.Phase.WARNING)) play.accept(Effect.DOG_WARNING);
         if (enteredPhase(previous, dogs, DogState.Phase.CHARGING)) play.accept(Effect.CHARGE);
     }
@@ -110,7 +110,7 @@ public final class DodgeController implements ScreenController {
     private void updatePlayers(List<GamePlayerState> players) {
         DodgePlayer before = state.findPlayer(localPlayerId);
         state.applyPlayerStates(players);
-        if (!moves.isActive() || before == null) return;
+        if (!gameMoveSender.isActive() || before == null) return;
         DodgePlayer after = state.findPlayer(localPlayerId);
         if (after.lives() < before.lives()) play.accept(after.lives() == 0 ? Effect.OUT : Effect.HIT);
     }
@@ -122,11 +122,11 @@ public final class DodgeController implements ScreenController {
 
     @Override
     public void sendPendingInput(Set<Direction> pressed) {
-        moves.sendIfChanged(pressed);
+        gameMoveSender.sendIfChanged(pressed);
     }
 
     @Override
     public void deactivate() {
-        moves.deactivate();
+        gameMoveSender.deactivate();
     }
 }

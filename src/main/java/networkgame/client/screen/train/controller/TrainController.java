@@ -24,7 +24,7 @@ public final class TrainController implements ScreenController {
     private final TrainView view;
     private final Consumer<Effect> play;
     private final Consumer<ClientMsg> send;
-    private final GameMoveSender moves;
+    private final GameMoveSender gameMoveSender;
 
     public TrainController(
             TrainAssets trainAssets, CatSpriteLookup catSprites, int localPlayerId, Consumer<ClientMsg> send) {
@@ -39,7 +39,7 @@ public final class TrainController implements ScreenController {
             Consumer<Effect> play) {
         this.play = play;
         this.send = send;
-        moves = new GameMoveSender(MiniGameType.TRAIN, send);
+        gameMoveSender = new GameMoveSender(MiniGameType.TRAIN, send);
         view = new TrainView(
                 trainAssets,
                 catSprites,
@@ -87,7 +87,7 @@ public final class TrainController implements ScreenController {
         }
         state.startTimer(System.nanoTime());
         play.accept(Effect.TRAIN_DOOR);
-        moves.activate();
+        gameMoveSender.activate();
         log.info("열차 경기 시작 상태 반영 participants={}", state.findAll());
     }
 
@@ -98,7 +98,7 @@ public final class TrainController implements ScreenController {
 
     @Override
     public void onKeyPresses(List<Direction> presses) {
-        if (!moves.isActive()) return;
+        if (!gameMoveSender.isActive()) return;
 
         int previousCount = state.localCount();
         // 0에서 ↓ 다음 ↑를 누르면 1이 되므로 같은 프레임 안에서도 순서를 지킨다.
@@ -127,11 +127,11 @@ public final class TrainController implements ScreenController {
 
     @Override
     public void sendPendingInput(Set<Direction> pressed) {
-        moves.sendIfChanged(pressed);
+        gameMoveSender.sendIfChanged(pressed);
     }
 
     @Override
     public void deactivate() {
-        moves.deactivate();
+        gameMoveSender.deactivate();
     }
 }
