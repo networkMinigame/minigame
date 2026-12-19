@@ -124,11 +124,14 @@ public class ClientMain {
                 () -> new DodgeController(
                         assets.dodge(),
                         (character, direction) -> assets.cats().sprite(character, direction, false, 0),
-                        client::send));
+                        client::send,
+                        lobby.localPlayerId(),
+                        sounds::play));
         // LOAD_GAME 때 만들어지므로 WELCOME으로 받은 내 ID가 이미 있다.
         gameScreenFactories.put(
                 MiniGameType.TRAIN,
-                () -> new TrainController(assets.train(), assets.cats()::sprite, lobby.localPlayerId(), client::send));
+                () -> new TrainController(
+                        assets.train(), assets.cats()::sprite, lobby.localPlayerId(), client::send, sounds::play));
         ScreenRouter screenRouter = new ScreenRouter(
                 screenFactories,
                 gameScreenFactories,

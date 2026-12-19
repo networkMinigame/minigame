@@ -3,6 +3,7 @@ package networkgame.client.screen.train.controller;
 import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.JComponent;
+import networkgame.client.audio.SoundPlayer.Effect;
 import networkgame.client.controller.ScreenController;
 import networkgame.client.screen.train.model.TrainState;
 import networkgame.client.screen.train.view.CatSpriteLookup;
@@ -18,6 +19,7 @@ public final class TrainController implements ScreenController {
     private static final Logger log = LoggerFactory.getLogger(TrainController.class);
     private final TrainState state = new TrainState();
     private final TrainView view;
+    private final Consumer<Effect> play;
     private final Consumer<ClientMsg> send;
     private Set<Direction> lastSentDirections = Set.of();
     private Set<Direction> lastFramePressed = Set.of();
@@ -25,6 +27,16 @@ public final class TrainController implements ScreenController {
 
     public TrainController(
             TrainAssets trainAssets, CatSpriteLookup catSprites, int localPlayerId, Consumer<ClientMsg> send) {
+        this(trainAssets, catSprites, localPlayerId, send, ignored -> {});
+    }
+
+    public TrainController(
+            TrainAssets trainAssets,
+            CatSpriteLookup catSprites,
+            int localPlayerId,
+            Consumer<ClientMsg> send,
+            Consumer<Effect> play) {
+        this.play = play;
         this.send = send;
         view = new TrainView(
                 trainAssets,
@@ -72,6 +84,7 @@ public final class TrainController implements ScreenController {
             return;
         }
         state.startTimer(System.nanoTime());
+        play.accept(Effect.TRAIN_DOOR);
         inputActive = true;
         log.info("열차 경기 시작 상태 반영 participants={}", state.findAll());
     }
@@ -91,7 +104,9 @@ public final class TrainController implements ScreenController {
 
     private void sendCountIfChanged(int previousCount) {
         int count = state.localCount();
-        if (count != previousCount) send.accept(new ClientMsg.TrainCount(count));
+        if (count == previousCount) return;
+        send.accept(new ClientMsg.TrainCount(count));
+        play.accept(count > previousCount ? Effect.TRAIN_COUNT_UP : Effect.TRAIN_COUNT_DOWN);
     }
 
     // ArrowKeys는 누르고 있는 동안 같은 키를 계속 알려 주므로 직전 프레임에 없던 키만 센다.
