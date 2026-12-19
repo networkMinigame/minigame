@@ -9,8 +9,8 @@ import javax.swing.JPanel;
 
 /** 패널의 여백과 고정 그림을 합쳐 화면마다 최근 배경 한 장만 보관한다. */
 public final class StaticBackground {
-    private BackgroundKey cachedKey;
-    private BufferedImage image;
+
+    private CachedBackground cached;
 
     public void paint(Graphics2D target, JPanel panel, Consumer<Graphics2D> drawContent) {
         AffineTransform transform = target.getTransform();
@@ -18,12 +18,13 @@ public final class StaticBackground {
             paintDirectly(target, panel, drawContent);
             return;
         }
-        BackgroundKey key = BackgroundKey.from(panel, transform);
-        if (!key.equals(cachedKey)) {
-            image = render(target, key, drawContent);
-            cachedKey = key;
+
+        BackgroundKey backgroundKey = BackgroundKey.from(panel, transform);
+        if (needsRedraw(backgroundKey)) {
+            cached = createCachedBackground(target, backgroundKey, drawContent);
         }
-        target.drawImage(image, key.pixelsToPanel(), null);
+
+        cached.drawOn(target);
     }
 
     private static boolean canCache(AffineTransform transform) {
@@ -33,30 +34,49 @@ public final class StaticBackground {
                 && transform.getShearY() == 0;
     }
 
+    private boolean needsRedraw(BackgroundKey backgroundKey) {
+        return cached == null || !cached.backgroundKey().equals(backgroundKey);
+    }
+
     private static void paintDirectly(Graphics2D target, JPanel panel, Consumer<Graphics2D> drawContent) {
         Graphics2D canvas = (Graphics2D) target.create();
         try {
-            canvas.setColor(panel.getBackground());
-            canvas.fillRect(0, 0, panel.getWidth(), panel.getHeight());
+            fillBackground(canvas, panel.getBackground(), panel.getWidth(), panel.getHeight());
             drawContent.accept(canvas);
         } finally {
             canvas.dispose();
         }
     }
 
-    private static BufferedImage render(Graphics2D target, BackgroundKey key, Consumer<Graphics2D> drawContent) {
-        BufferedImage result = new BufferedImage(key.pixelWidth(), key.pixelHeight(), BufferedImage.TYPE_INT_RGB);
-        Graphics2D canvas = result.createGraphics();
+    private static CachedBackground createCachedBackground(
+            Graphics2D target, BackgroundKey backgroundKey, Consumer<Graphics2D> drawContent) {
+        BufferedImage image =
+                new BufferedImage(backgroundKey.pixelWidth(), backgroundKey.pixelHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D canvas = image.createGraphics();
         try {
-            canvas.setColor(key.color());
-            canvas.fillRect(0, 0, result.getWidth(), result.getHeight());
-            canvas.setRenderingHints(target.getRenderingHints());
-            canvas.scale(key.scaleX(), key.scaleY());
+            prepareBackgroundCanvas(canvas, target, backgroundKey);
             drawContent.accept(canvas);
         } finally {
             canvas.dispose();
         }
-        return result;
+        return new CachedBackground(backgroundKey, image);
+    }
+
+    private static void prepareBackgroundCanvas(Graphics2D canvas, Graphics2D target, BackgroundKey backgroundKey) {
+        fillBackground(canvas, backgroundKey.color(), backgroundKey.pixelWidth(), backgroundKey.pixelHeight());
+        canvas.setRenderingHints(target.getRenderingHints());
+        canvas.scale(backgroundKey.scaleX(), backgroundKey.scaleY());
+    }
+
+    private static void fillBackground(Graphics2D canvas, Color color, int width, int height) {
+        canvas.setColor(color);
+        canvas.fillRect(0, 0, width, height);
+    }
+
+    private record CachedBackground(BackgroundKey backgroundKey, BufferedImage image) {
+        void drawOn(Graphics2D target) {
+            target.drawImage(image, backgroundKey.pixelsToPanel(), null);
+        }
     }
 
     private record BackgroundKey(int width, int height, Color color, double scaleX, double scaleY) {
