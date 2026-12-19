@@ -7,6 +7,12 @@ build/
 *.iml
 out/
 
+# Eclipse / Buildship
+/.classpath
+/.project
+/.settings/
+/bin/
+
 # Python (docs/thread-diagram 스크립트)
 __pycache__/
 

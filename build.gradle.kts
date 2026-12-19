@@ -56,15 +56,18 @@ application {
     mainClass = "networkgame.client.ClientMain"
 }
 
-tasks.processResources {
-    from("docs/tutorial") {
-        include("train-tutorial.png", "dodge-tutorial.png")
-        into("tutorial")
-    }
-    from("resources") {
-        include("map/shoulder-bash-arena-grass-v4.png", "map/lobby.png", "map/loading-noticeboard.png",
-                "characters/round-cats/**/*_idle_*.png", "characters/round-cats/**/*_run_*.png",
-                "characters/round-cats/**/*_stun_01.png", "characters/round-cats/player1/player1_stun_01_gray_50.png",
-                "train/*.png", "train/layout.json", "lobby/*.png", "enemies/helmet-dog/*.png", "audio/**/*.wav")
+// Eclipse에서도 직접 실행할 수 있도록 게임 에셋을 소스 세트에 등록한다.
+sourceSets.main {
+    resources {
+        srcDir("resources")
+        // include는 기본 리소스 폴더인 src/main/resources에도 적용된다.
+        include(
+            "logback.xml",
+            "map/shoulder-bash-arena-grass-v4.png", "map/lobby.png", "map/loading-noticeboard.png",
+            "characters/round-cats/**/*_idle_*.png", "characters/round-cats/**/*_run_*.png",
+            "characters/round-cats/**/*_stun_01.png", "characters/round-cats/player1/player1_stun_01_gray_50.png",
+            "train/*.png", "train/layout.json", "lobby/*.png", "enemies/helmet-dog/*.png", "audio/**/*.wav",
+            "tutorial/train-tutorial.png", "tutorial/dodge-tutorial.png",
+        )
     }
 }

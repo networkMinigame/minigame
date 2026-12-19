@@ -31,7 +31,16 @@ import org.slf4j.LoggerFactory;
 
 public class ClientMain {
     private static final Logger log = LoggerFactory.getLogger(ClientMain.class);
-    private static final String HOST = "localhost";
+
+    // HOST 선언의 주석을 바꿔 접속할 서버를 선택하므로 두 주소 중 하나만 사용한다.
+    @SuppressWarnings("UnusedVariable")
+    private static final String LOCAL_HOST = "localhost";
+
+    @SuppressWarnings("UnusedVariable")
+    private static final String ORACLE_CLOUD_HOST = "129.203.160.45";
+
+    // private static final String HOST = LOCAL_HOST;
+    private static final String HOST = ORACLE_CLOUD_HOST;
     private static final int PORT = 12345;
     private static final int JOIN_CHARACTER_PLACEHOLDER = 0;
 
