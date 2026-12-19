@@ -182,7 +182,7 @@ class LobbyTest {
         lobby.move(500, new ClientMsg.Move(839, 463, Direction.RIGHT));
 
         // when
-        List<Outbound> moves = lobby.moved();
+        List<Outbound> moves = lobby.drainMoves();
 
         // then
         assertThat(moves).containsExactly(Outbound.Send.to(200, new ServerMsg.Moved(0, 839, 463, Direction.RIGHT)));
@@ -194,10 +194,10 @@ class LobbyTest {
         // given
         joinHostAndGuest();
         lobby.move(100, new ClientMsg.Move(829, 463, Direction.LEFT));
-        lobby.moved();
+        lobby.drainMoves();
 
         // when
-        List<Outbound> messages = lobby.moved();
+        List<Outbound> messages = lobby.drainMoves();
 
         // then
         assertThat(messages).isEmpty();
@@ -213,7 +213,7 @@ class LobbyTest {
         lobby.move(100, new ClientMsg.Move(-500, 50_000, Direction.DOWN));
 
         // when
-        List<Outbound> messages = lobby.moved();
+        List<Outbound> messages = lobby.drainMoves();
 
         // then
         assertThat(messages).containsExactly(Outbound.Send.to(200, new ServerMsg.Moved(0, 836, 840, Direction.DOWN)));

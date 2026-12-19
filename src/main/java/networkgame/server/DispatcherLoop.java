@@ -92,7 +92,14 @@ public final class DispatcherLoop implements Runnable {
                 case Event.Leave(long sessionId) -> leave(sessionId);
             }
         }
-        deliver(lobby.moved());
+        deliverLobbyMoves("TICK_END");
+    }
+
+    private void deliverLobbyMoves(String trigger) {
+        List<Outbound> moves = lobby.drainMoves();
+        if (moves.isEmpty()) return;
+        log.trace("이동 변경분 처리 trigger={} playerCount={}", trigger, moves.size());
+        deliver(moves);
     }
 
     private void leave(long sessionId) {
@@ -141,7 +148,8 @@ public final class DispatcherLoop implements Runnable {
     private void tryStartGame(long sessionId, long nowMillis) {
         List<Outbound> load = lobby.canStart(sessionId) ? match.tryStartGame(sessionId, nowMillis) : List.of();
         if (!load.isEmpty()) {
-            deliver(lobby.moved());
+            // 같은 주기의 마지막 로비 이동은 화면이 바뀌기 전에 먼저 전달한다.
+            deliverLobbyMoves("BEFORE_LOAD_GAME");
             deliver(load);
         }
     }
