@@ -1,4 +1,4 @@
-package networkgame.server;
+package networkgame.server.game;
 
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -19,7 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** 상태 변경은 DispatcherLoop 스레드에서만 수행한다. */
-final class GameManager {
+public final class GameManager {
     private static final Logger log = LoggerFactory.getLogger(GameManager.class);
     private static final long RESULT_DISPLAY_MILLIS = 5_000;
     private final GameProgress progress = new GameProgress();
@@ -34,19 +34,19 @@ final class GameManager {
     }
 
     /** 테스트에서 고른 종류를 고정할 수 있게 무작위 생성기를 주입받는다. */
-    GameManager(RandomGenerator random) {
+    public GameManager(RandomGenerator random) {
         this.random = random;
     }
 
-    boolean acceptsClientMessage(ClientMsg clientMsg) {
+    public boolean acceptsClientMessage(ClientMsg clientMsg) {
         return progress.acceptsClientMessage(clientMsg);
     }
 
-    GamePhase phase() {
+    public GamePhase phase() {
         return progress.phase();
     }
 
-    Optional<ServerMsg.LoadGame> tryStartGame(
+    public Optional<ServerMsg.LoadGame> tryStartGame(
             long requestedBy, List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
         List<MiniGameType> candidates = startableTypes(players.size());
         if (candidates.isEmpty()) {
@@ -72,28 +72,28 @@ final class GameManager {
         return Optional.of(new ServerMsg.LoadGame(round.getLoadingId(), gameType));
     }
 
-    void completeLoading(long sessionId, long loadingId) {
+    public void completeLoading(long sessionId, long loadingId) {
         progress.markReady(sessionId, loadingId);
     }
 
-    Optional<ServerMsg.Start> startLoadedGame(long nowMillis) {
+    public Optional<ServerMsg.Start> startLoadedGame(long nowMillis) {
         if (!progress.startIfLoaded(nowMillis)) {
             return Optional.empty();
         }
         return Optional.of(new ServerMsg.Start(currentMatch.startingPlayers()));
     }
 
-    Optional<ServerMsg.LoadingCancelled> cancelLoadingIfParticipantMissing(
+    public Optional<ServerMsg.LoadingCancelled> cancelLoadingIfParticipantMissing(
             long nowMillis, List<Long> joinedSessionIds) {
         LoadingRound cancelledRound = progress.cancelLoadingIfParticipantMissing(nowMillis, joinedSessionIds);
         return cancelMatch(cancelledRound);
     }
 
-    Optional<ServerMsg.LoadingCancelled> cancelLoadingIfParticipantLeft(long sessionId) {
+    public Optional<ServerMsg.LoadingCancelled> cancelLoadingIfParticipantLeft(long sessionId) {
         return cancelMatch(progress.cancelLoadingIfParticipantLeft(sessionId));
     }
 
-    Optional<ServerMsg.LoadingCancelled> cancelLoadingIfTimedOut(long nowMillis) {
+    public Optional<ServerMsg.LoadingCancelled> cancelLoadingIfTimedOut(long nowMillis) {
         return cancelMatch(progress.cancelLoadingIfTimedOut(nowMillis));
     }
 
@@ -128,7 +128,7 @@ final class GameManager {
     }
 
     /** 돌진 피하기의 종료를 처리하고 최종 상태를 전송할 때만 종료된 경기를 반환한다. */
-    Optional<DodgeMatch> finishDodgeRoundIfReady(boolean noJoinedPlayers, long nowMillis) {
+    public Optional<DodgeMatch> finishDodgeRoundIfReady(boolean noJoinedPlayers, long nowMillis) {
         if (!(currentMatch instanceof DodgeMatch dodgeMatch)) {
             return Optional.empty();
         }
@@ -156,12 +156,12 @@ final class GameManager {
         return Optional.of(dodgeMatch);
     }
 
-    boolean hasResultDisplayEnded(long nowMillis) {
+    public boolean hasResultDisplayEnded(long nowMillis) {
         return phase() == GamePhase.RESULT && nowMillis - resultStartedMillis >= RESULT_DISPLAY_MILLIS;
     }
 
     /** 결과 표시 시간이 지난 뒤 호출해 다음 경기를 준비하거나 로비로 복귀한다. */
-    PostResultTransition advanceAfterResult(List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
+    public PostResultTransition advanceAfterResult(List<PlayerInfo> players, List<Long> sessionIds, long nowMillis) {
         Optional<MiniGameType> nextGame = chooseRemainingGame(players.size());
         if (nextGame.isEmpty()) {
             return returnPlayersToLobby(players);
@@ -199,20 +199,20 @@ final class GameManager {
         progress.returnToLobbyAfterMatch();
     }
 
-    MiniGame playingGame() {
+    public MiniGame playingGame() {
         if (progress.phase() != GamePhase.PLAYING) {
             return null;
         }
         return currentMatch;
     }
 
-    MiniGame currentGame() {
+    public MiniGame currentGame() {
         return currentMatch;
     }
 
-    sealed interface PostResultTransition permits LoadNextGame, ReturnToLobby {}
+    public sealed interface PostResultTransition permits LoadNextGame, ReturnToLobby {}
 
-    record LoadNextGame(ServerMsg.LoadGame message) implements PostResultTransition {}
+    public record LoadNextGame(ServerMsg.LoadGame message) implements PostResultTransition {}
 
-    record ReturnToLobby(ServerMsg.LobbyReturned message) implements PostResultTransition {}
+    public record ReturnToLobby(ServerMsg.LobbyReturned message) implements PostResultTransition {}
 }
