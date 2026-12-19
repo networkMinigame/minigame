@@ -66,19 +66,32 @@ class LobbyControllerTest {
     }
 
     @Test
-    @DisplayName("준비 버튼을 누르면 클릭음만 나고 내 준비 상태가 바뀌어야 준비음이 난다")
-    void playsReadyOnlyOnServerConfirmation() throws Exception {
+    @DisplayName("준비를 요청해도 서버의 내 준비 상태가 그대로면 클릭음만 난다")
+    void playsOnlyClickUntilReadyChanges() throws Exception {
         // given
         receive(new ServerMsg.Welcome(1, TWO_PLAYERS), new ServerMsg.ReadyState(0, List.of(0)));
 
         // when
         SwingUtilities.invokeAndWait(() -> readyButton.doClick(0));
-        receive(
-                new ServerMsg.ReadyState(0, List.of(0)), new ServerMsg.ReadyState(0, List.of(0, 1)),
-                new ServerMsg.ReadyState(0, List.of(0, 1)), new ServerMsg.ReadyState(0, List.of(0)));
+        receive(new ServerMsg.ReadyState(0, List.of(0)));
 
         // then
-        assertThat(played).containsExactly(Effect.WOOD_CLICK, Effect.READY, Effect.CANCEL_READY);
+        assertThat(played).containsExactly(Effect.WOOD_CLICK);
+    }
+
+    @Test
+    @DisplayName("서버가 내 준비와 취소를 확정할 때마다 한 번씩만 울린다")
+    void playsReadyAndCancelOncePerChange() throws Exception {
+        // given
+        var cancelled = new ServerMsg.ReadyState(0, List.of(0));
+        var ready = new ServerMsg.ReadyState(0, List.of(0, 1));
+        receive(new ServerMsg.Welcome(1, TWO_PLAYERS), cancelled);
+
+        // when
+        receive(ready, ready, cancelled, cancelled);
+
+        // then
+        assertThat(played).containsExactly(Effect.READY, Effect.CANCEL_READY);
     }
 
     @Test
