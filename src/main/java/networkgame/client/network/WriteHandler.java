@@ -1,6 +1,5 @@
 package networkgame.client.network;
 
-import static java.nio.charset.StandardCharsets.*;
 import static networkgame.protocol.MessageCodec.encode;
 
 import java.io.BufferedOutputStream;
@@ -9,6 +8,7 @@ import java.net.Socket;
 import java.util.concurrent.BlockingQueue;
 import networkgame.protocol.ClientMsg;
 import networkgame.util.MessageLog;
+import networkgame.util.Utf8LineWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,14 +45,10 @@ class WriteHandler implements Runnable {
         BufferedOutputStream out = new BufferedOutputStream(socket.getOutputStream());
 
         while (true) {
-            // take(): 큐가 비어 있을 때 들어올 때까지 스레드가 멈춰서 가디려줍니다.
-            ClientMsg clientMsg = sendQueue.take(); // InterruptedException
+            ClientMsg clientMsg = sendQueue.take();
             String encodedOutputMessage = encode(clientMsg);
 
-            out.write(encodedOutputMessage.getBytes(UTF_8)); // IOException
-            out.write('\n');
-            out.flush();
-
+            Utf8LineWriter.writeLine(out, encodedOutputMessage);
             log.atLevel(MessageLog.logLevelFor(clientMsg)).log("송신 {}", encodedOutputMessage);
         }
     }

@@ -1,7 +1,5 @@
 package networkgame.server.session;
 
-import static java.nio.charset.StandardCharsets.*;
-
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.net.Socket;
@@ -9,6 +7,7 @@ import java.util.concurrent.BlockingQueue;
 import networkgame.protocol.MessageCodec;
 import networkgame.protocol.ServerMsg;
 import networkgame.util.MessageLog;
+import networkgame.util.Utf8LineWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,10 +43,9 @@ public class WriteHandler extends SessionHandler {
             ServerMsg serverMsg = sendQueue.take();
             String outputMessage = MessageCodec.encode(serverMsg);
 
-            out.write(outputMessage.getBytes(UTF_8));
-            out.write('\n');
-            out.flush();
-            log.atLevel(MessageLog.logLevelFor(serverMsg)).log("송신 {}", outputMessage);
+            Utf8LineWriter.writeLine(out, outputMessage);
+            log.atLevel(MessageLog.logLevelFor(serverMsg))
+                    .log("송신 sessionId={} {}", session.getSessionId(), outputMessage);
             if (serverMsg instanceof ServerMsg.Reject) {
                 return; // SessionHandler의 finally에서 전송 완료 후 연결을 닫는다.
             }
