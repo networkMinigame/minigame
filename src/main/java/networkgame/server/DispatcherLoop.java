@@ -85,7 +85,8 @@ public final class DispatcherLoop implements Runnable {
         processPendingEvents(nowMillis);
         startLoadedGame(nowMillis);
         disconnectTimedOut(nowMillis);
-        gameManager.finishDodgeRoundIfReady(playerManager.sessionIds().isEmpty())
+        gameManager
+                .finishDodgeRoundIfReady(playerManager.sessionIds().isEmpty())
                 .ifPresent(this::broadcastGameMoveState);
         sendGameStatesIfDue(nowMillis);
         sendPingIfDue(nowMillis);
