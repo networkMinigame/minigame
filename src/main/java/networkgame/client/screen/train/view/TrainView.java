@@ -102,9 +102,7 @@ public final class TrainView extends JPanel {
             fitGridToPanel(canvas);
             // START 전에는 참가자가 없어 모든 칸이 배경색으로 남는다.
             List<TrainPlayer> players = participants.get();
-            if (carriages.size() > players.size()) {
-                carriages.keySet().removeIf(id -> players.stream().noneMatch(player -> player.playerId() == id));
-            }
+            removeCarriagesOfDepartedPlayers(players);
             for (TrainPlayer player : players) {
                 drawPlayerCell(canvas, player);
             }
@@ -114,6 +112,15 @@ public final class TrainView extends JPanel {
         } finally {
             canvas.dispose();
         }
+    }
+
+    private void removeCarriagesOfDepartedPlayers(List<TrainPlayer> players) {
+        if (carriages.size() <= players.size()) return;
+        carriages.keySet().removeIf(id -> hasLeft(id, players));
+    }
+
+    private static boolean hasLeft(int playerId, List<TrainPlayer> players) {
+        return players.stream().noneMatch(player -> player.playerId() == playerId);
     }
 
     // 이후 좌표를 칸 픽셀 그대로 쓰도록, 2×2 전체를 비율을 유지한 채 패널 가운데에 꽉 차게 맞춘다.
@@ -157,17 +164,23 @@ public final class TrainView extends JPanel {
     }
 
     private void drawCarriageScene(Graphics2D cell, TrainPlayer player) {
-        CarriageLayer layer = carriages.computeIfAbsent(player.playerId(), id -> new CarriageLayer());
-        layer.place(passengersOfPlayer.apply(player.playerId()));
         double cameraX = TrainCamera.leftXFollowing(player.x());
+        CarriageLayer layer = prepareCarriage(player.playerId(), cell, cameraX);
         Graphics2D scene = (Graphics2D) cell.create();
         try {
             scene.translate(-cameraX, 0);
-            layer.draw(cell, scene, cameraX);
+            layer.drawBackground(cell, scene);
             drawPlayer(scene, player);
         } finally {
             scene.dispose();
         }
+    }
+
+    private CarriageLayer prepareCarriage(int playerId, Graphics2D cell, double cameraX) {
+        CarriageLayer layer = carriages.computeIfAbsent(playerId, id -> new CarriageLayer());
+        layer.updatePassengerLayoutIfChanged(passengersOfPlayer.apply(playerId));
+        layer.prepareBackgroundCache(cell, cameraX);
+        return layer;
     }
 
     private record PassengerSprite(BufferedImage image, Rectangle2D bounds) {
@@ -176,37 +189,61 @@ public final class TrainView extends JPanel {
         }
     }
 
+    private record CachedBackground(BufferedImage image, AffineTransform pixelsToCell) {
+        void drawOn(Graphics2D cell) {
+            cell.drawImage(image, pixelsToCell, null);
+        }
+    }
+
     private final class CarriageLayer {
         private List<PassengerState> passengers = List.of();
         private List<PassengerSprite> sprites = List.of();
         private double previousCameraX = Double.NaN;
         private AffineTransform previousTransform;
-        private BufferedImage image;
+        private CachedBackground cachedBackground;
 
-        void place(List<PassengerState> next) {
-            if (passengers.equals(next)) return;
-            passengers = List.copyOf(next);
-            sprites = PassengerDrawOrder.backToFront(passengers).stream()
-                    .map(TrainView.this::preparePassenger)
-                    .toList();
-            image = null;
+        void updatePassengerLayoutIfChanged(List<PassengerState> nextPassengers) {
+            if (passengers.equals(nextPassengers)) return;
+
+            passengers = List.copyOf(nextPassengers);
+            sprites = preparePassengerSprites(passengers);
+            cachedBackground = null;
         }
 
-        void draw(Graphics2D cell, Graphics2D scene, double cameraX) {
+        void prepareBackgroundCache(Graphics2D cell, double cameraX) {
             AffineTransform transform = cell.getTransform();
-            boolean moved = cameraX != previousCameraX || !transform.equals(previousTransform);
-            previousCameraX = cameraX;
-            previousTransform = transform;
-            if (moved || !canReusePixels(transform)) {
-                // 카메라가 움직이는 동안에는 매 프레임 새 이미지를 만들지 않는다.
-                image = null;
-                drawBackground(scene);
+            if (!canCacheBackground(cameraX, transform)) {
+                resetCache(cameraX, transform);
                 return;
             }
-            double sx = transform.getScaleX();
-            double sy = transform.getScaleY();
-            if (image == null) image = renderBackground(scene, cameraX, sx, sy);
-            cell.drawImage(image, AffineTransform.getScaleInstance(1 / sx, 1 / sy), null);
+            if (cachedBackground == null) {
+                cachedBackground = createCachedBackground(cell, cameraX, transform);
+            }
+        }
+
+        void drawBackground(Graphics2D cell, Graphics2D scene) {
+            if (cachedBackground == null) {
+                drawCarriageAndPassengers(scene);
+                return;
+            }
+            cachedBackground.drawOn(cell);
+        }
+
+        private boolean canCacheBackground(double cameraX, AffineTransform transform) {
+            return cameraX == previousCameraX && transform.equals(previousTransform) && canReusePixels(transform);
+        }
+
+        private void resetCache(double cameraX, AffineTransform transform) {
+            previousCameraX = cameraX;
+            previousTransform = transform;
+            cachedBackground = null;
+        }
+
+        private CachedBackground createCachedBackground(Graphics2D cell, double cameraX, AffineTransform transform) {
+            double scaleX = transform.getScaleX();
+            double scaleY = transform.getScaleY();
+            BufferedImage image = renderBackground(cell, cameraX, scaleX, scaleY);
+            return new CachedBackground(image, AffineTransform.getScaleInstance(1 / scaleX, 1 / scaleY));
         }
 
         private static boolean canReusePixels(AffineTransform transform) {
@@ -219,24 +256,24 @@ public final class TrainView extends JPanel {
                     && transform.getScaleY() > 0;
         }
 
-        private BufferedImage renderBackground(Graphics2D scene, double cameraX, double sx, double sy) {
+        private BufferedImage renderBackground(Graphics2D cell, double cameraX, double scaleX, double scaleY) {
             BufferedImage result = new BufferedImage(
-                    (int) Math.ceil(CELL_WIDTH * sx),
-                    (int) Math.ceil(CELL_HEIGHT * sy),
+                    (int) Math.ceil(CELL_WIDTH * scaleX),
+                    (int) Math.ceil(CELL_HEIGHT * scaleY),
                     BufferedImage.TYPE_INT_ARGB_PRE);
             Graphics2D base = result.createGraphics();
             try {
-                base.setRenderingHints(scene.getRenderingHints());
-                base.scale(sx, sy);
+                base.setRenderingHints(cell.getRenderingHints());
+                base.scale(scaleX, scaleY);
                 base.translate(-cameraX, 0);
-                drawBackground(base);
+                drawCarriageAndPassengers(base);
             } finally {
                 base.dispose();
             }
             return result;
         }
 
-        private void drawBackground(Graphics2D scene) {
+        private void drawCarriageAndPassengers(Graphics2D scene) {
             scene.drawImage(trainAssets.carriage(), 0, 0, null);
             for (PassengerSprite sprite : sprites) sprite.draw(scene);
         }
@@ -333,7 +370,13 @@ public final class TrainView extends JPanel {
         cell.fill(glyphs);
     }
 
-    private PassengerSprite preparePassenger(PassengerState passenger) {
+    private List<PassengerSprite> preparePassengerSprites(List<PassengerState> passengers) {
+        return PassengerDrawOrder.backToFront(passengers).stream()
+                .map(this::preparePassengerSprite)
+                .toList();
+    }
+
+    private PassengerSprite preparePassengerSprite(PassengerState passenger) {
         BufferedImage sprite = trainAssets.passengerIdle(passenger.appearance(), passenger.facingDirection());
         return new PassengerSprite(sprite, boundsOf(passenger));
     }
