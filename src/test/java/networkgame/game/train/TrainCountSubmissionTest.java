@@ -18,19 +18,19 @@ class TrainCountSubmissionTest {
     private static final PlayerInfo MOCHA = new PlayerInfo(7, "모카", 0, 0, 0, Direction.DOWN);
     private static final PlayerInfo CLOUD = new PlayerInfo(3, "구름", 1, 0, 0, Direction.DOWN);
 
-    private final TrainMatch match = new TrainMatch(List.of(MOCHA, CLOUD), new SplittableRandom(1));
-    private final int answer = match.passengerCount();
+    private final TrainMatch trainMatch = new TrainMatch(List.of(MOCHA, CLOUD), new SplittableRandom(1));
+    private final int answer = trainMatch.passengerCount();
 
     @Test
     @DisplayName("마감 전에 마지막으로 받은 답으로 순위를 정한다")
     void usesLastCount() {
         // given
-        match.submitCount(MOCHA.id(), answer);
-        match.submitCount(CLOUD.id(), answer - 1);
+        trainMatch.submitCount(MOCHA.id(), answer);
+        trainMatch.submitCount(CLOUD.id(), answer - 1);
 
         // when
-        match.submitCount(MOCHA.id(), answer - 2);
-        match.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
+        trainMatch.submitCount(MOCHA.id(), answer - 2);
+        trainMatch.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
 
         // then
         assertThat(winnerIds()).containsExactly(CLOUD.id());
@@ -40,10 +40,10 @@ class TrainCountSubmissionTest {
     @DisplayName("마감 뒤 답안을 무시하면 숫자를 노출하지 않고 참가자와 사유만 기록한다")
     void logsLateSubmissionWithoutCount() {
         // given
-        match.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
+        trainMatch.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
         try (LogCapture logs = new LogCapture(TrainMatch.class, Level.DEBUG)) {
             // when
-            match.submitCount(CLOUD.id(), 12345);
+            trainMatch.submitCount(CLOUD.id(), 12345);
 
             // then
             assertThat(logs.events()).singleElement().satisfies(event -> {
@@ -59,11 +59,11 @@ class TrainCountSubmissionTest {
     @DisplayName("마감 뒤 새 답이 와도 순위가 바뀌지 않는다")
     void ignoresLateCount() {
         // given
-        match.submitCount(MOCHA.id(), answer - 1);
-        match.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
+        trainMatch.submitCount(MOCHA.id(), answer - 1);
+        trainMatch.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
 
         // when
-        match.submitCount(CLOUD.id(), answer);
+        trainMatch.submitCount(CLOUD.id(), answer);
 
         // then
         assertThat(winnerIds()).containsExactly(MOCHA.id());
@@ -73,11 +73,11 @@ class TrainCountSubmissionTest {
     @DisplayName("음수로는 기존 답을 덮어쓸 수 없다")
     void ignoresNegativeCount() {
         // given
-        match.submitCount(CLOUD.id(), answer);
+        trainMatch.submitCount(CLOUD.id(), answer);
 
         // when
-        match.submitCount(CLOUD.id(), -1);
-        match.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
+        trainMatch.submitCount(CLOUD.id(), -1);
+        trainMatch.updateGame(TrainCarriage.TIME_LIMIT_MILLIS);
 
         // then
         assertThat(winnerIds()).containsExactly(CLOUD.id());
@@ -87,18 +87,18 @@ class TrainCountSubmissionTest {
     @DisplayName("모두 답을 보냈어도 마감 전에는 순위를 조회할 수 없다")
     void hidesStandingsUntilTimeUp() {
         // given
-        match.submitCount(MOCHA.id(), answer);
-        match.submitCount(CLOUD.id(), answer);
+        trainMatch.submitCount(MOCHA.id(), answer);
+        trainMatch.submitCount(CLOUD.id(), answer);
 
         // when
-        Throwable failure = catchThrowable(match::standings);
+        Throwable failure = catchThrowable(trainMatch::standings);
 
         // then
         assertThat(failure).isInstanceOf(IllegalStateException.class);
     }
 
     private List<Integer> winnerIds() {
-        return match.standings().stream()
+        return trainMatch.standings().stream()
                 .filter(standing -> standing.rank() == 1)
                 .map(GameStanding::playerId)
                 .toList();

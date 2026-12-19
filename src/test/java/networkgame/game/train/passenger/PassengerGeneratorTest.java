@@ -90,7 +90,8 @@ class PassengerGeneratorTest {
 
         // when
         long distinctPlacements = generated.stream()
-                .map(passengers -> passengers.stream().map(Passenger::foot).toList())
+                .map(passengers ->
+                        passengers.stream().map(Passenger::footPosition).toList())
                 .distinct()
                 .count();
 
@@ -127,8 +128,8 @@ class PassengerGeneratorTest {
 
         // then
         assertThat(placePassengers)
-                .allSatisfy(passenger ->
-                        assertThat(areaOf(place).contains(passenger.foot())).isTrue());
+                .allSatisfy(passenger -> assertThat(areaOf(place).contains(passenger.footPosition()))
+                        .isTrue());
     }
 
     @Test
@@ -143,7 +144,8 @@ class PassengerGeneratorTest {
 
         // then
         assertThat(allPassengers)
-                .allSatisfy(passenger -> assertThat(passenger.foot().y()).isLessThan(TrainCarriage.START.y()));
+                .allSatisfy(
+                        passenger -> assertThat(passenger.footPosition().y()).isLessThan(TrainCarriage.START.y()));
     }
 
     @Test
@@ -158,7 +160,7 @@ class PassengerGeneratorTest {
         // then
         assertThat(floorPassengers)
                 .allSatisfy(passenger -> assertThat(passenger.depthY())
-                        .isEqualTo(passenger.foot().y()));
+                        .isEqualTo(passenger.footPosition().y()));
     }
 
     @Test
@@ -199,7 +201,7 @@ class PassengerGeneratorTest {
 
         // when
         Set<TrainCarriage.FootPosition> usedSeatFeet = passengersAt(generatedPassengers, PassengerPlace.SEAT).stream()
-                .map(Passenger::foot)
+                .map(Passenger::footPosition)
                 .collect(Collectors.toSet());
 
         // then
@@ -228,8 +230,8 @@ class PassengerGeneratorTest {
         // when
         List<Passenger> wallPassengers = generatedPassengers.stream()
                 .flatMap(List::stream)
-                .filter(passenger ->
-                        passenger.place() == PassengerPlace.WINDOW || passenger.place() == PassengerPlace.RACK)
+                .filter(passenger -> passenger.passengerPlace() == PassengerPlace.WINDOW
+                        || passenger.passengerPlace() == PassengerPlace.RACK)
                 .toList();
 
         // then
@@ -258,7 +260,7 @@ class PassengerGeneratorTest {
         // when
         Set<PassengerPlace> places = generatedPassengers.stream()
                 .flatMap(List::stream)
-                .map(Passenger::place)
+                .map(Passenger::passengerPlace)
                 .collect(Collectors.toSet());
 
         // then
@@ -352,7 +354,7 @@ class PassengerGeneratorTest {
     private static List<Passenger> passengersAt(List<List<Passenger>> generatedPassengers, PassengerPlace place) {
         return generatedPassengers.stream()
                 .flatMap(List::stream)
-                .filter(passenger -> passenger.place() == place)
+                .filter(passenger -> passenger.passengerPlace() == place)
                 .toList();
     }
 
@@ -367,18 +369,19 @@ class PassengerGeneratorTest {
     }
 
     private static PassengerSpot spotOf(Passenger passenger) {
-        return new PassengerSpot(passenger.place(), passenger.foot(), passenger.depthY(), passenger.facingDirection());
+        return new PassengerSpot(
+                passenger.passengerPlace(), passenger.footPosition(), passenger.depthY(), passenger.facingDirection());
     }
 
     private static long duplicateSeatCount(List<Passenger> passengers) {
         List<TrainCarriage.FootPosition> seatedFeet = passengers.stream()
-                .filter(passenger -> passenger.place() == PassengerPlace.SEAT)
-                .map(Passenger::foot)
+                .filter(passenger -> passenger.passengerPlace() == PassengerPlace.SEAT)
+                .map(Passenger::footPosition)
                 .toList();
         return seatedFeet.size() - seatedFeet.stream().distinct().count();
     }
 
     private static Rectangle2D boundsOf(Passenger passenger) {
-        return TrainPerspective.passengerBounds(passenger.foot(), passenger.depthY());
+        return TrainPerspective.passengerBounds(passenger.footPosition(), passenger.depthY());
     }
 }

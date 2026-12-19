@@ -160,8 +160,8 @@ class TrainMatchTest {
                 .isEqualTo(new PassengerState(
                         passenger.id(),
                         passenger.appearance(),
-                        passenger.foot().x(),
-                        passenger.foot().y(),
+                        passenger.footPosition().x(),
+                        passenger.footPosition().y(),
                         passenger.depthY(),
                         passenger.facingDirection()));
     }

@@ -41,9 +41,9 @@ final class TrainStandings {
         return FIRST_RANK + Math.toIntExact(closerPlayers);
     }
 
-    private record Answer(Participant player, int difference) {
+    private record Answer(Participant participant, int difference) {
         GameStanding toStanding(int rank) {
-            return new GameStanding(player.playerId(), player.name(), player.character(), rank);
+            return new GameStanding(participant.playerId(), participant.name(), participant.character(), rank);
         }
     }
 }

@@ -26,7 +26,11 @@ public final class TrainMatch implements MiniGame {
     private static final Logger log = LoggerFactory.getLogger(TrainMatch.class);
 
     public record Participant(
-            int playerId, String name, int character, TrainCarriage.FootPosition foot, Direction facingDirection) {}
+            int playerId,
+            String name,
+            int character,
+            TrainCarriage.FootPosition footPosition,
+            Direction facingDirection) {}
 
     private List<Participant> participants;
     private final Map<Integer, Set<Direction>> pressedDirectionsByPlayerId = new HashMap<>();
@@ -170,7 +174,7 @@ public final class TrainMatch implements MiniGame {
         if (horizontal == 0) {
             return participant;
         }
-        double nextX = limitToWalkableRange(participant.foot().x() + horizontal * walkDistance(elapsedMillis));
+        double nextX = limitToWalkableRange(participant.footPosition().x() + horizontal * walkDistance(elapsedMillis));
         return movedTo(participant, nextX, facingOf(horizontal));
     }
 
@@ -184,7 +188,7 @@ public final class TrainMatch implements MiniGame {
 
     private static Participant movedTo(Participant participant, double nextX, Direction facingDirection) {
         TrainCarriage.FootPosition nextFoot =
-                new TrainCarriage.FootPosition(nextX, participant.foot().y());
+                new TrainCarriage.FootPosition(nextX, participant.footPosition().y());
         return new Participant(
                 participant.playerId(), participant.name(), participant.character(), nextFoot, facingDirection);
     }
@@ -207,8 +211,8 @@ public final class TrainMatch implements MiniGame {
         return participants.stream()
                 .map(participant -> new GamePlayerState(
                         participant.playerId(),
-                        participant.foot().x(),
-                        participant.foot().y(),
+                        participant.footPosition().x(),
+                        participant.footPosition().y(),
                         participant.facingDirection()))
                 .toList();
     }
@@ -220,8 +224,8 @@ public final class TrainMatch implements MiniGame {
                         participant.playerId(),
                         participant.name(),
                         participant.character(),
-                        participant.foot().x(),
-                        participant.foot().y()))
+                        participant.footPosition().x(),
+                        participant.footPosition().y()))
                 .toList();
     }
 
@@ -259,8 +263,8 @@ public final class TrainMatch implements MiniGame {
         return new PassengerState(
                 passenger.id(),
                 passenger.appearance(),
-                passenger.foot().x(),
-                passenger.foot().y(),
+                passenger.footPosition().x(),
+                passenger.footPosition().y(),
                 passenger.depthY(),
                 passenger.facingDirection());
     }

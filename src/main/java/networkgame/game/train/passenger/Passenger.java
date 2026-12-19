@@ -8,7 +8,7 @@ import networkgame.protocol.Direction;
 public record Passenger(
         int id,
         int appearance,
-        PassengerPlace place,
-        TrainCarriage.FootPosition foot,
+        PassengerPlace passengerPlace,
+        TrainCarriage.FootPosition footPosition,
         double depthY,
         Direction facingDirection) {}

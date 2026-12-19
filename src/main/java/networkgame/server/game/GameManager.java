@@ -190,7 +190,7 @@ public final class GameManager {
 
     private static Optional<ServerMsg.GameResult> finishDodgeIfReady(DodgeMatch dodge) {
         return dodge.tryFinish().map(outcome -> {
-            log.info("돌진 피하기 경기 종료 reason={}", outcome.reason());
+            log.info("돌진 피하기 경기 종료 reason={}", outcome.finishReason());
             return new ServerMsg.GameResult(MiniGameType.DODGE, dodge.standings());
         });
     }

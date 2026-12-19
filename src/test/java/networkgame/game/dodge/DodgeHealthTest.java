@@ -249,7 +249,7 @@ class DodgeHealthTest {
                 .filter(player -> player.playerId() == id)
                 .findFirst()
                 .orElseThrow()
-                .health();
+                .dodgeHealth();
     }
 
     // 시드 42의 첫 웨이브는 위에서 3, 0, 2번 열로 돌진한다.

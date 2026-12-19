@@ -16,14 +16,14 @@ final class DogWaves {
     private static final long DIFFICULTY_STEP_MILLIS = 10_000;
     private static final long INTERVAL_REDUCTION_MILLIS = 500;
 
-    private final RandomGenerator random;
+    private final RandomGenerator randomGenerator;
     private final List<Dog> dogs = new ArrayList<>();
     private long gameMillis;
     private long lastWaveMillis;
     private long nextId;
 
-    DogWaves(RandomGenerator random) {
-        this.random = random;
+    DogWaves(RandomGenerator randomGenerator) {
+        this.randomGenerator = randomGenerator;
         startWave();
     }
 
@@ -43,7 +43,7 @@ final class DogWaves {
 
     /** 뽑은 줄과 속도를 후보에서 제거해 같은 웨이브 안에서는 겹치지 않게 한다. */
     private void startWave() {
-        Direction direction = DIRECTIONS.get(random.nextInt(DIRECTIONS.size()));
+        Direction direction = DIRECTIONS.get(randomGenerator.nextInt(DIRECTIONS.size()));
         List<Integer> lanes = createAvailableLanes();
         List<Double> speeds = new ArrayList<>(SPEEDS_CELLS_PER_SECOND);
         for (int i = 0; i < DOGS_PER_WAVE; i++) {
@@ -63,7 +63,7 @@ final class DogWaves {
     }
 
     private <T> T removeRandom(List<T> candidates) {
-        return candidates.remove(random.nextInt(candidates.size()));
+        return candidates.remove(randomGenerator.nextInt(candidates.size()));
     }
 
     long gameMillis() {

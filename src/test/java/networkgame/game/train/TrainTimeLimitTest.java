@@ -16,11 +16,11 @@ class TrainTimeLimitTest {
     private static final long TIME_LIMIT_MILLIS = TrainCarriage.TIME_LIMIT_MILLIS;
     private static final int PLAYER_ID = 7;
 
-    private TrainMatch match;
+    private TrainMatch trainMatch;
 
     @BeforeEach
     void createMatch() {
-        match = new TrainMatch(
+        trainMatch = new TrainMatch(
                 List.of(
                         new PlayerInfo(PLAYER_ID, "첫째", 0, 0, 0, Direction.DOWN),
                         new PlayerInfo(3, "둘째", 1, 0, 0, Direction.DOWN)),
@@ -31,31 +31,31 @@ class TrainTimeLimitTest {
     @DisplayName("제한 시간 전에는 마감하지 않는다")
     void notTimeUpBeforeLimit() {
         // when
-        match.updateGame(TIME_LIMIT_MILLIS - 1);
+        trainMatch.updateGame(TIME_LIMIT_MILLIS - 1);
 
         // then
-        assertThat(match.isTimeUp()).isFalse();
+        assertThat(trainMatch.isTimeUp()).isFalse();
     }
 
     @Test
     @DisplayName("제한 시간이 지나면 마감한다")
     void timeUpAtLimit() {
         // when
-        match.updateGame(TIME_LIMIT_MILLIS);
+        trainMatch.updateGame(TIME_LIMIT_MILLIS);
 
         // then
-        assertThat(match.isTimeUp()).isTrue();
+        assertThat(trainMatch.isTimeUp()).isTrue();
     }
 
     @Test
     @DisplayName("마감 뒤에는 방향키를 눌러도 움직이지 않는다")
     void staysAfterTimeUp() {
         // given
-        match.updateGame(TIME_LIMIT_MILLIS);
-        match.setPressedDirections(PLAYER_ID, Set.of(Direction.RIGHT));
+        trainMatch.updateGame(TIME_LIMIT_MILLIS);
+        trainMatch.setPressedDirections(PLAYER_ID, Set.of(Direction.RIGHT));
 
         // when
-        match.updateGame(1_000);
+        trainMatch.updateGame(1_000);
 
         // then
         assertThat(footX()).isEqualTo(TrainCarriage.START.x());
@@ -65,11 +65,11 @@ class TrainTimeLimitTest {
     @DisplayName("마감을 넘기는 갱신은 남은 시간만큼만 걷는다")
     void walksOnlyRemainingTime() {
         // given
-        match.updateGame(TIME_LIMIT_MILLIS - 500);
-        match.setPressedDirections(PLAYER_ID, Set.of(Direction.RIGHT));
+        trainMatch.updateGame(TIME_LIMIT_MILLIS - 500);
+        trainMatch.setPressedDirections(PLAYER_ID, Set.of(Direction.RIGHT));
 
         // when
-        match.updateGame(1_000);
+        trainMatch.updateGame(1_000);
 
         // then
         double halfSecondWalk = TrainCarriage.PLAYER_PIXELS_PER_SECOND / 2;
@@ -77,11 +77,11 @@ class TrainTimeLimitTest {
     }
 
     private double footX() {
-        return match.participants().stream()
+        return trainMatch.participants().stream()
                 .filter(participant -> participant.playerId() == PLAYER_ID)
                 .findFirst()
                 .orElseThrow()
-                .foot()
+                .footPosition()
                 .x();
     }
 }
