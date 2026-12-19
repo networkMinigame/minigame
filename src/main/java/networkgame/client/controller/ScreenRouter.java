@@ -10,6 +10,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import networkgame.client.audio.SoundPlayer;
+import networkgame.client.audio.SoundPlayer.Music;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
 import networkgame.protocol.MiniGameType;
@@ -29,7 +31,9 @@ public final class ScreenRouter {
     private final List<ServerMsg.Left> departuresDuringLoading = new ArrayList<>();
     private ScreenController currentScreen;
     private RoutePhase routePhase = RoutePhase.LOBBY;
+    private final SoundPlayer sounds;
     private ScreenController preparedGameScreen;
+    private MiniGameType preparedGameType;
     private Long loadingId;
     private long latestLoadingId;
     private long loadingStartedNanos;
@@ -38,7 +42,9 @@ public final class ScreenRouter {
             Map<ScreenType, Supplier<ScreenController>> screenFactories,
             EnumMap<MiniGameType, Supplier<ScreenController>> gameScreenFactories,
             Consumer<ClientMsg> send,
-            Function<ServerMsg.GameResult, ScreenController> resultFactory) {
+            Function<ServerMsg.GameResult, ScreenController> resultFactory,
+            SoundPlayer sounds) {
+        this.sounds = Objects.requireNonNull(sounds);
         this.screenFactories = Map.copyOf(screenFactories);
         this.gameScreenFactories = new EnumMap<>(gameScreenFactories);
         this.send = send;
@@ -63,6 +69,10 @@ public final class ScreenRouter {
 
     public void routeServerMessage(ServerMsg serverMsg) {
         switch (serverMsg) {
+            case ServerMsg.Welcome welcome -> {
+                currentScreen.handleServerMessage(welcome);
+                if (routePhase == RoutePhase.LOBBY) sounds.playMusic(Music.BLUE_HOUR_BAKERY);
+            }
             case ServerMsg.LoadGame load -> startLoading(load);
             case ServerMsg.Start start -> handleStart(start);
             case ServerMsg.GameResult result -> showResultScreen(result);
@@ -99,6 +109,7 @@ public final class ScreenRouter {
         ScreenController resultScreen = Objects.requireNonNull(resultFactory.apply(result));
         routePhase = RoutePhase.RESULT;
         replaceCurrentScreen(resultScreen);
+        sounds.stopAll();
     }
 
     private void showLobbyAfterResult(ServerMsg.LobbyReturned returned) {
@@ -107,6 +118,7 @@ public final class ScreenRouter {
         lobbyScreen.handleServerMessage(returned);
         routePhase = RoutePhase.LOBBY;
         replaceCurrentScreen(lobbyScreen);
+        sounds.playMusic(Music.BLUE_HOUR_BAKERY);
     }
 
     private boolean isDuplicateOrOlderLoadingRequest(long requestedLoadingId) {
@@ -128,6 +140,7 @@ public final class ScreenRouter {
             return;
         }
         enterLoadingPhase(requestedLoadingId);
+        sounds.stopAll();
         try {
             showLoadingScreen();
             prepareGameScreen(load.gameType());
@@ -149,6 +162,7 @@ public final class ScreenRouter {
         loadingId = requestedLoadingId;
         routePhase = RoutePhase.LOADING;
         preparedGameScreen = null;
+        preparedGameType = null;
         departuresDuringLoading.clear();
     }
 
@@ -158,6 +172,7 @@ public final class ScreenRouter {
 
     private void prepareGameScreen(MiniGameType gameType) {
         preparedGameScreen = createGameScreen(gameType);
+        preparedGameType = gameType;
     }
 
     private void sendLoadComplete(ServerMsg.LoadGame load) {
@@ -179,6 +194,7 @@ public final class ScreenRouter {
             return;
         }
         showPreparedGameScreen(start);
+        sounds.playMusic(Music.forGame(preparedGameType));
         log.info("경기 화면 시작 loadingId={}", loadingId);
         finishLoading();
     }
@@ -192,6 +208,7 @@ public final class ScreenRouter {
     private void finishLoading() {
         loadingId = null;
         preparedGameScreen = null;
+        preparedGameType = null;
         departuresDuringLoading.clear();
     }
 
@@ -208,11 +225,13 @@ public final class ScreenRouter {
     private void cancelLoading() {
         loadingId = null;
         preparedGameScreen = null;
+        preparedGameType = null;
     }
 
     private void returnToLobby(ServerMsg.LoadingCancelled cancelled) {
         routePhase = RoutePhase.LOBBY;
         replaceCurrentScreen(lobbyScreen);
+        sounds.playMusic(Music.BLUE_HOUR_BAKERY);
         deliverDeparturesToLobby();
         lobbyScreen.handleServerMessage(cancelled);
     }

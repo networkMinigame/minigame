@@ -242,6 +242,36 @@ class SoundPlayerTest {
     }
 
     @Test
+    @DisplayName("음소거하면 이미 재생 중이던 효과음도 멈춘다")
+    void mutingStopsPlayingEffects() {
+        // given
+        player.play(Effect.VICTORY);
+
+        // when
+        player.toggleMute();
+
+        // then
+        assertThat(effectCalls(Effect.VICTORY)).containsExactly("playFromStart", "stop");
+    }
+
+    @Test
+    @DisplayName("연결이 끊겨 전체 정리한 뒤에는 음소거를 풀어도 음악이 재개되지 않는다")
+    void stopAllClearsMusicAndStopsEffects() {
+        // given
+        player.playMusic(Music.DINING_CAR);
+        player.play(Effect.TRAIN_DOOR);
+
+        // when
+        player.stopAll();
+        player.toggleMute();
+        player.toggleMute();
+
+        // then
+        assertThat(effectCalls(Effect.TRAIN_DOOR)).containsExactly("playFromStart", "stop");
+        assertThat(musicCalls(Music.DINING_CAR)).containsExactly("rewind", "loop", "stop");
+    }
+
+    @Test
     @DisplayName("닫으면 불러 둔 소리를 모두 닫는다")
     void closesEverySound() {
         // when

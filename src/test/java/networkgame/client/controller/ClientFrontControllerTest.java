@@ -21,6 +21,7 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import networkgame.client.assets.QuitDialogAssets;
+import networkgame.client.audio.RecordingAudio;
 import networkgame.client.network.Client;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
@@ -73,8 +74,12 @@ class ClientFrontControllerTest {
                 return game;
             });
             gameFactories.put(MiniGameType.TRAIN, () -> new RecordingScreen("열차 화면"));
-            ScreenRouter router =
-                    new ScreenRouter(factories, gameFactories, client::send, result -> new RecordingScreen("결과 화면"));
+            ScreenRouter router = new ScreenRouter(
+                    factories,
+                    gameFactories,
+                    client::send,
+                    result -> new RecordingScreen("결과 화면"),
+                    new RecordingAudio().player());
             new ClientFrontController(window, client, new ClientMsg.Join("테스트", 0), router, quitDialogAssets, () -> {})
                     .start();
         });
