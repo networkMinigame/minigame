@@ -56,6 +56,7 @@ public final class TrainPreview {
         TrainMatch match = createPreviewMatch();
         TrainState trainState = new TrainState();
         trainState.start(match.startingPlayers());
+        trainState.placePassengers(match.playerPassengers());
         ArrowKeys keys = new ArrowKeys(window);
         Timer frameTimer = new Timer(FRAME_MILLIS, null);
         Runnable onQuitRequested = () -> quitIfConfirmed(window, quitDialogAssets, frameTimer);
@@ -67,7 +68,7 @@ public final class TrainPreview {
             }
         });
         TrainView view =
-                new TrainView(trainAssets, catSprites, FIRST_PLAYER_ID, trainState::findAll, match::passengersOf);
+                new TrainView(trainAssets, catSprites, FIRST_PLAYER_ID, trainState::findAll, trainState::passengersOf);
         window.setContentPane(view);
         FullScreenWindow.coverScreen(window);
         FullScreenWindow.bindEscape(window, onQuitRequested);

@@ -1,8 +1,6 @@
 package networkgame.game.train;
 
 import java.awt.geom.Rectangle2D;
-import java.util.Comparator;
-import java.util.List;
 
 /** 깊이 y가 클수록 앞쪽이라 승객을 크게 그린다. 바닥 승객은 깊이 y가 발 y와 같다. */
 public final class TrainPerspective {
@@ -17,13 +15,6 @@ public final class TrainPerspective {
     public static double passengerSizeAt(double depthY) {
         double sizePerFootY = (FRONT_SIZE - BACK_SIZE) / (FRONT_FOOT_Y - BACK_FOOT_Y);
         return BACK_SIZE + (depthY - BACK_FOOT_Y) * sizePerFootY;
-    }
-
-    // 안쪽 승객을 먼저 그려야 앞 승객에게 가려진다.
-    public static List<Passenger> backToFront(List<Passenger> passengers) {
-        return passengers.stream()
-                .sorted(Comparator.comparingDouble(Passenger::depthY))
-                .toList();
     }
 
     // 크기는 깊이 y로 정하고, 위치는 발밑 가운데가 발 좌표에 오도록 둔다.
