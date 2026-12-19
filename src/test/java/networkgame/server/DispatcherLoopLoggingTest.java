@@ -11,6 +11,7 @@ import networkgame.protocol.ClientMsg;
 import networkgame.protocol.ServerMsg;
 import networkgame.server.game.FixedIndexRandom;
 import networkgame.server.game.GameManager;
+import networkgame.server.lobby.Lobby;
 import networkgame.server.session.Session;
 import networkgame.server.session.SessionManager;
 import org.junit.jupiter.api.AfterEach;
@@ -22,6 +23,7 @@ import org.slf4j.LoggerFactory;
 class DispatcherLoopLoggingTest {
     private final SessionManager sessionManager = new SessionManager();
     private final DispatcherLoop dispatcherLoop = new DispatcherLoop(sessionManager, FixedIndexRandom.pickingDodge());
+    private final Logger lobbyLogger = (Logger) LoggerFactory.getLogger(Lobby.class);
     private final Logger logger = (Logger) LoggerFactory.getLogger(DispatcherLoop.class);
     private final ListAppender<ILoggingEvent> capturedLogs = new ListAppender<>();
     private final Logger gameLogger = (Logger) LoggerFactory.getLogger(GameManager.class);
@@ -30,6 +32,7 @@ class DispatcherLoopLoggingTest {
 
     @BeforeEach
     void captureLogs() {
+        lobbyLogger.addAppender(capturedLogs);
         originalLevel = logger.getLevel();
         originalGameLevel = gameLogger.getLevel();
         gameLogger.setLevel(Level.DEBUG);
@@ -41,6 +44,7 @@ class DispatcherLoopLoggingTest {
 
     @AfterEach
     void restoreLogger() {
+        lobbyLogger.detachAppender(capturedLogs);
         logger.detachAppender(capturedLogs);
         gameLogger.detachAppender(capturedLogs);
         gameLogger.setLevel(originalGameLevel);
