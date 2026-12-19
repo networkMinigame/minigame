@@ -15,6 +15,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import networkgame.protocol.ClientMsg;
 import networkgame.protocol.Direction;
+import networkgame.protocol.GameStanding;
 import networkgame.protocol.MiniGameType;
 import networkgame.protocol.ServerMsg;
 import org.junit.jupiter.api.DisplayName;
@@ -191,7 +192,8 @@ class ScreenRouterTest {
             EnumMap<MiniGameType, Supplier<ScreenController>> noGameScreens = new EnumMap<>(MiniGameType.class);
 
             // when / then
-            assertThatThrownBy(() -> new ScreenRouter(factories, noGameScreens, message -> {}))
+            assertThatThrownBy(
+                            () -> new ScreenRouter(factories, noGameScreens, message -> {}, result -> new TestScreen()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("DODGE");
         });
@@ -205,7 +207,8 @@ class ScreenRouterTest {
             Map<ScreenType, Supplier<ScreenController>> factories = Map.of(ScreenType.LOBBY, TestScreen::new);
 
             // when / then
-            assertThatThrownBy(() -> new ScreenRouter(factories, gameScreens(TestScreen::new), message -> {}))
+            assertThatThrownBy(() -> new ScreenRouter(
+                            factories, gameScreens(TestScreen::new), message -> {}, result -> new TestScreen()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("LOADING");
         });
@@ -256,6 +259,45 @@ class ScreenRouterTest {
         });
     }
 
+    @Test
+    @DisplayName("현재 경기의 결과만 한 번 표시하고 이동 입력 전송을 중단한다")
+    void showsCurrentResultOnceAndStopsMovementInput() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // given
+            TestScreen lobby = new TestScreen();
+            TestScreen loading = new TestScreen();
+            TestScreen game = new TestScreen();
+            TestScreen resultScreen = new TestScreen();
+            List<ServerMsg.GameResult> shown = new ArrayList<>();
+            ScreenRouter router = new ScreenRouter(
+                    Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading),
+                    gameScreens(() -> game),
+                    message -> {},
+                    result -> {
+                        shown.add(result);
+                        return resultScreen;
+                    });
+            ServerMsg.GameResult result =
+                    new ServerMsg.GameResult(MiniGameType.DODGE, List.of(new GameStanding(7, "구름", 0, 1)));
+            router.routeServerMessage(result);
+            router.routeServerMessage(new ServerMsg.LoadGame(1, MiniGameType.DODGE));
+            router.routeServerMessage(result);
+            router.routeServerMessage(new ServerMsg.Start(List.of()));
+            router.routeServerMessage(new ServerMsg.GameResult(MiniGameType.TRAIN, List.of()));
+
+            // when
+            router.routeServerMessage(result);
+            router.routeServerMessage(result);
+            router.sendPendingInput(Set.of(Direction.RIGHT));
+
+            // then
+            assertThat(shown).containsExactly(result);
+            assertThat(router.currentScreen()).isSameAs(resultScreen);
+            assertThat(game.deactivations).isEqualTo(1);
+            assertThat(resultScreen.inputSends).isZero();
+        });
+    }
+
     private static ScreenRouter createRouter(
             ScreenController lobby,
             ScreenController loading,
@@ -264,7 +306,8 @@ class ScreenRouterTest {
         return new ScreenRouter(
                 Map.of(ScreenType.LOBBY, () -> lobby, ScreenType.LOADING, () -> loading),
                 gameScreens(gameFactory),
-                send);
+                send,
+                result -> new TestScreen());
     }
 
     private static EnumMap<MiniGameType, Supplier<ScreenController>> gameScreens(

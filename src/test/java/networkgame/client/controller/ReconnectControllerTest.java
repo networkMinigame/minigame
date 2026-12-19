@@ -109,7 +109,8 @@ class ReconnectControllerTest {
             ScreenRouter router = new ScreenRouter(
                     Map.of(ScreenType.LOBBY, TestScreen::new, ScreenType.LOADING, TestScreen::new),
                     gameScreens,
-                    connected::send);
+                    connected::send,
+                    result -> new TestScreen());
             new ClientFrontController(nextWindow, connected, join, router, quitDialogAssets, () -> {}).start();
             started.countDown();
         });

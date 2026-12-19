@@ -27,8 +27,10 @@ import networkgame.client.lobby.view.assets.LobbyAssetLoader;
 import networkgame.client.minigame.train.controller.TrainController;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.network.Client;
+import networkgame.client.result.controller.ResultController;
 import networkgame.lobby.LobbyWalkArea;
 import networkgame.protocol.ClientMsg;
+import networkgame.protocol.Direction;
 import networkgame.protocol.MiniGameType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -112,7 +114,12 @@ public class ClientMain {
         gameScreenFactories.put(
                 MiniGameType.TRAIN,
                 () -> new TrainController(assets.train(), assets.cats()::sprite, lobby.localPlayerId(), client::send));
-        ScreenRouter screenRouter = new ScreenRouter(screenFactories, gameScreenFactories, client::send);
+        ScreenRouter screenRouter = new ScreenRouter(
+                screenFactories,
+                gameScreenFactories,
+                client::send,
+                result -> new ResultController(
+                        result, character -> assets.cats().sprite(character, Direction.DOWN, false, 0)));
         new ClientFrontController(
                         window,
                         client,
