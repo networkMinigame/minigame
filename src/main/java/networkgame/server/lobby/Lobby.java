@@ -107,8 +107,9 @@ public final class Lobby {
         return true;
     }
 
-    public void resetReady() {
+    public List<Outbound> resetReadyState() {
         hostAndReady.resetGuestsToNotReady();
+        return readyState();
     }
 
     public void move(long sessionId, ClientMsg.Move move) {

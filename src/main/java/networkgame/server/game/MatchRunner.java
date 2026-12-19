@@ -66,23 +66,27 @@ public final class MatchRunner {
         }
         return gameManager
                 .startLoadedGame(nowMillis)
-                .map(start -> {
-                    lastGameUpdateMillis = nowMillis;
-                    lastGameStateSentMillis = nowMillis;
-                    return startMessages(start);
-                })
+                .map(start -> beginPlaying(start, nowMillis))
                 .orElseGet(List::of);
+    }
+
+    private List<Outbound> beginPlaying(ServerMsg.Start start, long nowMillis) {
+        lastGameUpdateMillis = nowMillis;
+        lastGameStateSentMillis = nowMillis;
+        return startMessages(start);
     }
 
     public List<Outbound> finishIfReady(long nowMillis) {
         return gameManager
                 .finishDodgeRoundIfReady(joined.isEmpty(), nowMillis)
-                .map(match -> {
-                    List<Outbound> messages = new ArrayList<>(gameMoveState(match));
-                    messages.add(dodgeResult(match));
-                    return messages;
-                })
+                .map(this::finalMessages)
                 .orElseGet(List::of);
+    }
+
+    private List<Outbound> finalMessages(DodgeMatch match) {
+        List<Outbound> messages = new ArrayList<>(gameMoveState(match));
+        messages.add(dodgeResult(match));
+        return messages;
     }
 
     private Outbound toJoinedPlayers(ServerMsg message) {
@@ -102,7 +106,7 @@ public final class MatchRunner {
     /** 지연된 주기를 몰아서 보내지 않고 최신 상태를 한 번만 보낸다. */
     public List<Outbound> gameStatesIfDue(long nowMillis) {
         MiniGame game = gameManager.playingGame();
-        if (game == null || nowMillis - lastGameStateSentMillis < GAME_STATE_SEND_INTERVAL_MILLIS) {
+        if (game == null || !hasGameStateIntervalElapsed(nowMillis)) {
             return List.of();
         }
         lastGameStateSentMillis = nowMillis;
@@ -132,6 +136,10 @@ public final class MatchRunner {
                 phase,
                 dog.position().x(),
                 dog.position().y());
+    }
+
+    private boolean hasGameStateIntervalElapsed(long nowMillis) {
+        return nowMillis - lastGameStateSentMillis >= GAME_STATE_SEND_INTERVAL_MILLIS;
     }
 
     private List<Outbound> gameMoveState(MiniGame game) {

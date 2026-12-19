@@ -52,13 +52,13 @@ public final class DispatcherLoop implements Runnable {
     }
 
     void tick(long nowMillis) {
-        deliverTransition(match.cancelTimedOutLoading(nowMillis));
+        handleMatchTransition(match.cancelTimedOutLoading(nowMillis));
         match.updateCurrentGame(nowMillis);
         processPendingEvents(nowMillis);
-        deliverTransition(match.startLoadedGame(nowMillis));
+        handleMatchTransition(match.startLoadedGame(nowMillis));
         disconnectTimedOut(nowMillis);
         deliver(match.finishIfReady(nowMillis));
-        deliverTransition(match.advanceAfterResultIfDue(nowMillis));
+        handleMatchTransition(match.advanceAfterResultIfDue(nowMillis));
         deliver(match.gameStatesIfDue(nowMillis));
         deliver(heartbeat.pingIfDue(nowMillis));
     }
@@ -68,11 +68,10 @@ public final class DispatcherLoop implements Runnable {
     }
 
     /** 로딩 취소나 결과 표시 종료로 로비에 돌아오면 전환 알림 뒤에 준비 목록을 보낸다. */
-    private void deliverTransition(List<Outbound> messages) {
+    private void handleMatchTransition(List<Outbound> messages) {
         deliver(messages);
         if (!messages.isEmpty() && gameManager.phase() == GamePhase.LOBBY) {
-            lobby.resetReady();
-            deliver(lobby.readyState());
+            deliver(lobby.resetReadyState());
         }
     }
 
@@ -103,9 +102,8 @@ public final class DispatcherLoop implements Runnable {
         deliver(lobby.leave(sessionId));
         if (departed != null) {
             List<Outbound> cancelled = match.participantLeft(sessionId, departed.id());
-            if (!cancelled.isEmpty()) lobby.resetReady();
             deliver(cancelled);
-            deliver(lobby.readyState());
+            deliver(cancelled.isEmpty() ? lobby.readyState() : lobby.resetReadyState());
         }
     }
 
