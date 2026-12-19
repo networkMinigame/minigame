@@ -12,29 +12,15 @@ import networkgame.game.train.TrainCarriage;
 import networkgame.protocol.Direction;
 
 /** 열차 화면 그림. 한 번 읽어서 여러 플레이어 칸에서 같이 쓴다. */
-public record TrainAssets(
-        BufferedImage carriage,
-        BufferedImage playerIdleRight,
-        BufferedImage playerIdleLeft,
-        List<BufferedImage> playerRunRight,
-        List<BufferedImage> playerRunLeft,
-        List<Map<Direction, BufferedImage>> passengerIdleByAppearance) {
+public record TrainAssets(BufferedImage carriage, List<Map<Direction, BufferedImage>> passengerIdleByAppearance) {
 
-    private static final String FIRST_PLAYER_BASE = "characters/round-cats/player1/player1";
-    private static final int RUN_FRAMES = 16;
-    // 승객은 1P 고양이(player1)와 헷갈리지 않게 player2부터 쓴다.
-    private static final int FIRST_PASSENGER_CAT = 2;
+    // 참가자 고양이 그림은 로비 에셋의 것을 쓴다. 승객도 로비에서 고를 수 있는 player1부터 쓰며, 참가자가 고른 고양이와 같은 그림일 수 있다.
+    private static final int FIRST_PASSENGER_CAT = 1;
 
-    // 1P는 로비와 같은 player1 고양이다.
     public static TrainAssets load() throws IOException {
         BufferedImage carriage = ResourceImages.read("train/carriage.png");
-        BufferedImage playerIdleRight = ResourceImages.read(FIRST_PLAYER_BASE + "_idle_right_01.png");
-        BufferedImage playerIdleLeft = ResourceImages.read(FIRST_PLAYER_BASE + "_idle_left_01.png");
-        List<BufferedImage> playerRunRight = loadRun("right");
-        List<BufferedImage> playerRunLeft = loadRun("left");
         List<Map<Direction, BufferedImage>> passengerIdleByAppearance = loadPassengerIdles();
-        return new TrainAssets(
-                carriage, playerIdleRight, playerIdleLeft, playerRunRight, playerRunLeft, passengerIdleByAppearance);
+        return new TrainAssets(carriage, passengerIdleByAppearance);
     }
 
     public BufferedImage passengerIdle(int appearance, Direction facingDirection) {
@@ -59,15 +45,5 @@ public record TrainAssets(
             idleByDirection.put(direction, ResourceImages.read(idlePath));
         }
         return idleByDirection;
-    }
-
-    private static List<BufferedImage> loadRun(String facing) throws IOException {
-        List<BufferedImage> frames = new ArrayList<>(RUN_FRAMES);
-        for (int frame = 1; frame <= RUN_FRAMES; frame++) {
-            String runFramePath =
-                    FIRST_PLAYER_BASE + "_run_" + facing + "_" + String.format(Locale.ROOT, "%02d.png", frame);
-            frames.add(ResourceImages.read(runFramePath));
-        }
-        return List.copyOf(frames);
     }
 }

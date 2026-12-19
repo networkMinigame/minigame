@@ -9,7 +9,10 @@ import java.util.SplittableRandom;
 import javax.swing.*;
 import networkgame.client.assets.QuitDialogAssets;
 import networkgame.client.input.ArrowKeys;
+import networkgame.client.lobby.view.assets.LobbyAssetLoader;
+import networkgame.client.lobby.view.assets.LobbyAssets;
 import networkgame.client.minigame.train.model.TrainState;
+import networkgame.client.minigame.train.view.CatSpriteLookup;
 import networkgame.client.minigame.train.view.TrainView;
 import networkgame.client.minigame.train.view.assets.TrainAssets;
 import networkgame.client.view.FullScreenWindow;
@@ -32,19 +35,22 @@ public final class TrainPreview {
     public static void main(String[] args) {
         // 파일 읽기는 EDT를 막지 않게 main 스레드에서 끝내고, 화면만 EDT로 넘긴다.
         TrainAssets trainAssets;
+        LobbyAssets lobbyAssets;
         QuitDialogAssets quitDialogAssets;
         try {
             trainAssets = TrainAssets.load();
+            lobbyAssets = LobbyAssetLoader.load();
             quitDialogAssets = QuitDialogAssets.load();
         } catch (IOException exception) {
             log.error("열차 에셋 읽기 실패", exception);
             return;
         }
 
-        SwingUtilities.invokeLater(() -> showFullScreenWindow(trainAssets, quitDialogAssets));
+        SwingUtilities.invokeLater(() -> showFullScreenWindow(trainAssets, lobbyAssets::sprite, quitDialogAssets));
     }
 
-    private static void showFullScreenWindow(TrainAssets trainAssets, QuitDialogAssets quitDialogAssets) {
+    private static void showFullScreenWindow(
+            TrainAssets trainAssets, CatSpriteLookup catSprites, QuitDialogAssets quitDialogAssets) {
         FlatLightLaf.setup();
         JFrame window = new JFrame("열차 승객 세기");
         TrainMatch match = createPreviewMatch();
@@ -60,7 +66,8 @@ public final class TrainPreview {
                 onQuitRequested.run();
             }
         });
-        TrainView view = new TrainView(trainAssets, FIRST_PLAYER_ID, trainState::findAll, match::passengersOf);
+        TrainView view =
+                new TrainView(trainAssets, catSprites, FIRST_PLAYER_ID, trainState::findAll, match::passengersOf);
         window.setContentPane(view);
         FullScreenWindow.coverScreen(window);
         FullScreenWindow.bindEscape(window, onQuitRequested);
